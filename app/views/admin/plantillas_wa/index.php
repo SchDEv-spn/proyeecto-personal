@@ -146,37 +146,53 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
 
                     <?= $bloqueMcp ?>
 
-                    <?php if (!empty($sinEmparejar)): $h = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); ?>
-                    <details class="panel" id="segEmparejar" open style="margin-bottom:var(--sp-4);">
+                    <?php if (!empty($sinEmparejar) || !empty($emparejados)):
+                        $h = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+                        $idsTienda = array_map(static fn($p) => (int)$p['id'], $productosTienda);
+                        // Una fila por producto de Dropi. $actual: lo ya elegido ('ninguno', el id de tu producto) o '' si aún no hay nada.
+                        $filaProducto = static function (array $s, string $actual, ?int $sugerido) use ($h, $productosTienda): void { ?>
+                                <div class="dropi-prod" data-dropi="<?= $h($s['id']) ?>" data-actual="<?= $h($actual) ?>">
+                                    <div>
+                                        <div class="dropi-prod__nombre"><?= $h($s['nombre']) ?></div>
+                                        <div class="dropi-prod__meta">ID en Dropi <?= $h($s['id']) ?> · <?= (int)$s['ordenes'] ?> <?= (int)$s['ordenes'] === 1 ? 'orden' : 'órdenes' ?><?= (isset($s['producto_id']) && $actual === '') ? ' · el producto que tenía ya no existe en tu tienda' : '' ?></div>
+                                    </div>
+                                    <div style="display:flex;gap:var(--sp-2);align-items:center;">
+                                        <select class="form-select" style="flex:1;min-width:0" aria-label="Producto de tu tienda para <?= $h($s['nombre']) ?>">
+                                            <option value="">Elige tu producto…</option>
+                                            <?php foreach ($productosTienda as $pt): $esSug = $sugerido === (int)$pt['id']; $esActual = $actual === (string)(int)$pt['id']; ?>
+                                                <option value="<?= (int)$pt['id'] ?>" <?= ($esSug || $esActual) ? 'selected' : '' ?>>
+                                                    <?= $h($pt['nombre']) ?><?= (int)$pt['activo'] ? '' : ' (inactivo)' ?><?= $esSug ? ' — sugerido' : '' ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                            <option value="ninguno" <?= $actual === 'ninguno' ? 'selected' : '' ?>>No lo tengo en mi tienda</option>
+                                        </select>
+                                        <button type="button" class="btn-primary" data-act="emparejar"><?= $actual === '' ? 'Guardar' : 'Cambiar' ?></button>
+                                    </div>
+                                </div>
+                        <?php }; ?>
+                    <details class="panel" id="segEmparejar" <?= !empty($sinEmparejar) ? 'open' : '' ?> style="margin-bottom:var(--sp-4);">
                         <summary class="panel__head" style="cursor:pointer;">
-                            <h2><i class="fas fa-link" aria-hidden="true"></i> Emparejar productos de Dropi con los tuyos (<span data-pend><?= count($sinEmparejar) ?></span>)</h2>
+                            <h2><i class="fas fa-link" aria-hidden="true"></i> Emparejar productos de Dropi con los tuyos<span data-pend-wrap <?= !empty($sinEmparejar) ? '' : 'hidden' ?>> (<span data-pend><?= count($sinEmparejar) ?></span> por emparejar)</span></h2>
                         </summary>
                         <div class="panel__body">
                             <small class="help" style="display:block;margin-bottom:var(--sp-2)">
                                 Elige cuál de tus productos es cada uno de Dropi. Las órdenes pasan a mostrar el nombre de tu producto (también las que ya importaste)
                                 y las notificaciones de pedidos recientes de la landing las cuentan. Se guarda y no te lo vuelve a preguntar.
                                 Si dice <b>sugerido</b>, es por el parecido del nombre: confírmalo. Si todavía no tienes ese producto, elige "No lo tengo en mi tienda".
+                                <b>¿Te equivocaste?</b> Lo que ya emparejaste queda abajo, en "Ya emparejados": cambia la elección y pulsa <b>Cambiar</b>;
+                                las órdenes que ya importaste se corrigen también.
                             </small>
-                            <?php foreach ($sinEmparejar as $s): ?>
-                                <div class="dropi-prod" data-dropi="<?= $h($s['id']) ?>">
-                                    <div>
-                                        <div class="dropi-prod__nombre"><?= $h($s['nombre']) ?></div>
-                                        <div class="dropi-prod__meta">ID en Dropi <?= $h($s['id']) ?> · <?= (int)$s['ordenes'] ?> <?= (int)$s['ordenes'] === 1 ? 'orden' : 'órdenes' ?></div>
-                                    </div>
-                                    <div style="display:flex;gap:var(--sp-2);align-items:center;">
-                                        <select class="form-select" style="flex:1;min-width:0" aria-label="Producto de tu tienda para <?= $h($s['nombre']) ?>">
-                                            <option value="">Elige tu producto…</option>
-                                            <?php foreach ($productosTienda as $pt): $sug = $s['sugerido'] === (int)$pt['id']; ?>
-                                                <option value="<?= (int)$pt['id'] ?>" <?= $sug ? 'selected' : '' ?>>
-                                                    <?= $h($pt['nombre']) ?><?= (int)$pt['activo'] ? '' : ' (inactivo)' ?><?= $sug ? ' — sugerido' : '' ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                            <option value="ninguno">No lo tengo en mi tienda</option>
-                                        </select>
-                                        <button type="button" class="btn-primary" data-act="emparejar">Guardar</button>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
+                            <div data-grupo="pendientes" <?= !empty($sinEmparejar) ? '' : 'hidden' ?>>
+                                <div class="dropi-prod__grupo">Por emparejar</div>
+                                <?php foreach ($sinEmparejar as $s) $filaProducto($s, '', $s['sugerido']); ?>
+                            </div>
+                            <div data-grupo="emparejados" <?= !empty($emparejados) ? '' : 'hidden' ?>>
+                                <div class="dropi-prod__grupo">Ya emparejados (<span data-emp><?= count($emparejados) ?></span>)</div>
+                                <?php foreach ($emparejados as $s) {
+                                    $actual = $s['producto_id'] === null ? 'ninguno' : (in_array($s['producto_id'], $idsTienda, true) ? (string)$s['producto_id'] : '');
+                                    $filaProducto($s, $actual, null);
+                                } ?>
+                            </div>
                         </div>
                     </details>
                     <?php endif; ?>
@@ -640,9 +656,26 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             .catch(() => alert('No se pudo marcar. Revisa tu conexión.'));
     };
 
-    // ── Emparejar un producto de Dropi con uno de la tienda ──
+    // ── Emparejar un producto de Dropi con uno de la tienda, y corregirlo después ──
     const panelEmparejar = document.getElementById('segEmparejar');
     if (panelEmparejar) {
+        const grupoPend = panelEmparejar.querySelector('[data-grupo="pendientes"]');
+        const grupoEmp  = panelEmparejar.querySelector('[data-grupo="emparejados"]');
+
+        // Una fila ya emparejada solo se puede guardar si la elección cambió; una pendiente siempre (y avisa si falta elegir).
+        const refrescarBoton = (fila) => {
+            const sel = fila.querySelector('select'), btn = fila.querySelector('[data-act="emparejar"]');
+            clearTimeout(fila._t);
+            btn.classList.remove('is-ok');
+            btn.textContent = fila.dataset.actual === '' ? 'Guardar' : 'Cambiar';
+            btn.disabled = fila.dataset.actual !== '' && (!sel.value || sel.value === fila.dataset.actual);
+        };
+        panelEmparejar.querySelectorAll('.dropi-prod').forEach(refrescarBoton);
+        panelEmparejar.addEventListener('change', (e) => {
+            const fila = e.target.closest('.dropi-prod');
+            if (fila) refrescarBoton(fila);
+        });
+
         panelEmparejar.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-act="emparejar"]');
             if (!btn) return;
@@ -658,13 +691,28 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             fetch(BASE + '/AdminPlantillasWa/emparejarProducto', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } })
                 .then(r => r.json())
                 .then(j => {
-                    if (!j.ok) { alert(j.error || 'No se pudo guardar.'); btn.disabled = false; return; }
-                    fila.remove();
-                    if (j.pendientes > 0) panelEmparejar.querySelector('[data-pend]').textContent = j.pendientes;
-                    else panelEmparejar.remove();
+                    if (!j.ok) { alert(j.error || 'No se pudo guardar.'); refrescarBoton(fila); return; }
+
+                    // La fila no desaparece: pasa a "Ya emparejados" para poder corregirla si hubo un error.
+                    fila.dataset.actual = sel.value;
+                    sel.querySelectorAll('option').forEach(o => { o.textContent = o.textContent.replace(/\s*— sugerido\s*$/, ''); });
+                    if (fila.parentNode === grupoPend) {
+                        grupoEmp.querySelector('.dropi-prod__grupo').after(fila);
+                        grupoEmp.hidden = false;
+                    }
+                    const nPend = grupoPend.querySelectorAll('.dropi-prod').length;
+                    grupoPend.hidden = nPend === 0;
+                    panelEmparejar.querySelector('[data-pend]').textContent = nPend;
+                    panelEmparejar.querySelector('[data-pend-wrap]').hidden = nPend === 0;
+                    panelEmparejar.querySelector('[data-emp]').textContent = grupoEmp.querySelectorAll('.dropi-prod').length;
+
+                    refrescarBoton(fila);
+                    btn.textContent = 'Guardado ✓';
+                    btn.classList.add('is-ok');
+                    fila._t = setTimeout(() => refrescarBoton(fila), 1800);
                     recargar(false);   // la tabla muestra ya el nombre de tu producto
                 })
-                .catch(() => { alert('No se pudo guardar. Revisa tu conexión.'); btn.disabled = false; });
+                .catch(() => { alert('No se pudo guardar. Revisa tu conexión.'); refrescarBoton(fila); });
         });
     }
 

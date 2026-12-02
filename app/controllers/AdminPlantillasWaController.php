@@ -19,14 +19,17 @@ class AdminPlantillasWaController extends Controller
                 : ($contadores['en_camino'] > 0 ? 'en_camino' : 'todas'));
         }
 
-        // Productos de Dropi que aún no se emparejan con uno de la tienda (con una sugerencia por el nombre).
+        // Productos de Dropi que aún no se emparejan con uno de la tienda (con una sugerencia por el nombre)
+        // y los que ya se emparejaron, que el dueño puede corregir.
         $sinEmparejar    = $ordenes->productosSinEmparejar();
-        $productosTienda = $sinEmparejar ? $ordenes->productosTienda() : [];
+        $emparejados     = $ordenes->productosEmparejados();
+        $productosTienda = ($sinEmparejar || $emparejados) ? $ordenes->productosTienda() : [];
         foreach ($sinEmparejar as &$s) $s['sugerido'] = DropiOrden::sugerirProducto($s['nombre'], $productosTienda);
         unset($s);
 
         $this->view('admin/plantillas_wa/index', [
             'sinEmparejar'      => $sinEmparejar,
+            'emparejados'       => $emparejados,
             'productosTienda'   => $productosTienda,
             'plantillas'        => $plantillas,
             'contadores'        => $contadores,
@@ -86,6 +89,7 @@ class AdminPlantillasWaController extends Controller
     /**
      * Dice a qué producto de la tienda corresponde un producto de Dropi (o que no lo tiene) y lo
      * aplica a todas las órdenes ya importadas. producto_id: el id del producto, o "ninguno".
+     * Sirve también para corregir un emparejamiento ya hecho: se vuelve a aplicar entero.
      */
     public function emparejarProducto()
     {

@@ -277,6 +277,45 @@ class DropiOrden extends Model
     }
 
     /**
+     * Cada producto de Dropi que llegó en alguna orden, con lo que se sabe de su emparejamiento:
+     *  - pendiente: alguna de sus líneas no tiene producto de la tienda y el dueño no dijo "no lo tengo";
+     *  - ninguno:   el dueño dijo "no lo tengo en mi tienda";
+     *  - emparejado: todas sus líneas apuntan a un producto de la tienda.
+     * El producto elegido sale primero de lo guardado (dropi_productos) y, si no hay fila, de las líneas.
+     *
+     * @return array<int, array{id: string, nombre: string, ordenes: int, estado: string, producto_id: int|null}>
+     */
+    private function productosDeDropiConEstado(): array
+    {
+        $filas = $this->db->query("
+            SELECT l.dropi_product_id AS id, MAX(l.producto) AS nombre, COUNT(DISTINCT l.orden_id) AS ordenes,
+                   SUM(l.producto_id IS NULL) AS lineas_sin_producto, MAX(l.producto_id) AS linea_pid,
+                   MAX(m.producto_id) AS mapa_pid, MAX(COALESCE(m.sin_equivalente, 0)) AS sin_equivalente
+            FROM dropi_orden_lineas l
+            LEFT JOIN dropi_productos m ON m.dropi_product_id = l.dropi_product_id
+            WHERE l.dropi_product_id IS NOT NULL
+            GROUP BY l.dropi_product_id
+            ORDER BY ordenes DESC, nombre
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $out = [];
+        foreach ($filas as $r) {
+            $ninguno = (int)$r['sin_equivalente'] === 1;
+            if (!$ninguno && (int)$r['lineas_sin_producto'] > 0) {
+                $estado = 'pendiente';
+            } else {
+                $estado = $ninguno ? 'ninguno' : 'emparejado';
+            }
+            $pid = $ninguno ? null : ($r['mapa_pid'] !== null ? (int)$r['mapa_pid'] : ($r['linea_pid'] !== null ? (int)$r['linea_pid'] : null));
+            $out[] = [
+                'id' => (string)$r['id'], 'nombre' => (string)$r['nombre'], 'ordenes' => (int)$r['ordenes'],
+                'estado' => $estado, 'producto_id' => $pid,
+            ];
+        }
+        return $out;
+    }
+
+    /**
      * Productos de Dropi que llegaron en alguna orden y todavía no se emparejan con uno de la
      * tienda (y que el dueño no marcó como "no lo tengo en mi tienda").
      *
@@ -284,16 +323,26 @@ class DropiOrden extends Model
      */
     public function productosSinEmparejar(): array
     {
-        $filas = $this->db->query("
-            SELECT l.dropi_product_id AS id, MAX(l.producto) AS nombre, COUNT(DISTINCT l.orden_id) AS ordenes
-            FROM dropi_orden_lineas l
-            LEFT JOIN dropi_productos m ON m.dropi_product_id = l.dropi_product_id
-            WHERE l.dropi_product_id IS NOT NULL AND l.producto_id IS NULL AND COALESCE(m.sin_equivalente, 0) = 0
-            GROUP BY l.dropi_product_id
-            ORDER BY ordenes DESC, nombre
-        ")->fetchAll(PDO::FETCH_ASSOC);
+        $out = [];
+        foreach ($this->productosDeDropiConEstado() as $p) {
+            if ($p['estado'] === 'pendiente') $out[] = ['id' => $p['id'], 'nombre' => $p['nombre'], 'ordenes' => $p['ordenes']];
+        }
+        return $out;
+    }
 
-        return array_map(static fn($r) => ['id' => (string)$r['id'], 'nombre' => (string)$r['nombre'], 'ordenes' => (int)$r['ordenes']], $filas);
+    /**
+     * Los que ya se emparejaron (o se marcaron "no lo tengo en mi tienda"), con la elección actual, para poder
+     * corregirla: emparejarProducto() la vuelve a aplicar a todas las órdenes. producto_id null = "no lo tengo".
+     *
+     * @return array<int, array{id: string, nombre: string, ordenes: int, producto_id: int|null}>
+     */
+    public function productosEmparejados(): array
+    {
+        $out = [];
+        foreach ($this->productosDeDropiConEstado() as $p) {
+            if ($p['estado'] !== 'pendiente') $out[] = ['id' => $p['id'], 'nombre' => $p['nombre'], 'ordenes' => $p['ordenes'], 'producto_id' => $p['producto_id']];
+        }
+        return $out;
     }
 
     /**
