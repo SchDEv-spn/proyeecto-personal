@@ -2008,6 +2008,61 @@ $colorBorder     = $cfg['color_border']     ?? null;
                         $modoTira  = count($colores) >= 2 && $coloresConFoto === count($colores);
                         $tiraLarga = $modoTira && count($colores) >= 5;
 
+                        /* El color ya viene escogido. Antes el formulario arrancaba con
+                           "Toca una foto para elegir" y cinco miniaturas casi iguales: era
+                           lo primero que veía quien tocaba "Pedir el mío", y 41 de las 49
+                           visitas que llegaban al formulario sin tocarlo se iban justo ahí,
+                           sin ver ni un campo. Ahora el formulario nace con el color de la
+                           primera variante de la galería (el que el comprador lleva viendo
+                           desde arriba) y un toque en otra foto lo cambia; si ya eligió
+                           uno en la galería, manda ese (ver 'landing:color-galeria').
+                           Solo con una fila sin color: un envío rechazado conserva lo que
+                           el comprador había dejado. */
+                        $colorInicial = '';
+                        if ($colores && count($oldColores) === 1 && (string)$oldColores[0] === '') {
+                            $_ref = clave_color((string)($colorVariants[0]['name'] ?? ''));
+                            foreach ($colores as $_c) {
+                                if ($_ref !== '' && in_array($_ref, claves_color((string)$_c), true)) { $colorInicial = (string)$_c; break; }
+                            }
+                            if ($colorInicial === '') $colorInicial = (string)$colores[0];
+                        }
+
+                        /* Nombre corto bajo cada foto de la tira: se quitan las palabras con
+                           que empiezan TODOS los colores ("PLATA BLANCO NUMEROS" y "PLATA NEGRO
+                           PALITOS" quedan "Blanco Numeros" y "Negro Palitos") porque en una foto
+                           de ~90px no caben nombres largos y la parte repetida no ayuda a elegir.
+                           Siempre queda al menos una palabra por color. El nombre completo sigue
+                           en el valor del pedido y en la línea "Color:" de abajo. */
+                        $etiquetaCorta = [];
+                        if ($modoTira) {
+                            $_pal = [];
+                            foreach ($colores as $_c) {
+                                $_pal[$_c] = preg_split('/\s+/u', trim((string)$_c), -1, PREG_SPLIT_NO_EMPTY) ?: [(string)$_c];
+                            }
+                            $_comunes = 0;
+                            $_minimo  = min(array_map('count', $_pal));
+                            while ($_comunes < $_minimo - 1) {
+                                $_primera = null;
+                                $_igual   = true;
+                                foreach ($_pal as $_p) {
+                                    $_w = mb_strtolower($_p[$_comunes], 'UTF-8');
+                                    if ($_primera === null) $_primera = $_w;
+                                    elseif ($_w !== $_primera) { $_igual = false; break; }
+                                }
+                                if (!$_igual) break;
+                                $_comunes++;
+                            }
+                            foreach ($_pal as $_c => $_p) {
+                                $_t = implode(' ', array_slice($_p, $_comunes));
+                                /* Un nombre escrito todo en mayúsculas se lee a gritos en letra
+                                   chica: se pasa a "Blanco Numeros". Uno escrito a mano se respeta. */
+                                if ($_t === mb_strtoupper($_t, 'UTF-8')) {
+                                    $_t = mb_convert_case(mb_strtolower($_t, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+                                }
+                                $etiquetaCorta[$_c] = $_t;
+                            }
+                        }
+
                         /* La foto del producto, grande, es el punto de partida de la compra: al elegir
                            un color pasa a ser la de ese color (y vuelve a esta si el color no tiene
                            foto). Solo en productos con colores. Sin JS se queda la foto del producto,
@@ -2039,6 +2094,7 @@ $colorBorder     = $cfg['color_border']     ?? null;
                         <div id="colorRowsWrap">
                             <?php foreach ($oldColores as $_i => $_colorSel):
                                 $_colorSel = (string)$_colorSel;
+                                if ($_colorSel === '' && (int)$_i === 0 && $colorInicial !== '') $_colorSel = $colorInicial;
                                 $_cantSel  = (int)($oldCants[$_i] ?? 1);
                                 if ($_cantSel < 1 || $_cantSel > 5) $_cantSel = 1;
                             ?>
@@ -2064,6 +2120,9 @@ $colorBorder     = $cfg['color_border']     ?? null;
                                         </span>
                                         <?php endif; ?>
                                         <span class="color-pill__nombre"><?= htmlspecialchars($c) ?></span>
+                                        <?php if ($modoTira): ?>
+                                        <span class="color-pill__corto" aria-hidden="true"><?= htmlspecialchars($etiquetaCorta[$c] ?? $c) ?></span>
+                                        <?php endif; ?>
                                     </button>
                                     <?php endforeach; ?>
                                 </div>

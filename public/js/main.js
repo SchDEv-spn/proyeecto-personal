@@ -680,9 +680,13 @@ function initPixelEvents() {
     // a diferencia de "tocó cualquier campo" (disparaba con solo escribir
     // el nombre). Delegado en el document porque "agregar otro color"
     // clona filas nuevas con sus propios botones .color-pill/.qty-btn.
-    document.addEventListener('click', function (e) {
-        if (addToCartFired || !e.target.closest) return;
-        if (!e.target.closest('.color-pill, .qty-btn')) return;
+    //
+    // El formulario ya nace con un color escogido, así que quien lo acepta no
+    // toca ninguna foto. Para no dejar a Facebook y TikTok sin esta señal,
+    // elegir el departamento — el primer dato de envío, ya con el precio a la
+    // vista — cuenta igual: es el mismo paso de "esto sí lo quiero".
+    function dispararAddToCart() {
+        if (addToCartFired) return;
         addToCartFired = true;
         // fbq/ttq pasan por el bridge nativo del webview de FB/TikTok, que
         // lanza "Java object is gone" si ya se recolectó. Contenido para que
@@ -707,6 +711,18 @@ function initPixelEvents() {
             });
         }
         } catch (e) { if (window.console && console.warn) console.warn('[pixel] AddToCart falló:', e); }
+    }
+
+    document.addEventListener('click', function (e) {
+        if (addToCartFired || !e.target.closest) return;
+        if (!e.target.closest('.color-pill, .qty-btn')) return;
+        dispararAddToCart();
+    });
+
+    document.addEventListener('change', function (e) {
+        if (addToCartFired || !e.target || e.target.id !== 'departamento') return;
+        if (!e.target.value) return;   // volver a "— Escoge tu departamento —" no es intención
+        dispararAddToCart();
     });
 
     // InitiateCheckout: clic real en un CTA hacia el formulario — antes

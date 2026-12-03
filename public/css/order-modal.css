@@ -775,7 +775,7 @@ body.form-en-vista .wa-float-btn {
 .color-row .color-pills-wrap--tira .color-pill:last-child  { margin-right: auto; }
 
 .color-row .color-pills-wrap--tira .color-pill {
-    flex: 0 0 56px;
+    flex: 0 0 76px;
     display: block;
     position: relative;
     min-width: 0;
@@ -787,13 +787,16 @@ body.form-en-vista .wa-float-btn {
     scroll-snap-align: center;
 }
 
+/* Con 5 o más colores se ven 3 y media: fotos de ~90px con su nombre debajo, y la mitad de la
+   siguiente invita a deslizar. Antes eran 4 y media de ~70px, sin nombre: cinco relojes casi
+   iguales que no se podían distinguir sin tocarlos uno por uno. */
 .color-row .color-pills-wrap--tira-larga .color-pill {
-    flex-basis: calc((100% - 36px) / 4.5);
+    flex-basis: calc((100% - 28px) / 3.5);
 }
 
 @media (min-width: 560px) {
     /* Pantalla ancha: caben todas, sin deslizar. */
-    .color-row .color-pills-wrap--tira-larga .color-pill { flex-basis: 56px; }
+    .color-row .color-pills-wrap--tira-larga .color-pill { flex-basis: 84px; }
 }
 
 /* La foto, cuadrada y con el alto reservado por el padding (los WebViews viejos no conocen aspect-ratio). */
@@ -826,6 +829,27 @@ body.form-en-vista .wa-float-btn {
     clip: rect(0 0 0 0);
     white-space: nowrap;
     border: 0;
+}
+
+/* El nombre corto, bajo la foto (la versión larga de arriba sigue para los lectores de pantalla).
+   Dos líneas de alto reservadas para que todas las tarjetas queden parejas aunque un nombre
+   ocupe una sola. */
+.color-pills-wrap--tira .color-pill__corto {
+    display: block;
+    padding: 5px 3px 6px;
+    min-height: 2.5em;
+    box-sizing: content-box;
+    font-size: var(--fs-micro);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--cream-dim);
+}
+
+.color-pills-wrap--tira .color-pill.is-selected .color-pill__corto {
+    color: var(--gold);
+    font-weight: 700;
 }
 
 /* Elegida: aro dorado y una marca en la esquina (no se apoya solo en el color del aro). */
