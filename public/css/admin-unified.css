@@ -6062,3 +6062,6 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 
 /* Avisos de arriba de Seguimiento (última importación y actualización en vivo): una tarjeta suave en vez de líneas sueltas */
 .seg-aviso { background: var(--surface); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); box-shadow: var(--shadow-xs); line-height: 1.5; }
+
+/* Editor de landing: sin borde las tarjetas se pegan; el aviso de IA respira debajo de la tarjeta anterior */
+.form-card + .ia-banner { margin-top: var(--sp-4); }
