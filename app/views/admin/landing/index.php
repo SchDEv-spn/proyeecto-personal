@@ -178,126 +178,218 @@
         </div>
         <?php endif; ?>
 
-        <!-- Layout con índice lateral -->
-        <div class="landing-editor-layout">
+        <?php
+        /* ── Mapa de la página ─────────────────────────────────────────────
+           Las secciones en el MISMO orden en que salen en la landing pública
+           (misma regla que landing/index.php: primero el orden guardado, luego lo que falte
+           en el orden por defecto). Cada fila apunta a un bloque del formulario
+           (data-target) y, si tiene interruptor, lo ESPEJA desde el checkbox real (data-show):
+           el mapa no guarda nada por su cuenta, solo mueve los mismos campos del formulario. */
+        $mapaCuerpo = [
+          'price_box'       => ['id' => null,                       'label' => 'Caja de precio',       'show' => 'show_price_box'],
+          'benefits'        => ['id' => 'sec-beneficios',           'label' => 'Beneficios',             'show' => 'show_benefits'],
+          'gallery'         => ['id' => 'sec-galeria',              'label' => 'Galería',                'show' => 'show_gallery'],
+          'caracteristicas' => ['id' => 'sec-caracteristicas',      'label' => 'Características',        'show' => 'show_caracteristicas'],
+          'como_funciona'   => ['id' => 'sec-comofunciona-content', 'label' => 'Cómo funciona',          'show' => 'show_como_funciona'],
+          'countdown'       => ['id' => 'sec-contador',             'label' => 'Contador / oferta',      'show' => 'show_countdown'],
+          'porque'          => ['id' => 'sec-porque',               'label' => '¿Por qué te encantará?', 'show' => 'show_porque'],
+          'comparison'      => ['id' => 'sec-comparison',           'label' => 'Tabla comparativa',      'show' => 'show_comparison'],
+          'para_quien'      => ['id' => 'sec-paraquien',            'label' => '¿Para quién es?',        'show' => 'show_para_quien'],
+          'testimonios'     => ['id' => 'sec-testimonios',          'label' => 'Testimonios',            'show' => 'show_testimonios'],
+          'wa_testimonios'  => ['id' => 'sec-wa',                   'label' => 'Testimonios WhatsApp',   'show' => 'show_wa_testimonios'],
+          'faqs'            => ['id' => 'sec-faq',                  'label' => 'Preguntas frecuentes',   'show' => 'show_faqs'],
+          'garantia'        => ['id' => 'sec-garantia',             'label' => 'Banner de garantía',     'show' => 'show_garantia'],
+          'regalo'          => ['id' => 'sec-regalo',               'label' => 'Regalo incluido',        'show' => 'show_regalo'],
+        ];
+        $mapaGuardado = array_values(array_unique(array_filter(
+          array_map('trim', explode(',', (string)($config['section_order'] ?? ''))),
+          fn($k) => isset($mapaCuerpo[$k])
+        )));
+        $mapaOrden = array_merge($mapaGuardado, array_diff(array_keys($mapaCuerpo), $mapaGuardado));
+
+        $mapaGrupos = [
+          'arriba' => ['titulo' => 'Arriba de la página', 'nota' => 'orden fijo', 'filas' => [
+            ['id' => 'sec-announcement', 'label' => 'Barra de anuncios',  'show' => 'show_announcement_bar'],
+            ['id' => 'sec-hero',         'label' => 'Hero',                'show' => null, 'siempre' => true],
+            ['id' => 'sec-hero-trust',   'label' => 'Íconos de confianza', 'show' => null],
+          ]],
+          'cuerpo' => ['titulo' => 'Cuerpo de la página', 'nota' => 'arrastra para reordenar', 'filas' => []],
+          'cierre' => ['titulo' => 'Cierre', 'nota' => 'orden fijo', 'filas' => [
+            ['id' => 'sec-autoridad',   'label' => 'Autoridad',            'show' => 'authority_enabled'],
+            ['id' => 'sec-form-header', 'label' => 'Formulario de pedido', 'show' => null, 'siempre' => true],
+            ['id' => 'sec-footer',      'label' => 'Footer',               'show' => 'show_footer'],
+          ]],
+          'ajustes' => ['titulo' => 'Ajustes generales', 'nota' => 'se aplican a toda la página', 'filas' => [
+            ['id' => 'sec-ctas',      'label' => 'Textos de botones',    'show' => null],
+            ['id' => 'sec-combo',     'label' => 'Modo combo',           'show' => 'combo_enabled'],
+            ['id' => 'sec-colores',   'label' => 'Colores del producto', 'show' => null],
+            ['id' => 'sec-secciones', 'label' => 'Elementos fijos',      'show' => null, 'sin_estado' => true],
+          ]],
+        ];
+        foreach ($mapaOrden as $k) {
+          $mapaGrupos['cuerpo']['filas'][] = $mapaCuerpo[$k] + ['clave' => $k];
+        }
+        // Mismo criterio que cada checkbox real: show_* sin valor = encendido; authority/combo sin valor = apagado.
+        $mapaActivo = function (?string $campo) use ($config): bool {
+          if ($campo === null) return true;
+          if ($campo === 'authority_enabled' || $campo === 'combo_enabled') return !empty($config[$campo]);
+          return isset($config[$campo]) ? (int)$config[$campo] === 1 : true;
+        };
+        $tieneApiKey = $tiene_api_key ?? false;
+        ?>
+
+        <!-- Layout: barra de herramientas + mapa de la página + sección en edición -->
+        <div class="landing-editor-layout" data-screen="list">
+
+          <!-- Barra de herramientas: producto, avance, IA y más -->
+          <div class="ed-bar">
+            <form action="<?= BASE_URL ?>/AdminLanding/index" method="GET" class="admin-form admin-form--compact ed-bar__producto">
+              <label for="producto_id_select" class="ed-bar__lbl">Producto</label>
+              <div class="product-switcher-row">
+                <select name="producto_id" id="producto_id_select"
+                  data-current="<?= htmlspecialchars((string)$producto_id) ?>">
+                  <?php foreach ($productos as $prod): ?>
+                    <option value="<?= htmlspecialchars($prod['id']) ?>" <?= ($prod['id'] == $producto_id) ? 'selected' : '' ?>>
+                      <?= htmlspecialchars($prod['nombre']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+                <button type="button" class="btn-switch-product"
+                  data-confirm="Tienes cambios sin guardar en la landing actual. ¿Cambiar de producto de todas formas?">
+                  <i class="fas fa-arrow-right-arrow-left" aria-hidden="true"></i> Cambiar
+                </button>
+              </div>
+            </form>
+
+            <div class="ed-bar__avance" id="landingProgressSlot"></div>
+
+            <div class="ed-bar__acciones">
+              <button type="button" class="ia-banner__btn" id="btnAbrirIA"
+                title="Claude escribe todos los textos optimizados para conversión colombiana en segundos">
+                ✨ Generar con IA
+              </button>
+              <details class="ed-more">
+                <summary class="ed-more__btn"><i class="fas fa-ellipsis" aria-hidden="true"></i> Más</summary>
+                <div class="ed-more__panel">
+                  <strong>Copiar orden de secciones</strong>
+                  <p class="section-hint">
+                    Copia el <strong>orden</strong> de las secciones y cuáles están <strong>visibles/ocultas</strong>
+                    (incluyendo los elementos fijos) desde otra landing. No se modifican textos, imágenes ni colores de esta landing.
+                  </p>
+                  <form id="formCopiarOrden" action="<?= BASE_URL ?>/AdminLanding/copiarOrden" method="POST" class="admin-form admin-form--compact">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="producto_id" value="<?= htmlspecialchars($producto_id) ?>">
+                    <div class="admin-form-group">
+                      <label for="producto_id_origen_select">Copiar desde</label>
+                      <div class="product-switcher-row">
+                        <select name="producto_id_origen" id="producto_id_origen_select" required>
+                          <option value="">Selecciona un producto…</option>
+                          <?php foreach ($productos as $prod): if ((int)$prod['id'] === $producto_id) continue; ?>
+                            <option value="<?= htmlspecialchars($prod['id']) ?>">
+                              <?= htmlspecialchars($prod['nombre']) ?>
+                            </option>
+                          <?php endforeach; ?>
+                        </select>
+                        <button type="submit" class="btn-switch-product"
+                          onclick="return confirm('Esto reemplazará el orden y las secciones visibles/ocultas de esta landing por las de la landing seleccionada. Los textos, imágenes y colores no se modifican. ¿Continuar?');">
+                          <i class="fas fa-arrows-rotate" aria-hidden="true"></i> Copiar
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- MAPA DE LA PÁGINA: en celular es la lista de secciones; en escritorio, la columna izquierda -->
+          <aside class="landing-editor-toc landing-map" aria-label="Mapa de la página">
+            <div class="toc-card">
+              <div class="toc-card__head">
+                <span class="toc-card__label">Tu página</span>
+              </div>
+              <div class="map-filter" role="group" aria-label="Qué secciones mostrar">
+                <button type="button" class="is-on" data-f="all" aria-pressed="true">Todas</button>
+                <button type="button" data-f="todo" aria-pressed="false">Por completar</button>
+              </div>
+              <nav class="toc-nav map-scroll" id="landingToc" aria-label="Secciones de la landing">
+                <?php foreach ($mapaGrupos as $gk => $g): ?>
+                  <div class="map-grp map-grp--<?= $gk ?>" data-g="<?= $gk ?>">
+                    <div class="map-grp__t">
+                      <span><?= $g['titulo'] ?></span>
+                      <small><?= $g['nota'] ?></small>
+                      <?php if ($gk === 'cuerpo'): ?>
+                        <button type="button" class="map-reord" aria-pressed="false">Reordenar</button>
+                      <?php endif; ?>
+                    </div>
+                    <div class="map-rows">
+                      <?php foreach ($g['filas'] as $fila):
+                        $on     = $mapaActivo($fila['show']);
+                        $clave  = $fila['clave'] ?? null;
+                        $idSec  = $fila['id'];
+                        $label  = $fila['label'];
+                        $estado = !empty($fila['sin_estado']) ? ' map-row--sin-estado' : '';
+                      ?>
+                        <div class="map-row<?= $on ? '' : ' is-off' ?><?= $estado ?><?= $idSec === null ? ' map-row--estatica' : '' ?>"
+                             <?= $idSec !== null ? 'data-sec="' . $idSec . '"' : '' ?>
+                             <?= $clave !== null ? 'data-order-key="' . $clave . '" draggable="true"' : '' ?>>
+                          <?php if ($clave !== null): ?>
+                            <span class="map-grip" role="button" tabindex="0" aria-label="Mover «<?= htmlspecialchars($label) ?>»: flechas arriba y abajo" title="Arrastra, o usa las flechas arriba y abajo">
+                              <i class="fas fa-grip-vertical" aria-hidden="true"></i>
+                            </span>
+                          <?php endif; ?>
+                          <?php if ($idSec !== null): ?>
+                            <a class="map-link" href="#<?= $idSec ?>" data-target="<?= $idSec ?>">
+                              <span class="map-txt"><span class="map-name"><?= $label ?></span><small class="map-sub"></small></span>
+                            </a>
+                          <?php else: ?>
+                            <div class="map-link map-link--estatica">
+                              <span class="toc-dot toc-dot--complete" aria-hidden="true"></span>
+                              <span class="map-txt"><span class="map-name"><?= $label ?></span><small class="map-sub map-sub--fija">Con el precio del producto</small></span>
+                            </div>
+                          <?php endif; ?>
+                          <?php if ($clave !== null): ?>
+                            <span class="map-mv">
+                              <button type="button" data-dir="-1" aria-label="Subir «<?= htmlspecialchars($label) ?>»"><i class="fas fa-chevron-up" aria-hidden="true"></i></button>
+                              <button type="button" data-dir="1" aria-label="Bajar «<?= htmlspecialchars($label) ?>»"><i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+                            </span>
+                          <?php endif; ?>
+                          <?php if ($fila['show'] !== null): ?>
+                            <label class="map-tg" title="Mostrar esta sección en la landing">
+                              <input type="checkbox" class="map-cb" data-show="<?= $fila['show'] ?>" <?= $on ? 'checked' : '' ?>
+                                     aria-label="Mostrar «<?= htmlspecialchars($label) ?>» en la landing">
+                              <span class="map-tg__track"><span class="map-tg__thumb"></span></span>
+                            </label>
+                          <?php elseif (!empty($fila['siempre'])): ?>
+                            <span class="map-lock" title="Siempre visible"><i class="fas fa-lock" aria-hidden="true"></i><span class="sr-only">Siempre visible</span></span>
+                          <?php endif; ?>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+                <p class="map-vacio" hidden>Todas las secciones activas tienen sus datos.</p>
+              </nav>
+              <div class="map-leyenda" aria-hidden="true">
+                <span><i class="toc-dot toc-dot--complete"></i>Lista</span>
+                <span><i class="toc-dot toc-dot--partial"></i>Faltan datos</span>
+                <span><i class="toc-dot toc-dot--off"></i>Oculta</span>
+              </div>
+              <button type="submit" form="formLanding" class="btn-estado toc-save-btn" id="btnGuardar">
+                <i class="fas fa-save" id="btnGuardarIcon"></i>
+                <span id="btnGuardarLabel">Guardar cambios</span>
+              </button>
+            </div>
+          </aside>
 
           <div class="landing-editor-main">
 
-            <!-- Barra de navegación rápida — solo visible en mobile (<992px) -->
-            <nav class="toc-mobile-bar" aria-label="Navegar por secciones">
-              <i class="fas fa-list toc-mobile-bar__icon" aria-hidden="true"></i>
-              <select id="tocJumpSelect" class="toc-mobile-bar__select" aria-label="Ir a sección">
-                <option value="">Ir a sección…</option>
-                <option value="sec-secciones">Secciones visibles</option>
-                <option value="sec-hero">Hero</option>
-                <option value="sec-beneficios">Beneficios</option>
-                <option value="sec-galeria">Galería</option>
-                <option value="sec-caracteristicas">Características</option>
-                <option value="sec-contador">Contador / Oferta</option>
-                <option value="sec-porque">¿Por qué?</option>
-                <option value="sec-comparison">Tabla comparativa</option>
-                <option value="sec-testimonios">Testimonios</option>
-                <option value="sec-paraquien">¿Para quién?</option>
-                <option value="sec-wa">Testimonios WhatsApp</option>
-                <option value="sec-faq">Preguntas frecuentes</option>
-                <option value="sec-autoridad">Autoridad</option>
-                <option value="sec-ctas">CTAs</option>
-                <option value="sec-combo">Modo Combo</option>
-                <option value="sec-colores">Colores</option>
-                <option value="sec-announcement">Barra anuncios</option>
-                <option value="sec-hero-trust">Confianza hero</option>
-                <option value="sec-comofunciona-content">Cómo funciona</option>
-                <option value="sec-garantia">Garantía</option>
-                <option value="sec-form-header">Formulario</option>
-                <option value="sec-regalo">Regalo</option>
-                <option value="sec-footer">Footer</option>
-              </select>
-            </nav>
-
-            <!-- Selector producto -->
-            <div class="form-card form-card--product-selector">
-              <div class="form-card-header">
-                <h2>Seleccionar producto</h2>
-              </div>
-              <div class="form-card-body">
-                <form action="<?= BASE_URL ?>/AdminLanding/index" method="GET" class="admin-form admin-form--compact">
-                  <div class="admin-form-group">
-                    <label for="producto_id_select">Producto</label>
-                    <div class="product-switcher-row">
-                      <select name="producto_id" id="producto_id_select"
-                        data-current="<?= htmlspecialchars((string)$producto_id) ?>">
-                        <?php foreach ($productos as $prod): ?>
-                          <option value="<?= htmlspecialchars($prod['id']) ?>" <?= ($prod['id'] == $producto_id) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($prod['nombre']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
-                      <button type="button" class="btn-switch-product"
-                        data-confirm="Tienes cambios sin guardar en la landing actual. ¿Cambiar de producto de todas formas?">
-                        <i class="fas fa-arrow-right-arrow-left" aria-hidden="true"></i> Cambiar
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            <!-- Copiar orden de secciones desde otro producto -->
-            <div class="form-card form-card--product-selector">
-              <div class="form-card-header">
-                <h2>Copiar orden de secciones</h2>
-              </div>
-              <div class="form-card-body">
-                <p class="section-hint" style="margin-top:0;">
-                  Copia el <strong>orden</strong> de las secciones y cuáles están <strong>visibles/ocultas</strong>
-                  (incluyendo los elementos fijos: barra sticky, anuncios, WhatsApp flotante, FOMO, popup de salida, etc.)
-                  desde otra landing. No se modifican textos, imágenes ni colores de esta landing.
-                </p>
-                <form id="formCopiarOrden" action="<?= BASE_URL ?>/AdminLanding/copiarOrden" method="POST" class="admin-form admin-form--compact">
-                  <?= csrf_field() ?>
-                  <input type="hidden" name="producto_id" value="<?= htmlspecialchars($producto_id) ?>">
-                  <div class="admin-form-group">
-                    <label for="producto_id_origen_select">Copiar orden y secciones visibles desde</label>
-                    <div class="product-switcher-row">
-                      <select name="producto_id_origen" id="producto_id_origen_select" required>
-                        <option value="">Selecciona un producto…</option>
-                        <?php foreach ($productos as $prod): if ((int)$prod['id'] === $producto_id) continue; ?>
-                          <option value="<?= htmlspecialchars($prod['id']) ?>">
-                            <?= htmlspecialchars($prod['nombre']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
-                      <button type="submit" class="btn-switch-product"
-                        onclick="return confirm('Esto reemplazará el orden y las secciones visibles/ocultas de esta landing por las de la landing seleccionada. Los textos, imágenes y colores no se modifican. ¿Continuar?');">
-                        <i class="fas fa-arrows-rotate" aria-hidden="true"></i> Copiar
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            <!-- IA: Botón generar -->
-            <?php $tieneApiKey = $tiene_api_key ?? false; ?>
-            <div class="ia-banner">
-              <div class="ia-banner__left">
-                <span class="ia-banner__icon">✨</span>
-                <div>
-                  <strong>Generar landing completa con IA</strong>
-                  <p>Claude escribe todos los textos optimizados para conversión colombiana en segundos.</p>
-                </div>
-              </div>
-              <button type="button" class="ia-banner__btn" id="btnAbrirIA">
-                ✨ Generar con IA
-              </button>
-            </div>
+            <button type="button" class="map-back" id="mapBack">
+              <i class="fas fa-chevron-left" aria-hidden="true"></i> Todas las secciones
+            </button>
 
             <!-- FORM PRINCIPAL -->
             <div class="form-card form-card--main">
-              <div class="form-card-header">
-                <h2>Configuración de la landing</h2>
-              </div>
-
               <div class="form-card-body">
                 <!-- Breadcrumb de sección activa (actualizado por JS en modo CMS) -->
                 <div class="cms-section-breadcrumb" id="cmsBreadcrumb" style="display:none">
@@ -320,7 +412,9 @@
 
                   <!-- SECCIONES VISIBLES -->
                   <div class="section-block" id="sec-secciones" data-toc="Secciones">
-                    <h2>Secciones visibles</h2>
+                    <h2>Elementos fijos</h2>
+                    <div class="grid-orden">
+                    <h3 class="grid-orden__t">Secciones: visibilidad y orden</h3>
                     <p class="section-hint">Activa o desactiva cada sección de la landing pública.</p>
                     <div class="sections-toggle-grid">
 
@@ -383,9 +477,11 @@
 
                     </div>
 
+                    </div><!-- /grid-orden -->
+
                     <!-- Elementos fijos -->
-                    <p class="section-hint" style="margin-top:1.5rem; font-weight:600; color:var(--gold-light);">Elementos fijos (sin orden)</p>
-                    <div class="sections-toggle-grid">
+                    <p class="field-section-desc fijos-desc">Barras y botones que acompañan a toda la página, sin un orden propio.</p>
+                    <div class="sections-toggle-grid sections-toggle-grid--fijos">
                       <?php
                       $fixedToggles = [
                         'show_sticky_bar'       => ['icon' => 'fa-thumbtack',        'label' => 'Barra de precio sticky'],
@@ -2181,47 +2277,6 @@
 
           </div><!-- /landing-editor-main -->
 
-          <!-- TOC: rail derecho en ≥1200px, horizontal en ≥992px, oculto en mobile -->
-          <aside class="landing-editor-toc" aria-label="Índice de secciones">
-            <div class="toc-card">
-              <div class="toc-card__head">
-                <span class="toc-card__label">Secciones</span>
-                <button type="button" id="tocVerTodo" class="toc-ver-todo"
-                        title="Expandir o colapsar todas las secciones"
-                        aria-label="Colapsar todas las secciones">Colapsar todo</button>
-              </div>
-              <nav class="toc-nav" id="landingToc" aria-label="Índice de secciones">
-                <a href="#sec-secciones" data-target="sec-secciones">Secciones</a>
-                <a href="#sec-hero" data-target="sec-hero">Hero</a>
-                <a href="#sec-beneficios" data-target="sec-beneficios">Beneficios</a>
-                <a href="#sec-galeria" data-target="sec-galeria">Galería</a>
-                <a href="#sec-caracteristicas" data-target="sec-caracteristicas">Características</a>
-                <a href="#sec-contador" data-target="sec-contador">Contador</a>
-                <a href="#sec-porque" data-target="sec-porque">¿Por qué?</a>
-                <a href="#sec-comparison" data-target="sec-comparison">Comparativa</a>
-                <a href="#sec-testimonios" data-target="sec-testimonios">Testimonios</a>
-                <a href="#sec-paraquien" data-target="sec-paraquien">¿Para quién?</a>
-                <a href="#sec-wa" data-target="sec-wa">WhatsApp</a>
-                <a href="#sec-faq" data-target="sec-faq">FAQ</a>
-                <a href="#sec-autoridad" data-target="sec-autoridad">Autoridad</a>
-                <a href="#sec-ctas" data-target="sec-ctas">CTAs</a>
-                <a href="#sec-combo" data-target="sec-combo">Combo</a>
-                <a href="#sec-colores" data-target="sec-colores">Colores</a>
-                <a href="#sec-announcement" data-target="sec-announcement">Barra</a>
-                <a href="#sec-hero-trust" data-target="sec-hero-trust">Confianza</a>
-                <a href="#sec-comofunciona-content" data-target="sec-comofunciona-content">Cómo funciona</a>
-                <a href="#sec-garantia" data-target="sec-garantia">Garantía</a>
-                <a href="#sec-form-header" data-target="sec-form-header">Formulario</a>
-                <a href="#sec-regalo" data-target="sec-regalo">Regalo</a>
-                <a href="#sec-footer" data-target="sec-footer">Footer</a>
-              </nav>
-              <button type="submit" form="formLanding" class="btn-estado toc-save-btn" id="btnGuardar">
-                <i class="fas fa-save" id="btnGuardarIcon"></i>
-                <span id="btnGuardarLabel">Guardar cambios</span>
-              </button>
-            </div>
-          </aside>
-
         </div><!-- /landing-editor-layout -->
 
       </section><!-- /material-content -->
@@ -2681,6 +2736,7 @@
   <!-- JS del índice lateral -->
   <script src="<?= asset_url('public/js/admin-landing-toc.js') ?>"></script>
   <script src="<?= asset_url('public/js/ux-improvements.js') ?>"></script>
+  <script src="<?= asset_url('public/js/admin-landing-mapa.js') ?>"></script>
   <!-- Panel de recomendaciones de IA (Estadísticas → Analizar) -->
   <script src="<?= asset_url('public/js/admin-landing-reco.js') ?>" defer></script>
 
@@ -4716,26 +4772,6 @@
         sessionStorage.setItem(STATE_KEY, JSON.stringify(state));
       });
     }
-  })();
-  </script>
-
-  <script>
-  // Mobile TOC jump bar: navega a la sección y la abre si está colapsada
-  (function() {
-    var sel = document.getElementById('tocJumpSelect');
-    if (!sel) return;
-    sel.addEventListener('change', function() {
-      var id = this.value;
-      if (!id) return;
-      var el = document.getElementById(id);
-      if (el) {
-        if (typeof el._uxToggle === 'function') el._uxToggle(true);
-        var headerH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 64;
-        var top = el.getBoundingClientRect().top + window.scrollY - headerH - 16;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-      }
-      this.value = '';
-    });
   })();
   </script>
 

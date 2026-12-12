@@ -101,6 +101,9 @@
   });
 
   document.addEventListener('DOMContentLoaded', () => {
+    /* Con el mapa de la página (admin-landing-mapa.js) se edita una sección a la vez:
+       ni el acordeón exclusivo ni el resaltado por scroll hacen falta. */
+    if (document.querySelector('.landing-map')) return;
     initClicks();
     initObserver();
   });
