@@ -81,6 +81,10 @@
     aplicarFiltro();
     verFilaActiva();
 
+    /* La sección nueva se abre desde arriba (en escritorio el formulario se desplaza dentro de su panel). */
+    var cuerpoSec = b.querySelector('.sec-body');
+    if (cuerpoSec) cuerpoSec.scrollTop = 0;
+
     /* En escritorio: si la página estaba scrolleada, vuelve al inicio de la sección. */
     if (!opciones.silencioso) {
       var main = layout.querySelector('.landing-editor-main');
@@ -112,24 +116,16 @@
   }
 
   /* ── Anterior / siguiente ─────────────────────────────────── */
-  var pager = null;
+  /* La barra (nav#mapPager) viene en el HTML, al pie del panel; aquí solo se le ponen los nombres. */
+  var pager = document.getElementById('mapPager');
   function montarPager() {
-    var cuerpo = form.parentNode;
-    pager = document.createElement('nav');
-    pager.className = 'map-pager';
-    pager.setAttribute('aria-label', 'Sección anterior y siguiente');
-    pager.innerHTML =
-      '<button type="button" data-dir="-1"><i class="fas fa-chevron-left" aria-hidden="true"></i>' +
-        '<span><small>Anterior</small><b></b></span></button>' +
-      '<button type="button" data-dir="1"><span><small>Siguiente</small><b></b></span>' +
-        '<i class="fas fa-chevron-right" aria-hidden="true"></i></button>';
-    cuerpo.insertBefore(pager, form.nextSibling);
+    if (!pager) return;
     pager.addEventListener('click', function (e) {
       var btn = e.target.closest('button[data-dir]');
       if (!btn || btn.disabled) return;
       var lista = filasNavegables();
       var i = lista.indexOf(fila(actual));
-      var destino = lista[i + parseInt(btn.dataset.dir, 10)];
+      var destino = lista[i + parseInt(btn.getAttribute('data-dir'), 10)];
       if (destino) elegir(destino.getAttribute('data-sec'));
     });
   }
@@ -137,12 +133,31 @@
     if (!pager) return;
     var lista = filasNavegables();
     var i = lista.indexOf(fila(actual));
-    var botones = pager.querySelectorAll('button');
+    var botones = pager.querySelectorAll('button[data-dir]');
     [-1, 1].forEach(function (d, k) {
       var f = lista[i + d];
+      var nombre = f ? f.querySelector('.map-name').textContent : '';
       botones[k].disabled = !f;
-      botones[k].querySelector('b').textContent = f ? f.querySelector('.map-name').textContent : '';
+      botones[k].querySelector('b').textContent = nombre;
+      /* En celular la barra solo muestra la flecha: el nombre va en la etiqueta para lectores de pantalla */
+      botones[k].setAttribute('aria-label', f ? (d < 0 ? 'Anterior: ' : 'Siguiente: ') + nombre : (d < 0 ? 'Anterior' : 'Siguiente'));
+      botones[k].title = f ? nombre : '';
     });
+  }
+
+  /* ── Altura de los paneles (escritorio) ───────────────────── */
+  /* El mapa y la sección miden lo que queda de pantalla bajo la barra de herramientas, para que la
+     página no necesite scroll y la barra Anterior/Siguiente y Guardar queden siempre a la vista. */
+  function medirAltura() {
+    if (esMovil()) { layout.style.removeProperty('--ed-h'); return; }
+    var barra = layout.querySelector('.ed-bar');
+    var estilo = window.getComputedStyle(layout);
+    var contenedor = layout.parentNode ? window.getComputedStyle(layout.parentNode) : null;
+    var arriba = (barra ? barra.getBoundingClientRect().bottom : layout.getBoundingClientRect().top) +
+                 (window.pageYOffset || 0) + (parseFloat(estilo.rowGap) || 16);
+    var abajo = contenedor ? (parseFloat(contenedor.paddingBottom) || 0) : 0;
+    var h = Math.max(420, Math.floor(window.innerHeight - arriba - abajo));
+    layout.style.setProperty('--ed-h', h + 'px');
   }
 
   /* ── Interruptores: mapa ⇄ checkbox reales ────────────────── */
@@ -339,6 +354,11 @@
 
   /* Al guardar, la página se recarga: recordar en qué sección se estaba (y en celular, seguir en ella). */
   form.addEventListener('submit', function () {
+    var guardarBarra = document.getElementById('btnGuardarBarra');
+    if (guardarBarra) {
+      guardarBarra.disabled = true;
+      guardarBarra.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Guardando…</span>';
+    }
     try { if (actual) sessionStorage.setItem(CLAVE_SEC, actual); sessionStorage.setItem(CLAVE_SEC + '_volver', '1'); } catch (e) { /* nada */ }
   });
 
@@ -364,6 +384,12 @@
       if (!inicial && guardada && fila(guardada)) inicial = guardada;
     } catch (e) { /* nada */ }
 
+    medirAltura();
+    window.addEventListener('resize', medirAltura);
+    if (typeof ResizeObserver !== 'undefined') {
+      var barraEd = layout.querySelector('.ed-bar');
+      if (barraEd) new ResizeObserver(medirAltura).observe(barraEd);
+    }
     elegir(inicial || 'sec-hero', { silencioso: true });
     /* En celular se empieza por la lista, salvo que se venga de guardar o de un enlace directo. */
     if (esMovil() && !(vuelve || hash)) layout.setAttribute('data-screen', 'list');

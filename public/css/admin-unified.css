@@ -3479,9 +3479,6 @@ small.char-count--over { color: #b26a00; font-weight: 700; }
   border-radius: 0 0 var(--r-xl) var(--r-xl);
 }
 
-@media (min-width: 992px) {
-  .admin-form-actions--mobile-only { display: none; }
-}
 
 .toc-nav { display: flex; flex-direction: column; gap: 2px; }
 .toc-nav a {
@@ -6045,6 +6042,10 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 
 @media (min-width: 1200px) {
   .landing-editor-layout {
+    /* Los dos paneles (mapa y sección) miden lo mismo: lo que queda de pantalla bajo la barra de
+       herramientas. admin-landing-mapa.js lo mide con exactitud; esto es solo el respaldo. */
+    --ed-h: max(420px, calc(100vh - 210px));
+    --ed-top: calc(var(--header-h) + var(--sp-4));
     display: grid;
     grid-template-columns: clamp(252px, 21vw, 300px) minmax(0, 1fr);
     grid-template-areas: "bar bar" "map main";
@@ -6053,15 +6054,29 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
     align-items: start;
   }
   .ed-bar              { grid-area: bar; }
-  .landing-map         { grid-area: map; position: sticky; top: calc(var(--header-h) + var(--sp-4)); margin: 0; }
-  .landing-editor-main { grid-area: main; }
-  .landing-map .toc-card {
-    display: flex;
-    flex-direction: column;
-    max-height: max(420px, calc(100vh - 200px));
-  }
-  .admin-form-actions.admin-form-actions--mobile-only { display: none; }
+  .landing-map         { grid-area: map; position: sticky; top: var(--ed-top); height: var(--ed-h); margin: 0; }
+  .landing-editor-main { grid-area: main; position: sticky; top: var(--ed-top); height: var(--ed-h); }
+  .landing-map .toc-card { display: flex; flex-direction: column; height: 100%; }
   .landing-map .map-scroll { overflow-y: auto; min-height: 0; flex: 1; margin: 0 calc(var(--sp-2) * -1); padding: 0 var(--sp-2) var(--sp-2); scrollbar-width: thin; }
+
+  /* Panel de la sección: cabecera fija arriba, formulario que se desplaza en medio y la barra
+     «Anterior / Siguiente» fija abajo. Lo único que se mueve es el contenido: la barra no se
+     desplaza ni salta de sitio, sea la sección larga o corta. */
+  .landing-editor-main,
+  .landing-editor-main > .form-card--main,
+  .landing-editor-main .form-card-body,
+  .landing-editor-main #formLanding { display: flex; flex-direction: column; min-height: 0; }
+  .landing-editor-main > .form-card--main,
+  .landing-editor-main .form-card-body,
+  .landing-editor-main #formLanding { flex: 1 1 auto; }
+  .landing-editor-main .form-card-body { gap: var(--sp-3); }
+  .landing-editor-main .cms-disabled-banner { flex: none; }
+  .landing-map-mode .landing-editor-main .section-block.is-current { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .landing-map-mode .landing-editor-main .section-block.is-current > .sec-toggle-header { flex: none; }
+  .landing-map-mode .landing-editor-main .section-block.is-current > .sec-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+  }
 }
 
 /* ── Barra de herramientas ── */
@@ -6087,6 +6102,16 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .ed-bar__acciones { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
 .ed-bar .ia-banner__btn { height: 42px; border-radius: var(--r-full); background: var(--lilac); color: var(--lilac-tx); box-shadow: none; }
 .ed-bar .ia-banner__btn:hover { background: #cfc7f3; }
+/* Escritorio: la barra cabe en una sola fila (el selector de producto y el avance ceden ancho antes que partirse
+   en dos filas, que le quitaba ~50 px de alto a los paneles en pantallas de 720–800 px). */
+@media (min-width: 1200px) {
+  .ed-bar { flex-wrap: nowrap; }
+  .ed-bar__producto { flex: 0 1 auto; min-width: 0; }
+  .ed-bar__producto .product-switcher-row { min-width: 0; flex: 1 1 auto; }
+  .ed-bar__producto select { flex: 1 1 200px; min-width: 120px; }
+  .ed-bar__avance { flex: 1 1 120px; min-width: 110px; }
+  .ed-bar__acciones { flex: none; }
+}
 .ed-more { position: relative; }
 .ed-more > summary { list-style: none; }
 .ed-more__btn {
@@ -6209,8 +6234,17 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .map-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
 .map-leyenda .toc-dot { display: inline-block; width: 10px; height: 10px; box-shadow: none; }
 .map-leyenda .toc-dot--off { box-shadow: inset 0 0 0 2px var(--border-strong); }
-.landing-map .toc-save-btn { margin: 0 calc(var(--sp-3) * -1); width: calc(100% + var(--sp-3) * 2); border-radius: 0 0 var(--r-xl) var(--r-xl); height: 50px; }
-.landing-map .ux-dirty-pill, .landing-map .ux-autosave-hint { margin: 0 var(--sp-3) var(--sp-2); align-self: center; text-align: center; }
+/* Guardar: un botón de verdad, con aire alrededor. Antes era una tira de 20 px pegada al borde
+   (el contenedor flex lo encogía) con solo las esquinas de abajo redondeadas. */
+.landing-map .toc-save-btn {
+  flex: none; align-self: stretch; width: auto; height: 50px;
+  margin: var(--sp-2) var(--sp-1) var(--sp-3); padding: 0 var(--sp-5);
+  border-radius: var(--r-lg); font-size: var(--text-base); letter-spacing: -.005em;
+}
+.landing-map .toc-save-btn:hover { transform: none; }
+.landing-map .ux-dirty-pill, .landing-map .ux-autosave-hint { flex: none; margin: 0 var(--sp-3) 0; align-self: center; text-align: center; }
+.landing-map .ux-dirty-pill--show { margin-top: var(--sp-2); }
+.landing-map .ux-autosave-hint:empty { display: none; }
 
 /* ── Sección en edición ── */
 .landing-map-mode .form-card--main { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
@@ -6271,29 +6305,32 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .landing-map-mode .cms-disabled-banner__btn { border-color: var(--sun-tx); color: var(--sun-tx); border-radius: var(--r-full); }
 .landing-map-mode .cms-disabled-banner__btn:hover { background: var(--sun-tx); color: #fff; }
 
-/* Anterior / siguiente */
+/* Anterior / siguiente. Es una tarjeta más del panel (no flota sobre el contenido): en escritorio
+   queda fija al pie del panel y en celular y tableta es la barra inferior con Guardar en medio. */
 .map-pager {
-  position: sticky; bottom: var(--sp-4); z-index: 14; display: flex; justify-content: space-between; gap: var(--sp-3);
-  margin-top: var(--sp-4); padding: 10px; border-radius: var(--r-full);
-  background: rgba(255,255,255,.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: var(--shadow-md);
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-2); border-radius: var(--r-2xl); background: var(--surface); box-shadow: var(--shadow-sm);
 }
-.map-pager button {
-  display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 50%;
-  padding: 10px 18px; border: 0; border-radius: var(--r-full); background: var(--surface-2); color: var(--tx);
+.map-pager__btn {
+  display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 50%; height: 44px;
+  padding: 0 var(--sp-5); border: 0; border-radius: var(--r-full); background: var(--surface-2); color: var(--tx);
   font: 600 var(--text-sm) var(--font); cursor: pointer; transition: background var(--t);
 }
-.map-pager button:hover:not(:disabled) { background: var(--mint); }
-.map-pager button:disabled { opacity: .35; cursor: default; }
-.map-pager button span { min-width: 0; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.map-pager button small { color: var(--tx-muted); font-weight: 500; font-size: var(--text-sm); }
-.map-pager button b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.map-pager__btn:hover:not(:disabled) { background: var(--mint); }
+.map-pager__btn:disabled { opacity: .35; cursor: default; }
+.map-pager__txt { min-width: 0; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.map-pager__txt small { color: var(--tx-muted); font-weight: 500; font-size: var(--text-sm); }
+.map-pager__txt b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.map-pager__btn:focus-visible, .map-pager__save:focus-visible { outline: 3px solid var(--green-dark); outline-offset: 2px; }
+/* Guardar dentro de la barra solo existe en celular y tableta; en escritorio vive en el mapa. */
+.map-pager__save { display: none; }
 
 /* ── Celular y tableta: lista de secciones → sección ── */
 @media (max-width: 1199px) {
   .landing-editor-layout[data-screen="list"] .landing-editor-main { display: none; }
   .landing-editor-layout[data-screen="sec"] .landing-map,
   .landing-editor-layout[data-screen="sec"] .ed-bar { display: none; }
-  .landing-editor-layout { padding-bottom: 84px; }
+  .landing-editor-layout { padding-bottom: 76px; }
   .ed-bar { flex-direction: column; align-items: stretch; margin-bottom: var(--sp-4); }
   .ed-bar__producto { border-radius: var(--r-xl); padding: var(--sp-3) var(--sp-4); }
   .ed-bar__producto, .ed-bar__producto .product-switcher-row { width: 100%; }
@@ -6339,17 +6376,26 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
   .map-back {
     position: sticky; top: var(--header-h); z-index: 20; display: flex; align-items: center; gap: var(--sp-2);
     width: calc(100% + var(--sp-8)); margin: calc(var(--sp-4) * -1) calc(var(--sp-4) * -1) var(--sp-3);
-    padding: var(--sp-3) var(--sp-4); border: 0; background: rgba(234,240,232,.95);
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    padding: var(--sp-3) var(--sp-4); border: 0; background: var(--bg);
     font: 700 var(--text-base) var(--font); color: var(--green-dark); cursor: pointer; text-align: left;
   }
   .landing-map-mode .sec-toggle-header { padding: var(--sp-4) var(--sp-5); flex-wrap: wrap; }
   .landing-map-mode .sec-toggle-title { font-size: var(--text-xl); }
   .landing-map-mode .section-block > .sec-body { padding: var(--sp-4); }
   .landing-map-mode .mini-card { padding: var(--sp-4); }
-  .map-pager { position: static; box-shadow: none; background: none; padding: 0; }
-  .map-pager button { max-width: 49%; background: var(--surface); box-shadow: var(--shadow-xs); }
-  .map-pager button small { display: none; }
+  /* Barra inferior fija: ‹ anterior · Guardar cambios · siguiente ›. El contenido termina encima de ella
+     (el relleno de .landing-editor-layout), así que nada pasa por debajo ni la barra cambia de sitio. */
+  .map-pager {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: 56px; gap: 0; padding: 0;
+    border-radius: 0; background: var(--surface); box-shadow: 0 -6px 24px rgba(14,40,30,.14);
+  }
+  .map-pager__btn { flex: 0 0 64px; height: 56px; max-width: none; padding: 0; justify-content: center; border-radius: 0; background: var(--surface); }
+  .map-pager__txt { display: none; }
+  .map-pager__save {
+    display: inline-flex; flex: 1 1 auto; min-width: 0; height: 56px; padding: 0 var(--sp-4); border-radius: 0;
+    box-shadow: none; font-size: var(--text-base);
+  }
+  .map-pager__save:hover { transform: none; }
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 1200px) {
   .map-reord { display: none; }
@@ -6364,11 +6410,15 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .landing-map-mode .gallery-grid > * { min-width: 0; }
 .landing-map-mode .stack-cards--2col { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .landing-map-mode .stack-cards--3col,
-.landing-map-mode .stack-cards--4col { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.landing-map-mode .stack-cards--4col { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .landing-map-mode .stack-cards--3col .form-grid,
 .landing-map-mode .stack-cards--4col .form-grid { grid-template-columns: minmax(0, 1fr); }
-.landing-map-mode .benefits-grid,
 .landing-map-mode .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); margin-top: var(--sp-4); }
+/* Beneficios: 2 × 2 (en 4 columnas el campo de texto quedaba de 130 px y la zona de subida se salía de la tarjeta) */
+.landing-map-mode .benefits-grid { grid-template-columns: minmax(0, 1fr); margin-top: var(--sp-4); }
+@media (min-width: 600px) { .landing-map-mode .benefits-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.landing-map-mode .benefit-card__img-preview { aspect-ratio: 16 / 9; }
+@media (min-width: 1750px) { .landing-map-mode .benefits-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* Tarjetas de beneficio y de galería: cabecera clara en vez de barra verde oscura */
 .landing-map-mode .benefit-card,
@@ -6384,13 +6434,45 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .landing-map-mode .gallery-card__head { flex-wrap: wrap; row-gap: 2px; }
 .landing-map-mode .gallery-card__role { color: var(--tx-dim); font-size: 11px; margin-left: 40px; width: 100%; white-space: normal; }
 
+/* Alineación de las fichas: el icono y el título van juntos a la izquierda (antes el título se iba
+   a la derecha en Pasos, Filas, Testimonios, WhatsApp, Preguntas, «Sí / No es para ti»…); lo único
+   que queda a la derecha es el interruptor «Visible» cuando la ficha lo tiene. */
+.landing-map-mode .mini-card-title { justify-content: flex-start; flex-wrap: nowrap; }
+.landing-map-mode .mini-card-title > span:first-child { min-width: 0; gap: var(--sp-3); }
+.landing-map-mode .mini-card-title > .toggle-label,
+.landing-map-mode .mini-card-title > label:last-child,
+.landing-map-mode .mini-card-title > button { margin-left: auto !important; flex: none; }   /* !important: los CTA traen style="margin:0" en línea */
+/* La nota «JPG, PNG, WEBP · Máx 2 MB» solo cabe en zonas de subida anchas: en las de media columna y en las
+   tarjetas pisaba el texto y lo cortaba («haz clic par…») */
+.landing-map-mode .benefit-card .ux-dropzone-hint,
+.landing-map-mode .form-grid > .admin-form-group:not(.admin-form-group--full) .ux-dropzone-hint { display: none; }
+/* Galería ya se veía bien: sus fichas «Color 1…6» conservan las 3 columnas */
+.landing-map-mode #sec-galeria .stack-cards--3col { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+/* Foto de perfil del testimonio: la miniatura mide lo suyo y la zona de subida ocupa el resto (antes
+   la miniatura se estiraba y la zona quedaba corta y a la izquierda) */
+.landing-map-mode .upload-avatar-row { flex-direction: row; align-items: center; }
+.landing-map-mode .upload-avatar-row > .media-preview--avatar { flex: 0 0 60px; }
+.landing-map-mode .upload-avatar-row > .upload-avatar-row__dropzone { flex: 1 1 0; min-width: 0; }
+/* Pregunta / Respuesta (y similares): los grupos sueltos dentro de una ficha respiran igual que los de una rejilla */
+.landing-map-mode .mini-card > .admin-form-group + .admin-form-group { margin-top: var(--sp-4); }
+.landing-map-mode .mini-card-title small { color: var(--tx-dim); font-weight: 500; opacity: 1 !important; }
+
+/* El recuadro punteado de «Sin media / Sin imagen» sigue la curva de su contenedor (antes las esquinas
+   quedaban recortadas y el borde parecía roto: líneas sueltas arriba y abajo) */
+.landing-map-mode .media-preview > .media-empty { border-radius: inherit; }
+
+/* Colores: los selectores de una misma fila quedan a la misma altura aunque la etiqueta ocupe 1 o 2 líneas */
+.landing-map-mode .colors-grid .admin-form-group { display: flex; flex-direction: column; }
+.landing-map-mode .colors-grid .color-picker-wrap { margin-top: auto; }
+
 /* «Elementos fijos» no es una sección con campos: sin etiqueta de estado */
 .landing-map-mode #sec-secciones .sec-badge { display: none; }
 
 /* Tableta (992–1199 px): el menú lateral sigue a la vista, la barra de guardar no lo tapa */
 @media (min-width: 992px) and (max-width: 1199px) {
-  .landing-map .toc-save-btn { left: var(--sidebar-w); width: auto; }
-  .landing-editor-layout { padding-bottom: 84px; }
+  .landing-map .toc-save-btn, .map-pager { left: var(--sidebar-w); }
+  .landing-map .toc-save-btn { width: auto; }
+  .landing-editor-layout { padding-bottom: 76px; }
   .landing-map-mode .section-block > .sec-body { padding: var(--sp-5); }
 }
 @media (max-width: 1199px) {

@@ -213,7 +213,7 @@
             ['id' => 'sec-hero',         'label' => 'Hero',                'show' => null, 'siempre' => true],
             ['id' => 'sec-hero-trust',   'label' => 'Íconos de confianza', 'show' => null],
           ]],
-          'cuerpo' => ['titulo' => 'Cuerpo de la página', 'nota' => 'arrastra para reordenar', 'filas' => []],
+          'cuerpo' => ['titulo' => 'Cuerpo', 'nota' => 'arrastra para reordenar', 'filas' => []],
           'cierre' => ['titulo' => 'Cierre', 'nota' => 'orden fijo', 'filas' => [
             ['id' => 'sec-autoridad',   'label' => 'Autoridad',            'show' => 'authority_enabled'],
             ['id' => 'sec-form-header', 'label' => 'Formulario de pedido', 'show' => null, 'siempre' => true],
@@ -1004,7 +1004,7 @@
                     <h2>Sección contador</h2>
 
                     <div class="form-grid">
-                      <div class="admin-form-group">
+                      <div class="admin-form-group admin-form-group--full">
                         <label for="countdown_title">Título sobre el contador</label>
                         <input type="text" id="countdown_title" name="countdown_title"
                           value="<?= htmlspecialchars($config['countdown_title'] ?? 'La promoción termina en:') ?>">
@@ -2112,7 +2112,7 @@
                       ?>
                       <div class="mini-card">
                         <div class="mini-card-title">
-                          <i class="fas fa-circle-<?= $n ?>" style="color:var(--gold)" aria-hidden="true"></i> Paso <?= $n ?>
+                          <i class="fas fa-<?= $n ?>" aria-hidden="true"></i> Paso <?= $n ?>
                         </div>
                         <div class="form-grid">
                           <div class="admin-form-group">
@@ -2263,15 +2263,24 @@
                     </div>
                   </div>
 
-                  <!-- Acciones sticky — solo visible en mobile (en desktop el TOC tiene el botón) -->
-                  <div class="admin-form-actions admin-form-actions--mobile-only">
-                    <button type="submit" class="btn-estado">
-                      <i class="fas fa-save"></i>
-                      <span>Guardar cambios</span>
-                    </button>
-                  </div>
-
                 </form>
+
+                <!-- Barra al pie del panel. En escritorio: Anterior / Siguiente (Guardar vive en el mapa).
+                     En celular y tableta es la barra fija de abajo: ‹ · Guardar cambios · › -->
+                <nav class="map-pager" id="mapPager" aria-label="Moverse entre secciones">
+                  <button type="button" class="map-pager__btn" data-dir="-1">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                    <span class="map-pager__txt"><small>Anterior</small><b></b></span>
+                  </button>
+                  <button type="submit" form="formLanding" class="btn-estado map-pager__save" id="btnGuardarBarra">
+                    <i class="fas fa-save" aria-hidden="true"></i>
+                    <span>Guardar cambios</span>
+                  </button>
+                  <button type="button" class="map-pager__btn" data-dir="1">
+                    <span class="map-pager__txt"><small>Siguiente</small><b></b></span>
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                  </button>
+                </nav>
               </div>
             </div>
 
