@@ -6,7 +6,7 @@
     <title>Vendedoras</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#C9A84C">
+    <meta name="theme-color" content="#0E4B39">
 <?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">

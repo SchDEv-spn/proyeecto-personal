@@ -12,9 +12,9 @@ $fecha = static function (?string $f) use ($meses): string {
     return $t ? date('j', $t) . ' ' . $meses[(int)date('n', $t) - 1] : '—';
 };
 $etiquetas = DropiImport::ETIQUETAS;
-$claseEstado = static fn(string $s) => ['otro' => 'contactado', 'devolucion' => 'cancelado'][$s] ?? $s;
+$claseEstado = static fn(string $s) => ['otro' => 'contactado', 'devolucion' => 'cancelado', 'en_camino' => 'enviado'][$s] ?? $s;
 $estadoTag = static function (array $o) use ($e, $etiquetas, $claseEstado): string {
-    return '<span class="status-tag status-' . $e($claseEstado($o['estado'])) . '">' . $e($etiquetas[$o['estado']] ?? $o['estado']) . '</span>';
+    return '<span class="status-tag status-' . $e($claseEstado($o['estado'])) . '">' . $e($etiquetas[$o['estado']] ?? ucfirst(str_replace('_', ' ', (string)$o['estado']))) . '</span>';
 };
 $cantidadTxt = static function (array $o): string {
     return !empty($o['cantidad_conocida'])

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <title>Admin - Estadísticas de la landing</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1A3D2E">
+    <meta name="theme-color" content="#0E4B39">
 <?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -368,7 +368,7 @@
                         <h2>Visitas y pedidos por día</h2>
                         <span class="chip">Evolución</span>
                     </div>
-                    <div class="panel__body">
+                    <div class="panel__body dash-grafico">
                         <canvas id="chartVisitas" height="110"></canvas>
                     </div>
                 </div>
@@ -688,7 +688,7 @@
                                             : '';
                                     ?>
                                         <div class="heat__cell"
-                                             style="<?= $v ? 'background:rgba(26,61,46,' . $alpha . ')' : '' ?>"
+                                             style="<?= $v ? 'background:rgba(14,75,57,' . $alpha . ')' : '' ?>"
                                              title="<?= $nombre ?> <?= $h ?>:00 — <?= $v ?> visita<?= $v === 1 ? '' : 's' ?><?= $prom ?>"></div>
                                     <?php endfor; ?>
                                 <?php endforeach; ?>
@@ -1175,15 +1175,16 @@
         gap: var(--sp-2);
         margin-top: var(--sp-3);
         padding: var(--sp-3);
-        border-radius: var(--radius-md, 8px);
-        background: var(--bg-soft, rgba(128, 128, 128, 0.08));
-        border-left: 3px solid var(--tx-muted);
+        border-radius: var(--r-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-xs);
+        font-size: var(--text-sm);
     }
     .stats-atribucion i { margin-top: 2px; flex-shrink: 0; }
-    .stats-atribucion .fa-triangle-exclamation { color: var(--amber, #D97706); }
-    .stats-atribucion .fa-circle-check         { color: var(--green, #059669); }
-    .stats-atribucion:has(.fa-triangle-exclamation) { border-left-color: var(--amber, #D97706); }
-    .stats-atribucion:has(.fa-circle-check)         { border-left-color: var(--green, #059669); }
+    .stats-atribucion:has(.fa-triangle-exclamation) { background: var(--sun-bg); color: var(--sun-tx); }
+    .stats-atribucion:has(.fa-circle-check)         { background: var(--mint);   color: var(--green-dark); }
+    .stats-atribucion .fa-triangle-exclamation { color: var(--sun-tx); }
+    .stats-atribucion .fa-circle-check         { color: var(--green-dark); }
     </style>
 
     <?php if ($instalado): ?>
@@ -1322,6 +1323,7 @@
     <?php endif; ?>
 
     <script src="<?= BASE_URL ?>/public/vendor/chart.umd.min.js"></script>
+    <script src="<?= asset_url('public/js/chart-tema.js') ?>"></script>
     <script>
     (function () {
         var serie = <?= json_encode($serie) ?>;
@@ -1336,15 +1338,15 @@
                     {
                         label: 'Visitas',
                         data: serie.map(function (d) { return d.sesiones; }),
-                        borderColor: '#1A3D2E',
-                        backgroundColor: 'rgba(26,61,46,.08)',
+                        borderColor: '#6A4CE2',
+                        backgroundColor: 'rgba(106,76,226,.10)',
                         fill: true, tension: .3, borderWidth: 2, pointRadius: 2
                     },
                     {
                         label: 'Pedidos',
                         data: serie.map(function (d) { return d.pedidos; }),
-                        borderColor: '#52B788',
-                        backgroundColor: 'rgba(82,183,136,.12)',
+                        borderColor: '#17855F',
+                        backgroundColor: 'rgba(23,133,95,.12)',
                         fill: true, tension: .3, borderWidth: 2, pointRadius: 2
                     }
                 ]
@@ -1352,9 +1354,9 @@
             options: {
                 responsive: true, maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
-                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 12 } } }, tooltip: { intersect: false } },
                 scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(0,0,0,.05)' } },
+                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(19,32,26,.08)' } },
                     x: { grid: { display: false } }
                 }
             }

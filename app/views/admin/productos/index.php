@@ -6,7 +6,7 @@
     <title>Admin - Productos</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#C9A84C">
+    <meta name="theme-color" content="#0E4B39">
 <?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -214,14 +214,14 @@
                                         <td>
                                             <div class="dt-actions">
                                                 <button type="button"
-                                                   class="btn-detail btn-detail--sm js-copy"
+                                                   class="btn-detail btn-detail--sm btn-detail--ghost js-copy"
                                                    data-copy="<?= htmlspecialchars($landingUrlAbs) ?>"
                                                    title="Copiar enlace para anuncios (ej. Facebook Ads)">
                                                     <i class="fas fa-copy"></i>
                                                 </button>
                                                 <a href="<?= htmlspecialchars($landingUrl) ?>"
                                                    target="_blank" rel="noopener"
-                                                   class="btn-detail btn-detail--sm"
+                                                   class="btn-detail btn-detail--sm btn-detail--ghost"
                                                    title="Ver landing">
                                                     <i class="fas fa-up-right-from-square"></i>
                                                 </a>
@@ -242,8 +242,7 @@
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="id" value="<?= htmlspecialchars($p['id']) ?>">
                                                     <button type="submit"
-                                                            class="btn-detail btn-detail--sm"
-                                                            style="background:var(--red)"
+                                                            class="btn-detail btn-detail--sm btn-detail--peligro"
                                                             title="Eliminar producto (borra también su landing)">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
