@@ -10,8 +10,39 @@ class AdminPedidosController extends Controller
         // Ventas reales de Dropi (si falla la lectura, el dashboard sale igual sin esa sección).
         $datos['dropi'] = $this->datosDropi();
         $datos['plantillas_wa'] = (new PlantillaWa())->keyedByEstado();
+        $datos['hoy'] = $this->datosHoy();
 
         $this->view('admin/pedidos/index', $datos);
+    }
+
+    /**
+     * "Para hoy": lo que está esperando que el dueño haga algo, sin importar el rango de fechas de la página:
+     * clientes por avisar, entregas con novedad, pedidos esperando recogida en la oficina y pedidos nuevos de la
+     * landing sin contactar. Es lo mismo que cuentan Seguimiento y el globito del menú. Si algo falla, la
+     * sección simplemente no sale (null) y el dashboard se ve como siempre.
+     */
+    private function datosHoy(): ?array
+    {
+        try {
+            $c = (new DropiOrden(false))->contadores();
+        } catch (Throwable $e) {
+            error_log('[AdminPedidos] para hoy: ' . $e->getMessage());
+            return null;
+        }
+        $nuevos = 0;
+        try {
+            $nuevos = (new Pedido())->contarNuevos();
+        } catch (Throwable $e) {
+            error_log('[AdminPedidos] pedidos nuevos: ' . $e->getMessage());
+        }
+        return [
+            'por_avisar'         => (int)$c['por_avisar'],
+            'novedad'            => (int)$c['novedad'],
+            'novedad_sin_motivo' => (int)$c['novedad_sin_motivo'],
+            'esperando'          => (int)$c['esperando'],
+            'piden_recordatorio' => (int)$c['piden_recordatorio'],
+            'nuevos'             => (int)$nuevos,
+        ];
     }
 
     /**

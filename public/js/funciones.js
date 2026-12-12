@@ -355,7 +355,7 @@
     });
 
     return {
-      labels: Array.from(map.keys()).map(e => e.charAt(0).toUpperCase() + e.slice(1)),
+      labels: Array.from(map.keys()).map(e => e.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())),
       values: Array.from(map.values()),
     };
   };
@@ -374,13 +374,13 @@
     interaction: { mode: 'index', intersect: false },
     scales: {
       x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } },
-      y: { grid: { color: 'rgba(18,24,40,.08)' }, ticks: { precision: 0 } },
+      y: { grid: { color: 'rgba(19,32,26,.08)' }, ticks: { precision: 0 } },
     }
   };
 
   const moneyTicks = (value) => {
     const n = Number(value) || 0;
-    if (n >= 1e6) return `${Math.round(n / 1e6)}M`;
+    if (n >= 1e6) return `${Math.round(n / 1e5) / 10}M`; // 1,2M y no "1M" repetido en el eje
     if (n >= 1e3) return `${Math.round(n / 1e3)}k`;
     return String(Math.round(n));
   };
@@ -490,8 +490,8 @@
         labels,
         datasets: [{
           data: counts,
-          borderColor: '#5d68ff',
-          backgroundColor: 'rgba(93,104,255,.14)',
+          borderColor: '#17855F',
+          backgroundColor: 'rgba(23,133,95,.12)',
           fill: true,
           tension: .35,
           pointRadius: 2,
@@ -510,8 +510,8 @@
         labels,
         datasets: [{
           data: ventas,
-          borderColor: '#22d3ee',
-          backgroundColor: 'rgba(34,211,238,.14)',
+          borderColor: '#17855F',
+          backgroundColor: 'rgba(23,133,95,.12)',
           fill: true,
           tension: .35,
           pointRadius: 2,
@@ -540,15 +540,16 @@
         datasets: [{
           data: est.values,
           backgroundColor: [
-            'rgba(93,104,255,.75)',  // nuevo
-            'rgba(34,211,238,.70)',  // contactado
-            'rgba(34,197,94,.70)',   // confirmado
-            'rgba(245,158,11,.70)',  // enviado
-            'rgba(251,146,60,.70)',  // en_oficina
-            'rgba(16,185,129,.70)',  // entregado
-            'rgba(255,59,48,.70)',   // cancelado
+            '#6A4CE2',  // nuevo
+            '#D99200',  // contactado
+            '#17A39A',  // confirmado
+            '#2B7FD1',  // enviado
+            '#E8743A',  // en_oficina
+            '#17855F',  // entregado
+            '#D64545',  // cancelado
           ],
-          borderWidth: 0,
+          borderColor: '#FFFFFF',
+          borderWidth: 2,
         }]
       },
       options: {

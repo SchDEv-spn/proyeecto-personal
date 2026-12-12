@@ -10,8 +10,9 @@
 (function () {
     'use strict';
 
-    var VERDE = { borde: '#16a34a', relleno: 'rgba(34,197,94,.14)' };
-    var MORADO = { borde: '#5d68ff', relleno: 'rgba(93,104,255,.14)' };
+    // Colores validados contra el fondo blanco (ver .claude/rediseno): verde de marca y violeta, separables aun con daltonismo
+    var VERDE = { borde: '#17855F', relleno: 'rgba(23,133,95,.12)' };
+    var MORADO = { borde: '#6A4CE2', relleno: 'rgba(106,76,226,.10)' };
 
     function plata(v) {
         var n = Number(v) || 0;
@@ -40,7 +41,7 @@
                     plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } }, tooltip: { intersect: false } },
                     scales: {
                         x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
-                        y: Object.assign({ beginAtZero: true, grid: { color: 'rgba(18,24,40,.08)' } }, extraY)
+                        y: Object.assign({ beginAtZero: true, grid: { color: 'rgba(19,32,26,.08)' } }, extraY)
                     }
                 };
             };
@@ -55,17 +56,17 @@
             if (cEstados) {
                 var e = d.estados;
                 var partes = [
-                    ['Entregado', e.entregado, 'rgba(16,185,129,.70)'],
-                    ['En camino', (e.enviado || 0) + (e.otro || 0), 'rgba(245,158,11,.70)'],
-                    ['En oficina', e.en_oficina, 'rgba(251,146,60,.70)'],
-                    ['Preparando', e.confirmado, 'rgba(34,197,94,.45)'],
-                    ['Por confirmar', (e.nuevo || 0) + (e.contactado || 0), 'rgba(93,104,255,.55)'],
-                    ['Devolución', e.devolucion, 'rgba(176,23,23,.75)'],
-                    ['Cancelado', e.cancelado, 'rgba(148,163,184,.75)']
+                    ['Entregado', e.entregado, '#17855F'],
+                    ['En camino', (e.enviado || 0) + (e.otro || 0), '#D99200'],
+                    ['Preparando', e.confirmado, '#17A39A'],
+                    ['En oficina', e.en_oficina, '#E8743A'],
+                    ['Por confirmar', (e.nuevo || 0) + (e.contactado || 0), '#6A4CE2'],
+                    ['Devolución', e.devolucion, '#B01717'],
+                    ['Cancelado', e.cancelado, '#8A99A6']
                 ].filter(function (p) { return p[1] > 0; });
                 new Chart(cEstados, {
                     type: 'doughnut',
-                    data: { labels: partes.map(function (p) { return p[0]; }), datasets: [{ data: partes.map(function (p) { return p[1]; }), backgroundColor: partes.map(function (p) { return p[2]; }), borderWidth: 0 }] },
+                    data: { labels: partes.map(function (p) { return p[0]; }), datasets: [{ data: partes.map(function (p) { return p[1]; }), backgroundColor: partes.map(function (p) { return p[2]; }), borderColor: '#FFFFFF', borderWidth: 2 }] },
                     options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } } } }
                 });
             }
