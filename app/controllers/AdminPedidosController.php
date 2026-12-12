@@ -251,7 +251,7 @@ class AdminPedidosController extends Controller
         try {
             $dash    = new DashboardDropi();
             $periodoD = DashboardDropi::periodo(
-                (string)($_GET['dropi_rango'] ?? 'mes'),
+                (string)($_GET['dropi_rango'] ?? 'hoy'), // sin filtro en la dirección se abre en "Hoy"
                 isset($_GET['dropi_desde']) ? (string)$_GET['dropi_desde'] : null,
                 isset($_GET['dropi_hasta']) ? (string)$_GET['dropi_hasta'] : null
             );

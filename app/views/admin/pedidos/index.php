@@ -62,71 +62,9 @@
 
             <section class="material-content">
 
-                <?php if ($dropi !== null): ?>
-                    <?php require __DIR__ . '/_dropi_resumen.php'; ?>
-                    <h2 class="dash-etiqueta">Landing <small>los pedidos que entran por tu página</small></h2>
-                <?php endif; ?>
-
                 <!-- =========================
-                     DASHBOARD (Chart.js)
+                     PEDIDOS RECIENTES (lo primero que se ve: es lo que hay que atender)
                      ========================= -->
-                <section class="dash-grid" aria-label="Dashboard">
-                    <article class="panel panel--kpi kpi-purple">
-                        <div class="panel__head">
-                            <h2>Pedidos últimos 30 días</h2>
-                            <span class="chip">Actividad</span>
-                        </div>
-                        <div class="panel__body">
-                            <canvas id="chartPedidos14" height="120"></canvas>
-                        </div>
-                    </article>
-
-                    <article class="panel panel--kpi kpi-cyan">
-                        <div class="panel__head">
-                            <h2>Ventas últimos 30 días</h2>
-                            <span class="chip">COP</span>
-                        </div>
-                        <div class="panel__body">
-                            <canvas id="chartVentas14" height="120"></canvas>
-                        </div>
-                    </article>
-
-                    <article class="panel panel--wide">
-                        <div class="panel__head">
-                            <h2>Distribución por estado</h2>
-                            <span class="chip">Resumen</span>
-                        </div>
-                        <div class="panel__body panel__body--center">
-                            <canvas id="chartEstados" height="160"></canvas>
-                        </div>
-                    </article>
-                </section>
-
-                <!-- =========================
-                     TARJETAS DE RESUMEN
-                     ========================= -->
-                <div class="stats-grid" id="dashTarjetas">
-                    <?php require __DIR__ . '/_dash_tarjetas.php'; ?>
-                </div>
-
-                <!-- =========================
-                     PEDIDOS
-                     ========================= -->
-                <!-- Embudo de conversión -->
-                <div class="funnel-wrap">
-                    <div class="panel">
-                        <div class="panel__head">
-                            <h2>Embudo de conversión</h2>
-                            <span class="chip">Pipeline</span>
-                        </div>
-                        <div class="panel__body">
-                            <div id="funnelBars" class="funnel-bars">
-                                <p style="color:var(--muted);text-align:center;font-size:13px;padding:4px 0;">Calculando...</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 <div class="table-container">
                         <div class="table-header">
                             <h2>Pedidos Recientes</h2>
@@ -215,6 +153,72 @@
                         </table>
                         </div><!-- /contenedorPedidos -->
                     </div><!-- /table-container -->
+
+                <?php if ($dropi !== null): ?>
+                    <?php require __DIR__ . '/_dropi_resumen.php'; ?>
+                    <h2 class="dash-etiqueta">Landing <small>cómo van los pedidos de tu página, según el período de «Pedidos Recientes»</small></h2>
+                <?php endif; ?>
+
+                <!-- =========================
+                     DASHBOARD (Chart.js)
+                     ========================= -->
+                <section class="dash-grid" aria-label="Dashboard">
+                    <article class="panel panel--kpi kpi-purple">
+                        <div class="panel__head">
+                            <h2>Pedidos últimos 30 días</h2>
+                            <span class="chip">Actividad</span>
+                        </div>
+                        <div class="panel__body">
+                            <canvas id="chartPedidos14" height="120"></canvas>
+                        </div>
+                    </article>
+
+                    <article class="panel panel--kpi kpi-cyan">
+                        <div class="panel__head">
+                            <h2>Ventas últimos 30 días</h2>
+                            <span class="chip">COP</span>
+                        </div>
+                        <div class="panel__body">
+                            <canvas id="chartVentas14" height="120"></canvas>
+                        </div>
+                    </article>
+
+                    <article class="panel panel--wide">
+                        <div class="panel__head">
+                            <h2>Distribución por estado</h2>
+                            <span class="chip">Resumen</span>
+                        </div>
+                        <div class="panel__body panel__body--center">
+                            <canvas id="chartEstados" height="160"></canvas>
+                        </div>
+                    </article>
+                </section>
+
+                <!-- =========================
+                     TARJETAS DE RESUMEN
+                     ========================= -->
+                <div class="stats-grid" id="dashTarjetas">
+                    <?php require __DIR__ . '/_dash_tarjetas.php'; ?>
+                </div>
+
+                <!-- =========================
+                     PEDIDOS
+                     ========================= -->
+                <!-- Embudo de conversión -->
+                <div class="funnel-wrap">
+                    <div class="panel">
+                        <div class="panel__head">
+                            <h2>Embudo de conversión</h2>
+                            <span class="chip">Pipeline</span>
+                        </div>
+                        <div class="panel__body">
+                            <div id="funnelBars" class="funnel-bars">
+                                <p style="color:var(--muted);text-align:center;font-size:13px;padding:4px 0;">Calculando...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </section>
         </main>
 
