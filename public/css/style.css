@@ -8165,3 +8165,73 @@ header.container,
 .comparison-col li {
     text-wrap: pretty;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   PRIMERA PANTALLA EN CELULAR
+   Casi todo el tráfico llega por el visor de Facebook, que deja unos
+   664px de alto: el video a 3:4 los llenaba y el titular quedaba tapado
+   por la barra fija de compra.
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width: 639px) {
+    /* Solo recorta en pantallas bajas; en las altas sigue el 3:4 de siempre.
+       243 = aviso de arriba (56) + barra fija (67) + titular y aire (120).
+       La primera línea es para los navegadores que no entienden svh. */
+    #heroVideoWrap video {
+        max-height: calc(100vh - 243px) !important;
+        max-height: calc(100svh - 243px) !important;
+        min-height: 340px !important;
+    }
+
+    /* La insignia a caballo del borde: encima del video chocaba con los
+       rótulos que traen grabados los videos verticales. */
+    .hero-media {
+        margin-bottom: 14px;
+    }
+
+    .hero-media .hero-image-badge {
+        bottom: -17px !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .para-quien-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Las tres promesas en una fila (antes, tres tarjetas apiladas). Por debajo
+   de 360px no caben y se quedan una debajo de otra. */
+@media (min-width: 360px) and (max-width: 479px) {
+    .hero-trust-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--gap-in);
+    }
+
+    .hero-trust-item {
+        flex-direction: column;
+        justify-content: flex-start;
+        text-align: center;
+        padding: 12px 4px;
+    }
+
+    .hero-trust-item__text {
+        line-height: 1.25;
+        text-wrap: balance;
+        overflow-wrap: break-word;
+    }
+}
+
+/* Notas de confianza: 13px, no 12. Son las que quitan el miedo a pedir. */
+.hero-note,
+.form-note {
+    font-size: var(--fs-small);
+}
+
+/* El botón de sonido, de 44px como los demás controles */
+.hero-media .caract-vol-btn {
+    height: 44px;
+    min-width: 44px;
+}
+
+.hero-media .caract-vol-btn.is-unmuted {
+    width: 44px;
+}

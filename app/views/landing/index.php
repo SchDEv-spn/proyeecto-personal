@@ -113,7 +113,7 @@ $heroSubtitle    = $val('hero_subtitle', 'Subtítulo potente que explique el ben
 $heroSubtitle2   = trim($cfg['hero_subtitle_2'] ?? '');
 $heroSubtitle3   = trim($cfg['hero_subtitle_3'] ?? '');
 $heroSubtitles   = array_filter([$heroSubtitle, $heroSubtitle2, $heroSubtitle3], fn($s) => $s !== '');
-$heroNote        = $val('hero_note', 'Promoción válida solo por tiempo limitado.');
+$heroNote        = $val('hero_note', 'Pagas cuando lo recibes en tus manos.');
 $heroButtonText  = $ctaTxt($val('hero_button_text', '¡Necesito el mío!'));
 $heroMediaType   = $val('hero_media_type', 'imagen');
 $heroMediaPath   = $val('hero_media_path', (!empty($producto['imagen_principal']) ? $producto['imagen_principal'] : BASE_URL . '/public/img/producto/uso-1.png'));
@@ -827,11 +827,6 @@ $colorBorder     = $cfg['color_border']     ?? null;
                 <?php if (!empty($heroNote)): ?>
                 <p class="hero-note"><?= htmlspecialchars($heroNote) ?></p>
                 <?php endif; ?>
-
-                <div class="hero-countdown-inline">
-                    <span class="countdown-label">Expira en</span>
-                    <span id="heroCountdown" class="countdown-digits" data-minutes="<?= $countdownMinutes ?>">--:--</span>
-                </div>
             </div>
         <?php /* Faltaba este </section>: la caja de precio se quedaba abierta y las 13 secciones de abajo
                  quedaban DENTRO de ella (11.792px de alto, y toda la página heredaba su animación de
@@ -2063,16 +2058,18 @@ $colorBorder     = $cfg['color_border']     ?? null;
                             }
                         }
 
-                        /* La foto del producto, grande, es el punto de partida de la compra: al elegir
-                           un color pasa a ser la de ese color (y vuelve a esta si el color no tiene
-                           foto). Solo en productos con colores. Sin JS se queda la foto del producto,
-                           que ya sirve. En modo tira se dibuja más chica (200px): el selector ya
-                           muestra cada color y la foto grande solo confirma el elegido. */
+                        /* La miniatura junto a la pregunta: al elegir un color pasa a ser la de ese
+                           color (y vuelve a esta si el color no tiene foto). Solo en productos con
+                           colores. Sin JS se queda la foto del producto, que ya sirve. */
                         $fotoProducto = !empty($producto['imagen_principal'])
                             ? $producto['imagen_principal']
                             : ($heroMediaType === 'imagen' && !empty($heroMediaPath) ? $heroMediaPath : BASE_URL . '/public/img/producto/uso-1.png');
                         ?>
-                        <figure class="color-foto<?= $modoTira ? ' color-foto--compacta' : '' ?>" id="colorFoto">
+                        <?php /* Miniatura junto a la pregunta, no una foto grande encima: con la foto a
+                                 200px el primer campo del formulario quedaba una pantalla más abajo, y el
+                                 selector de abajo ya muestra cada color en foto. */ ?>
+                        <div class="color-cabecera">
+                        <figure class="color-foto" id="colorFoto">
                             <img id="colorFotoImg" class="color-foto__img"
                                  src="<?= htmlspecialchars($fotoProducto) ?>"
                                  alt="<?= htmlspecialchars($producto['nombre'] ?? 'Producto') ?>"
@@ -2086,6 +2083,7 @@ $colorBorder     = $cfg['color_border']     ?? null;
                         <div class="form-step__head">
                             <div class="step-emoji" aria-hidden="true"><?= $micoPaint ?></div>
                             <h3 class="form-step__title">¿Cuál color te gusta?</h3>
+                        </div>
                         </div>
 
                         <input type="hidden" name="pricing_mode" id="pricingMode" value="individual">

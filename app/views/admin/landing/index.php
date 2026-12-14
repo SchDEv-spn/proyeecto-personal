@@ -485,6 +485,14 @@
                                style="<?= $heroType !== 'video' ? 'display:none' : '' ?>">
                             <label for="hero_poster_file">Thumbnail del video</label>
                             <input type="file" id="hero_poster_file" name="hero_poster_file" accept="image/*">
+                            <?php if (empty($config['hero_poster_path'])): ?>
+                              <p role="note" style="margin:.5rem 0 0;padding:10px 12px;border:1px solid rgba(161,98,7,.35);border-left-width:4px;border-radius:8px;background:rgba(161,98,7,.08);font-size:13px;line-height:1.5">
+                                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                                <strong>Este video no tiene imagen de portada.</strong> Mientras carga, quien abre la página ve un recuadro vacío.
+                                Sube aquí una captura del primer segundo del video.
+                              </p>
+                            <?php endif; ?>
+                            <small>Para que abra rápido con datos del celular: video vertical y de menos de 3 MB.</small>
                             <?php if (!empty($config['hero_poster_path'])): ?>
                               <div class="media-preview" style="margin-top:.5rem">
                                 <img src="<?= htmlspecialchars($config['hero_poster_path']) ?>" alt="Thumbnail actual">
@@ -934,7 +942,7 @@
                         <input type="number" id="urgency_stock" name="urgency_stock"
                           value="<?= htmlspecialchars($config['urgency_stock'] ?? '12') ?>"
                           min="1" max="999" aria-describedby="urgency_stock_hint">
-                        <small id="urgency_stock_hint">Número de unidades que aparece en el hero. Decrece automáticamente y se marca crítico al llegar a ≤ 3.</small>
+                        <small id="urgency_stock_hint">Con 10 o menos, la página muestra «Solo quedan N unidades a este precio» antes del formulario. Pon el número que de verdad tengas.</small>
                       </div>
                     </div>
                   </div>
