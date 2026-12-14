@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ============================================================
-   MEJORA #1 — Urgencia hero: countdown sesión + viewers fake
+   MEJORA #1 — Contador de la sección "Contador / oferta"
    ============================================================ */
 
 try {
@@ -113,10 +113,10 @@ try {
     const SESSION_KEY = 'lp_timer_end';
 
     function initCountdown() {
-        // Lee data-minutes del primer elemento countdown disponible
-        const sourceEl      = document.getElementById('heroCountdown')
-                           || document.getElementById('countdown-timer');
-        const configMinutes = sourceEl ? (parseInt(sourceEl.dataset.minutes, 10) || 25) : 25;
+        // Sin la sección encendida no hay nada que contar
+        const sourceEl      = document.getElementById('countdown-timer');
+        if (!sourceEl) return;
+        const configMinutes = parseInt(sourceEl.dataset.minutes, 10) || 25;
         const DURATION_MS   = configMinutes * 60 * 1000;
 
         let endTime = parseInt(ssGet(SESSION_KEY), 10);
@@ -126,7 +126,7 @@ try {
         }
 
         // Un solo interval actualiza TODOS los displays de countdown
-        const displayIds = ['heroCountdown', 'countdown-timer', 'formCountdown'];
+        const displayIds = ['countdown-timer', 'formCountdown'];
 
         function tick() {
             let remaining = endTime - Date.now();
@@ -149,84 +149,15 @@ try {
     }
 
 
-    /* ---------- 2. STOCK SIMULADO CON DECAIMIENTO ----------
-       Empieza en 7, puede bajar lentamente durante la visita.
-       Persiste en sessionStorage para que no "suba" al navegar.
-    ---------------------------------------------------------- */
-    const STOCK_KEY  = 'lp_stock';
-
-    function initStock() {
-        const el = document.getElementById('stockCount');
-        if (!el) return;
-
-        const STOCK_BASE = parseInt(el.dataset.stock, 10) || 12;
-
-        let stock = parseInt(ssGet(STOCK_KEY), 10);
-        if (!stock || stock > STOCK_BASE) {
-            stock = STOCK_BASE;
-            ssSet(STOCK_KEY, stock);
-        }
-
-        el.textContent = stock;
-
-        // Marcar como crítico si quedan ≤ 3
-        const bar = el.closest('.urgency-stock');
-        if (bar && stock <= 3) bar.classList.add('critical');
-
-        // Bajar el stock 1 unidad después de 90–150 seg en página
-        const delay = (90 + Math.floor(Math.random() * 60)) * 1000;
-        setTimeout(function () {
-            if (stock > 1) {
-                stock--;
-                ssSet(STOCK_KEY, stock);
-                el.textContent = stock;
-                if (bar && stock <= 3) bar.classList.add('critical');
-            }
-        }, delay);
-    }
-
-
-    /* ---------- 3. VIEWERS SIMULADOS ----------
-       Número aleatorio entre 8 y 24, cambia sutilmente cada 20–40 seg.
-       Muy común en tiendas como Shopify, Amazon, etc.
-    ---------------------------------------------------------- */
-    function initViewers() {
-        const el = document.getElementById('viewersCount');
-        if (!el) return;
-
-        let current = 8 + Math.floor(Math.random() * 17); // 8–24
-        el.textContent = current;
-
-        function randomStep() {
-            // sube o baja 1-2, mantiene rango 5–28
-            const delta = Math.floor(Math.random() * 3) - 1; // -1, 0, +1
-            current = Math.min(28, Math.max(5, current + delta));
-            el.textContent = current;
-
-            // próxima actualización: 20–40 segundos
-            setTimeout(randomStep, (20 + Math.floor(Math.random() * 20)) * 1000);
-        }
-
-        // Primera actualización a los 15–25 seg
-        setTimeout(randomStep, (15 + Math.floor(Math.random() * 10)) * 1000);
-    }
-
-
     /* ---------- INIT ---------- */
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () {
-            initCountdown();
-            initStock();
-            initViewers();
-        });
+        document.addEventListener('DOMContentLoaded', initCountdown);
     } else {
         initCountdown();
-        initStock();
-        initViewers();
     }
 
 })();
-} catch (e) { console.error('[landing] falló countdown/stock/viewers:', e); }
+} catch (e) { console.error('[landing] falló el contador:', e); }
 
 /* ============================================================
    MEJORA #3 — FOMO Notifications + Social Proof counter

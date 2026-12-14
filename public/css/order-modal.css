@@ -744,17 +744,9 @@ body.form-en-vista .wa-float-btn {
    fila de fotos pequeñas, con el nombre del color elegido en una línea debajo
    (.color-row__elegido). Son los mismos <button class="color-pill">, así que el
    valor, la cantidad, el precio, el pixel y el embudo no se enteran.
-   Con 5 o más colores la tira se desliza: se ven 4 y media (la mitad de la
-   siguiente invita a deslizar). La foto grande de arriba se achica a 200px: el
-   selector ya muestra cada color y ella solo confirma el elegido.
+   Con 5 o más colores la tira se desliza: se ven 3 y media (la mitad de la
+   siguiente invita a deslizar).
    ══════════════════════════════════════════════════════════════ */
-/* Dos clases a propósito: la regla base .color-foto (max-width 280px) está más abajo en este archivo y
-   con una sola clase ganaría por orden. */
-.color-foto.color-foto--compacta {
-    max-width: 200px;
-    margin-bottom: 10px;
-}
-
 .color-row .color-pills-wrap--tira {
     display: flex;
     flex-wrap: nowrap;
@@ -954,18 +946,33 @@ body.form-en-vista .wa-float-btn {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   FOTO GRANDE DEL PRODUCTO (solo productos con colores)
-   Es el punto de partida de la compra: arriba del bloque de colores, y al
-   elegir un color pasa a ser la foto de ese color. Cuadrada y con el alto
+   FOTO DEL COLOR ELEGIDO (solo productos con colores)
+   Miniatura junto a la pregunta: al elegir un color pasa a ser la foto de
+   ese color. Cuadrada y con el alto
    reservado por adelantado (el truco del padding, que entienden hasta los
    WebViews viejos que no conocen aspect-ratio) para que no salte al cargar.
    ══════════════════════════════════════════════════════════════ */
+.pedido-section .color-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.pedido-section .color-cabecera .form-step__head {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
 .color-foto {
     position: relative;
-    width: 100%;
-    max-width: 280px;
-    margin: 0 auto 14px;
-    border-radius: 16px;
+    flex: 0 0 84px;
+    width: 84px;
+    margin: 0;
+    border-radius: 12px;
     overflow: hidden;
     border: 1px solid var(--gold-border);
     background: var(--bg-base);
@@ -1121,4 +1128,50 @@ body.form-en-vista .wa-float-btn {
    panel; con el que pone el panel basta. */
 .pedido-section .order-modal-body {
     padding-bottom: 0;
+}
+
+/* ── Legibilidad en el formulario ─────────────────────────────────
+   Nada de lo que decide el pedido por debajo de 13px, y todo lo que se
+   toca, de 44px. Las etiquetas salían a 13 porque ".form-group label/span"
+   pesa más que la clase sola: de ahí el ".pedido-section" delante. */
+.pedido-section label.form-label-lg,
+.pedido-section span.form-label-lg {
+    font-size: var(--fs-text);
+}
+
+.pedido-section .radio-card__main {
+    font-size: 15px;
+}
+
+.pedido-section .radio-card__note {
+    font-size: var(--fs-text);
+}
+
+.pedido-section .tel-hint,
+.color-pills-wrap--tira .color-pill__corto {
+    font-size: var(--fs-small);
+}
+
+/* Con los nombres bajo cada foto, "Color: Negro" repetía lo mismo. Sigue
+   ahí para los lectores de pantalla, y "Toca una foto para elegir" se ve
+   mientras no haya nada elegido. */
+.pedido-section .color-row__elegido.is-elegido {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.pedido-section .qty-btn--big {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+}
+
+.pedido-section .btn-add-color-row {
+    min-height: 44px;
 }
