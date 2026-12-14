@@ -7,7 +7,7 @@
   <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
   <meta name="theme-color" content="#0E4B39">
   <?php include __DIR__ . '/../admin/partials/_head_fonts.php'; ?>
-  <link rel="stylesheet" href="<?= BASE_URL ?>/public/css/login.css">
+  <link rel="stylesheet" href="<?= asset_url('public/css/login.css') ?>">
   <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>
 </head>
 
