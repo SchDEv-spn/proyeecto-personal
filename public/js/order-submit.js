@@ -433,16 +433,18 @@
                         country: 'co'
                     });
 
-                    // Lead — cliente potencial (pedido contraentrega registrado)
+                    // Lead — cliente potencial (pedido contraentrega registrado).
+                    // El eventID es el mismo que manda el servidor por la
+                    // Conversions API: Meta los une y cuenta uno.
                     fbq('track', 'Lead', {
                         value: valor,
                         currency: 'COP',
                         content_name: window.landingProductName || ''
-                    });
+                    }, { eventID: 'lead_' + (res.pedido_id || '') });
                     // Purchase — conversión de venta. content_ids usa el id del
                     // PRODUCTO (igual que ViewContent) para que Facebook pueda
                     // unir vista y compra; el id del pedido va en eventID, para
-                    // deduplicar con el envío server-side del día que exista.
+                    // deduplicar con el envío server-side.
                     fbq('track', 'Purchase', {
                         value: valor,
                         currency: 'COP',

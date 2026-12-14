@@ -102,6 +102,10 @@ class LandingController extends Controller
             exit;
         }
 
+        // Si el comprador cierra la página o se le va la señal mientras se
+        // guarda, el aviso de Telegram y el envío a Meta/TikTok terminan igual.
+        ignore_user_abort(true);
+
         // ✅ Detectar AJAX — debe ir AQUÍ, antes de cualquier uso
         $esAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) &&
             strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
@@ -471,13 +475,13 @@ class LandingController extends Controller
             'producto'    => $producto['nombre'] ?? '',
         ]);
 
-        // Conversions API — mismo eventID que el navegador (order-submit.js)
-        // para que Facebook deduplique en vez de contar la venta dos veces.
-        // pixel_id puede guardarse como '' (campo del admin en blanco) y no
-        // como NULL, así que ?? no cubriría ese caso — igual que $val() en
-        // la vista pública.
+        // Conversions API — Lead y Purchase con el mismo eventID que el
+        // navegador (order-submit.js) para que Facebook deduplique en vez de
+        // contar dos veces. pixel_id puede guardarse como '' (campo del admin
+        // en blanco) y no como NULL, así que ?? no cubriría ese caso — igual
+        // que $val() en la vista pública.
         $pixelIdCfg = trim((string)($config['pixel_id'] ?? ''));
-        $this->enviarPurchaseCapi([
+        $this->enviarPedidoCapi([
             'pedido_id'      => $pedidoId,
             'nombre'         => $nombre,
             'apellidos'      => $apellidos,
@@ -485,6 +489,8 @@ class LandingController extends Controller
             'municipio'      => $municipio,
             'departamento'   => $departamento,
             'producto_id'    => $productoId,
+            'producto_slug'   => $producto['slug'] ?? '',
+            'producto_nombre' => $producto['nombre'] ?? '',
             'precio_total'   => $precioTotal,
             'cantidad_total' => $cantidadTotal,
             'fbp'            => $fbp,
@@ -597,23 +603,22 @@ class LandingController extends Controller
     }
 
     /**
-     * Envía el evento Purchase server-side a la Conversions API de Facebook,
-     * con el mismo event_id que usa el pixel del navegador (order-submit.js:
-     * 'pedido_' + id) para que Facebook deduplique en vez de contar dos
-     * conversiones por la misma venta.
+     * Envía Lead y Purchase server-side a la Conversions API de Facebook, con
+     * los mismos event_id que usa el pixel del navegador (order-submit.js:
+     * 'lead_' + id y 'pedido_' + id) para que Facebook deduplique en vez de
+     * contar dos veces. Van juntos en una sola petición: no suma espera.
      *
-     * Sin esto, cualquier Purchase que el navegador no llegue a disparar
-     * (webview de Facebook matando la página, JS roto, ad blocker) es una
-     * venta invisible para Facebook — que optimiza la pauta con lo que le
-     * llega. Nunca debe romper ni retrasar la confirmación del pedido: si
-     * falla algo aquí, el pedido ya está guardado y el comprador ya vio su
-     * confirmación.
+     * Sin esto, lo que el navegador no llegue a disparar (webview de Facebook
+     * matando la página, sin señal, JS roto, ad blocker) es un pedido
+     * invisible para Facebook — que optimiza la pauta con lo que le llega, y
+     * la campaña optimiza por Lead. Nunca debe romper la confirmación del
+     * pedido: si falla algo aquí, el pedido ya está guardado.
      *
      * Necesita un access token de la Conversions API del pixel (Events
      * Manager → pixel → Configuración → Conversions API → Generar token de
      * acceso). Ver AUDITORIA.md C3 para cómo activarlo.
      */
-    private function enviarPurchaseCapi(array $d): void
+    private function enviarPedidoCapi(array $d): void
     {
         if (es_entorno_local()) return; // igual que el pixel del navegador: no ensuciar datos reales
 
@@ -636,27 +641,46 @@ class LandingController extends Controller
             if (!empty($_SERVER['REMOTE_ADDR']))     $userData['client_ip_address'] = $_SERVER['REMOTE_ADDR'];
             if (!empty($_SERVER['HTTP_USER_AGENT'])) $userData['client_user_agent'] = $_SERVER['HTTP_USER_AGENT'];
 
+            $ruta = !empty($d['producto_slug'])
+                ? '/producto/' . rawurlencode((string)$d['producto_slug'])
+                : '/Landing/index?producto_id=' . (int)($d['producto_id'] ?? 0);
+
+            $comun = [
+                'event_time'       => time(),
+                'action_source'    => 'website',
+                'event_source_url' => (!empty($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] : '') . BASE_URL . $ruta,
+                'user_data'        => $userData,
+            ];
+
             $payload = [
-                'data' => [[
-                    'event_name'       => 'Purchase',
-                    'event_time'       => time(),
-                    'event_id'         => 'pedido_' . $d['pedido_id'],
-                    'action_source'    => 'website',
-                    'event_source_url' => (!empty($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] : '') . BASE_URL . '/producto/' . rawurlencode((string)($d['producto_id'] ?? '')),
-                    'user_data'        => $userData,
-                    'custom_data'      => [
-                        'value'        => $valor,
-                        'currency'     => 'COP',
-                        'content_ids'  => [(string)($d['producto_id'] ?? '')],
-                        'content_type' => 'product',
-                        'num_items'    => $cantidad,
-                        'contents'     => [[
-                            'id'         => (string)($d['producto_id'] ?? ''),
-                            'quantity'   => $cantidad,
-                            'item_price' => $cantidad ? ($valor / $cantidad) : $valor,
-                        ]],
+                'data' => [
+                    $comun + [
+                        'event_name'  => 'Lead',
+                        'event_id'    => 'lead_' . $d['pedido_id'],
+                        'custom_data' => [
+                            'value'        => $valor,
+                            'currency'     => 'COP',
+                            'content_name' => (string)($d['producto_nombre'] ?? ''),
+                        ],
                     ],
-                ]],
+                    $comun + [
+                        'event_name'  => 'Purchase',
+                        'event_id'    => 'pedido_' . $d['pedido_id'],
+                        'custom_data' => [
+                            'value'        => $valor,
+                            'currency'     => 'COP',
+                            'content_name' => (string)($d['producto_nombre'] ?? ''),
+                            'content_ids'  => [(string)($d['producto_id'] ?? '')],
+                            'content_type' => 'product',
+                            'num_items'    => $cantidad,
+                            'contents'     => [[
+                                'id'         => (string)($d['producto_id'] ?? ''),
+                                'quantity'   => $cantidad,
+                                'item_price' => $cantidad ? ($valor / $cantidad) : $valor,
+                            ]],
+                        ],
+                    ],
+                ],
             ];
 
             if (!function_exists('curl_init')) {
@@ -665,7 +689,7 @@ class LandingController extends Controller
             }
 
             $pixelId = trim((string)($d['pixel_id'] ?? '')) ?: fb_pixel_id();
-            $url = 'https://graph.facebook.com/v19.0/' . $pixelId . '/events?access_token=' . urlencode($token);
+            $url = 'https://graph.facebook.com/v25.0/' . $pixelId . '/events?access_token=' . urlencode($token);
             $ch  = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_POST           => true,
@@ -699,7 +723,7 @@ class LandingController extends Controller
      * con el mismo event_id que usa el pixel del navegador ('pedido_' + id,
      * ver ttq.track('CompletePayment', ..., {event_id: ...}) en index.php y
      * order-submit.js) para que TikTok deduplique en vez de contar la venta
-     * dos veces. Mismo criterio que enviarPurchaseCapi(): nunca debe romper
+     * dos veces. Mismo criterio que enviarPedidoCapi(): nunca debe romper
      * ni retrasar la confirmación del pedido.
      *
      * Necesita un access token de la Events API del pixel (TikTok Events

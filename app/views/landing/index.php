@@ -3202,6 +3202,8 @@ $colorBorder     = $cfg['color_border']     ?? null;
             t=b.createElement(e);t.async=!0;t.src=v;
             s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)
         }(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        // Sin esto, cada toque en "Lo quiero" (ancla #form-pedido) manda otro PageView.
+        fbq.disablePushState = true;
         fbq('init',<?= json_encode($pixelId) ?>);
         fbq('track','PageView');
         fbq('track','ViewContent',{
@@ -3227,7 +3229,7 @@ $colorBorder     = $cfg['color_border']     ?? null;
                     value: sp.precio_total || 0,
                     currency: 'COP',
                     content_name: nombreProd
-                });
+                }, { eventID: 'lead_' + sp.pedido_id });
                 fbq('track', 'Purchase', {
                     value: sp.precio_total || 0,
                     currency: 'COP',
