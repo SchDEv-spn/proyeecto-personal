@@ -6752,3 +6752,57 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
   .medio-ficha > .medio { justify-self: center; width: 150px; }
   .medio-ficha > .medio-tipo { grid-column: 1; }
 }
+
+/* ============================================================
+   CELULAR: el panel como app (≤599px)
+   Inicio muestra solo lo del día: Para hoy, Pedidos Recientes y las
+   cifras de ventas. Lo marcado .solo-pc (gráficos, embudos, tablas,
+   sección Landing) aparece con «Ver análisis completo».
+   ============================================================ */
+.dash-ver-todo { display: none; }
+.btn-save-status__txt { display: none; }
+.mii__extra { display: none; }
+
+@media (max-width: 599px) {
+  .material-content:not(.dash-completo) .solo-pc { display: none !important; }
+
+  .dash-ver-todo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-height: 52px;
+    margin-top: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--surface);
+    color: var(--green-dark);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    font-family: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .dash-ver-todo:active { transform: scale(.98); }
+  .dash-ver-todo__chev { font-size: 11px; transition: transform var(--t); }
+  .dash-completo .dash-ver-todo__chev { transform: rotate(180deg); }
+
+  /* Detalle del pedido: cantidad y color van en la línea del producto */
+  .mii--solo-pc { display: none; }
+  .mii__extra { display: inline; color: var(--tx-muted); }
+
+  /* Cambiar estado: selector a lo ancho y un botón grande con texto, en vez del ✓ de 28px */
+  .mii .mif-form { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+  .mii .mif-form .csel,
+  .mii .mif-form .csel__trigger { display: flex; width: 100%; }
+  .mii .js-estado-form .btn-save-status--sm {
+    width: 100%;
+    height: 44px;
+    gap: var(--sp-2);
+    border-radius: var(--r-lg);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .mii .js-estado-form .btn-save-status--sm .btn-save-status__txt { display: inline; }
+}

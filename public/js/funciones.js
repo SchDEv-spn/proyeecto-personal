@@ -1139,16 +1139,18 @@
     // UI optimista en el modal
     const modalTag = modalBody.querySelector('.js-modal-status');
     if (modalTag) {
-      modalTag.textContent = estadoSel ? (estadoSel.charAt(0).toUpperCase() + estadoSel.slice(1)) : '';
+      modalTag.textContent = ESTADO_LABELS[estadoSel] || estadoSel;
       modalTag.className = `status-tag status-${estadoSel} js-modal-status`;
     }
 
     // deshabilita botón guardar mientras envía
     const btn = form.querySelector('button[type="submit"]');
-    const oldBtnText = btn ? btn.textContent : '';
+    // innerHTML, no textContent: el botón puede ser solo un ícono (✓) y textContent lo perdía
+    // — al terminar quedaba la palabra "Guardar" saliéndose del círculo.
+    const oldBtnHtml = btn ? btn.innerHTML : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Guardando...';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span class="btn-save-status__txt">Guardando…</span>';
     }
 
     try {
@@ -1168,7 +1170,7 @@
 
       // 1) Modal tag final
       if (modalTag) {
-        modalTag.textContent = estadoFinal ? (estadoFinal.charAt(0).toUpperCase() + estadoFinal.slice(1)) : '';
+        modalTag.textContent = ESTADO_LABELS[estadoFinal] || estadoFinal;
         modalTag.className = `status-tag status-${estadoFinal} js-modal-status`;
       }
 
@@ -1188,7 +1190,7 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = oldBtnText || 'Guardar';
+        btn.innerHTML = oldBtnHtml;
       }
     }
   }, true);
@@ -2272,4 +2274,27 @@
   // Primer poll rápido (1s) para fijar la base. Luego cada 30s.
   setTimeout(poll, 1_000);
   setInterval(poll, POLL_MS);
+})();
+
+// =========================
+// INICIO EN EL CELULAR: "Ver análisis completo"
+// En el celular, Inicio muestra solo lo del día (Para hoy, Pedidos Recientes y las cifras de
+// ventas). Los gráficos, embudos y tablas llevan .solo-pc y aparecen al tocar este botón.
+// =========================
+(() => {
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.dash-ver-todo');
+    if (!btn) return;
+    const cont = btn.closest('.material-content');
+    if (!cont) return;
+    const abierto = cont.classList.toggle('dash-completo');
+    btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    btn.querySelector('span').textContent = abierto ? 'Ocultar análisis' : 'Ver análisis completo';
+    // Lo que se abre queda ARRIBA del botón: se lleva la vista al primer bloque que apareció.
+    // Al cerrar, la página se acorta y el botón queda a la vista.
+    const primero = abierto ? cont.querySelector('.solo-pc:not(p)') : btn;
+    if (primero) primero.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // Chart.js mide el lienzo al crearlo: los que nacieron ocultos se recalculan al mostrarse.
+    if (abierto && window.Chart && Chart.instances) Object.values(Chart.instances).forEach(c => c.resize());
+  });
 })();

@@ -50,7 +50,7 @@ $cuando = static function (?string $fecha): string {
     <div class="dash-dropi__head">
         <div>
             <h2 id="dropiTitulo">Ventas reales · Dropi</h2>
-            <p class="help">
+            <p class="help solo-pc">
                 Todos los canales: landing, WhatsApp y tus vendedoras.
                 <?php if (!empty($dropi['hay_datos'])): ?>
                     Cuenta los pedidos hechos en el período: los de la landing desde que entran (estén o no ya en Dropi) y
@@ -219,7 +219,8 @@ $cuando = static function (?string $fecha): string {
         </div>
     </div>
 
-    <section class="dash-grid" aria-label="Gráficos de Dropi">
+    <?php /* solo-pc: en el celular se ve tras «Ver análisis completo» (ver index.php) */ ?>
+    <section class="dash-grid solo-pc" aria-label="Gráficos de Dropi">
         <article class="panel panel--kpi kpi-purple">
             <div class="panel__head"><h2>Órdenes por <?= $h($porPaso) ?></h2></div>
             <div class="panel__body dash-grafico">
@@ -248,7 +249,7 @@ $cuando = static function (?string $fecha): string {
         ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     </section>
 
-    <div class="dash-embudos">
+    <div class="dash-embudos solo-pc">
         <?php foreach ($nombreCanal as $k => $nombre):
             $c = $cn[$k];
             $base = max(0, (int)$c['creadas']);
@@ -290,7 +291,7 @@ $cuando = static function (?string $fecha): string {
         <?php endforeach; ?>
     </div>
 
-    <div class="dash-dropi__grid">
+    <div class="dash-dropi__grid solo-pc">
 
         <article class="panel">
             <div class="panel__head"><h2>Por canal</h2><span class="chip">Landing vs WhatsApp</span></div>

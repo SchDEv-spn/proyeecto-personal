@@ -202,13 +202,13 @@
 
                 <?php if ($dropi !== null): ?>
                     <?php require __DIR__ . '/_dropi_resumen.php'; ?>
-                    <h2 class="dash-etiqueta">Landing <small>cómo van los pedidos de tu página, según el período de «Pedidos Recientes»</small></h2>
+                    <h2 class="dash-etiqueta solo-pc">Landing <small>cómo van los pedidos de tu página, según el período de «Pedidos Recientes»</small></h2>
                 <?php endif; ?>
 
                 <!-- =========================
                      DASHBOARD (Chart.js)
                      ========================= -->
-                <section class="dash-grid" aria-label="Dashboard">
+                <section class="dash-grid solo-pc" aria-label="Dashboard">
                     <article class="panel panel--kpi kpi-purple">
                         <div class="panel__head">
                             <h2>Pedidos últimos 30 días</h2>
@@ -241,7 +241,7 @@
                 <!-- =========================
                      TARJETAS DE RESUMEN
                      ========================= -->
-                <div class="stats-grid" id="dashTarjetas">
+                <div class="stats-grid solo-pc" id="dashTarjetas">
                     <?php require __DIR__ . '/_dash_tarjetas.php'; ?>
                 </div>
 
@@ -249,7 +249,7 @@
                      PEDIDOS
                      ========================= -->
                 <!-- Embudo de conversión -->
-                <div class="funnel-wrap">
+                <div class="funnel-wrap solo-pc">
                     <div class="panel">
                         <div class="panel__head">
                             <h2>Embudo de conversión</h2>
@@ -261,6 +261,14 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Solo en el celular: los gráficos, embudos y tablas (.solo-pc) quedan ocultos hasta tocar aquí.
+                     En el computador este botón no se ve y todo está a la vista. -->
+                <button type="button" class="dash-ver-todo" aria-expanded="false">
+                    <i class="fas fa-chart-line" aria-hidden="true"></i>
+                    <span>Ver análisis completo</span>
+                    <i class="fas fa-chevron-down dash-ver-todo__chev" aria-hidden="true"></i>
+                </button>
 
             </section>
         </main>

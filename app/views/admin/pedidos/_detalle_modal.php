@@ -112,7 +112,7 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
                   </option>
                 <?php endforeach; ?>
               </select>
-              <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado"><i class="fas fa-check"></i></button>
+              <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado" aria-label="Guardar estado"><i class="fas fa-check" aria-hidden="true"></i><span class="btn-save-status__txt">Guardar estado</span></button>
             </form>
           </div>
         </div>
@@ -124,13 +124,15 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
             <span class="mii__label">Producto</span>
             <span class="mii__value">
               <?= htmlspecialchars($pedido['producto_nombre'] ?? '-') ?>
+              <?php /* En el celular cantidad y color van aquí, en la misma línea (ver .mii--solo-pc) */ ?>
+              <span class="mii__extra">· <?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?><?= !empty($pedido['color']) ? ' · ' . htmlspecialchars($pedido['color']) : '' ?></span>
               <button class="mii__copy js-copy" data-copy="<?= htmlspecialchars($pedido['producto_nombre'] ?? '') ?>" title="Copiar"><i class="fas fa-copy"></i></button>
             </span>
           </div>
         </div>
 
         <!-- Cantidad -->
-        <div class="mii">
+        <div class="mii mii--solo-pc">
           <div class="mii__icon"><i class="fas fa-layer-group"></i></div>
           <div class="mii__body">
             <span class="mii__label">Cantidad</span>
@@ -139,7 +141,7 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
         </div>
 
         <?php if (!empty($pedido['color'])): ?>
-        <div class="mii">
+        <div class="mii mii--solo-pc">
           <div class="mii__icon"><i class="fas fa-palette"></i></div>
           <div class="mii__body">
             <span class="mii__label">Color</span>

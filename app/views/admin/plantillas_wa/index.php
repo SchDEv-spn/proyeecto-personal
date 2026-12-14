@@ -678,6 +678,9 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     // ── Emparejar un producto de Dropi con uno de la tienda, y corregirlo después ──
     const panelEmparejar = document.getElementById('segEmparejar');
     if (panelEmparejar) {
+        // En el celular empieza cerrado aunque haya pendientes: abierto ocupa más de una pantalla
+        // y empuja las órdenes hacia abajo. El título ya dice cuántos faltan; se abre al tocarlo.
+        if (window.matchMedia('(max-width: 599px)').matches) panelEmparejar.open = false;
         const tablaEmp   = document.getElementById('tablaEmparejar');
         const buscarEmp  = document.getElementById('segEmparejarBuscar');
         const sinResEmp  = panelEmparejar.querySelector('[data-sin-resultados]');
