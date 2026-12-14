@@ -131,7 +131,7 @@ class AdminPlantillasWaController extends Controller
         $solo   = !empty($_POST['solo_marcar']);
         $tipoNovedad = trim((string)($_POST['novedad_tipo'] ?? ''));
 
-        $plantillas = ['nuevo', 'contactado', 'confirmado', 'enviado', 'en_reparto', 'en_oficina', 'recordatorio_oficina', 'ultimo_aviso_oficina', 'novedad', 'entregado', 'cancelado'];
+        $plantillas = ['nuevo', 'pago_anticipado', 'confirmado', 'enviado', 'en_reparto', 'en_oficina', 'recordatorio_oficina', 'ultimo_aviso_oficina', 'novedad', 'entregado', 'cancelado'];
         if (!in_array($estado, $plantillas, true)) {
             echo json_encode(['ok' => false, 'error' => 'Mensaje no reconocido']);
             exit;

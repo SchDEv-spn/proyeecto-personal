@@ -37,8 +37,17 @@ class PlantillaWa extends Model
      *   y dos mensajes nuevos: en_reparto ("hoy te lo llevan": tener el efectivo listo) y
      *   novedad (según el tipo de novedad de la transportadora pide confirmar la dirección,
      *   decir cuándo estará, etc.: {novedad_motivo}/{novedad_peticion}).
+     *   2026-12-14: copy más corto — lo que pasó en la primera línea (es lo que se ve en la
+     *   notificación), una sola petición por mensaje y preguntas que piden respuesta. Los de
+     *   oficina usan {transportadora} en vez de "Interrapidísimo" fijo. Se quita "contactado"
+     *   (al dueño le enfriaba al cliente) y se agrega "pago_anticipado": para un cliente con
+     *   devoluciones anteriores, pedirle el valor del envío por adelantado ({valor_envio}, lo
+     *   escribe el admin en el selector, como la guía).
      */
-    private const TEMPLATES_VERSION = '2026-10-23';
+    private const TEMPLATES_VERSION = '2026-12-14';
+
+    /** Plantillas que existieron y ya no se ofrecen: se borran de la tabla al refrescar. */
+    private const RETIRADAS = ['contactado'];
 
     public function __construct()
     {
@@ -96,6 +105,9 @@ class PlantillaWa extends Model
         foreach (self::textos() as $estado => $data) {
             $stmt->execute([':estado' => $estado, ':titulo' => $data[0], ':mensaje' => $data[1]]);
         }
+
+        $in = implode(',', array_fill(0, count(self::RETIRADAS), '?'));
+        $this->db->prepare("DELETE FROM plantillas_wa WHERE estado IN ({$in})")->execute(self::RETIRADAS);
     }
 
     private function marcarVersion(): void
@@ -127,47 +139,49 @@ class PlantillaWa extends Model
         return [
             'nuevo' => [
                 'Recibimos tu pedido',
-                "Hola {nombre} 😊\nRecibimos tu pedido de *{producto}* y ya lo estamos procesando.\n\nRecuerda: el envío es *gratis* 📦, pagas *contraentrega* — solo pagas cuando {momento_pago}, sin adelantos — y tienes *garantía de 1 año* por defectos de fabricación.\n\nPronto te enviamos el número de guía. ¡Gracias por tu compra! 🙏",
+                "Hola {nombre} 😊 Recibimos tu pedido de *{producto}*.\n\nEl envío es gratis y pagas solo cuando {momento_pago}, sin adelantos.\n\nApenas salga te mandamos por aquí el número de guía. ¡Gracias por tu compra! 🙏",
             ],
-            'contactado' => [
-                'En espera de confirmación',
-                "Hola {nombre} 😊\nQuedamos atentos a tu confirmación para continuar con el pedido de *{producto}*.\n\nNo arriesgas nada: envío *gratis* y pago *contraentrega*, solo pagas cuando lo tengas en tus manos.\n\n¿Confirmamos y lo despachamos hoy mismo?",
+            // No es un estado del pedido: se ofrece a clientes con devoluciones anteriores.
+            // {valor_envio} lo escribe el admin en el selector, igual que la guía.
+            'pago_anticipado' => [
+                'Pago del envío por adelantado',
+                "Hola {nombre} 😊 Recibimos tu pedido de *{producto}* y con gusto te lo enviamos.\n\nComo un envío anterior se nos devolvió, esta vez te pedimos pagar por adelantado solo el valor del envío: *{valor_envio}*.\n\nEl producto lo sigues pagando contraentrega: *{precio}* cuando {momento_pago}.\n\nSi estás de acuerdo, responde *SÍ* y te mandamos los datos para el pago. Apenas lo recibamos, despachamos tu pedido. 🙏",
             ],
             'confirmado' => [
                 'Pedido confirmado',
-                "¡Hola {nombre}! ✅\nTu pedido de *{producto}* ha sido confirmado y ya estamos trabajando en él.\n\nTotal a pagar {receptor_pago}: *{precio}* (envío gratis incluido, sin cobros adicionales).\n\nPronto te estaremos enviando el número de guía. 📦\n\nBendiciones 🙏",
+                "¡Listo, {nombre}! ✅ Tu pedido de *{producto}* quedó confirmado.\n\nVa para *{municipio}*. Total a pagar {receptor_pago}: *{precio}*, sin cobros adicionales.\n\nSi el municipio no es el correcto, avísanos ya para corregirlo antes del envío. Cuando salga te mandamos el número de guía. 📦",
             ],
             'enviado' => [
                 'Pedido despachado',
-                "¡Buenas noticias {nombre}! 📦\nTu pedido de *{producto}* ya fue despachado hacia {municipio}.\n\n*Transportadora:* {transportadora}\n*Número de guía:* #{guia}\n*Seguimiento:* {rastreo}\n\n{aviso_llegada}\n\nRecuerda que pagas *contraentrega*: ten listo *{precio}* en efectivo cuando {momento_pago}, así evitamos demoras.\n\nBendiciones 🙏\n\n✅ Cuando llegue, ¡nos encantaría ver una foto con tu pedido!",
+                "¡{nombre}, tu pedido ya va en camino! 📦\n*{producto}* → {municipio}\n\n*Transportadora:* {transportadora}\n*Guía:* #{guia}\n*Rastreo:* {rastreo}\n\n{aviso_llegada}\n\nTen listo *{precio}* en efectivo para cuando {momento_pago}. Bendiciones 🙏",
             ],
             'en_reparto' => [
                 'Hoy te lo llevan',
-                "¡Hola {nombre}! 📦\nHoy van a llevar tu pedido de *{producto}*. Estate pendiente del teléfono: el mensajero te va a llamar.\n\nTen listo *{precio}* en efectivo, el valor exacto si puedes. Si no hay quien reciba o no tienes el dinero en ese momento, el paquete se devuelve y la entrega se demora.\n\nCualquier cosa, escríbenos. 🙏",
+                "¡{nombre}, hoy te entregan tu pedido de *{producto}*! 📦\n\nContesta el teléfono: el mensajero te va a llamar. Ten listo *{precio}* en efectivo, mejor si es el valor exacto.\n\nSi hoy no vas a estar, escríbenos ya y te ayudamos. 🙏",
             ],
             'en_oficina' => [
                 'Listo para recoger',
-                "¡Hola {nombre}! 📦\nTu pedido de *{producto}* ya llegó a la oficina de *Interrapidísimo* en {municipio}. {plazo}\n\nLleva:\n*Número de guía:* #{guia} (o tu cédula)\n*{precio}* en efectivo: pagas ahí mismo, sin cobros adicionales.\n\n¡Te esperamos! Bendiciones 🙏",
+                "¡{nombre}, tu pedido ya llegó! 📦\nTu *{producto}* te espera en la oficina de *{transportadora}* en {municipio}.\n\n{plazo}\n\nLleva:\n• Tu cédula\n• Guía #{guia}\n• *{precio}* en efectivo\n\n¡Te esperamos! 🙏",
             ],
             'entregado' => [
                 '¿Cómo llegó todo?',
-                "Hola {nombre} 😊\nEsperamos que tu *{producto}* haya llegado en perfectas condiciones.\n\n¿Todo llegó bien? Tu opinión es muy importante para nosotros.\n\nSi tienes un momento, envíanos una foto con tu pedido. ¡La compartimos con mucho gusto!\n\nRecuerda que cuentas con *garantía de 1 año* por defectos de fabricación — cualquier cosa, aquí estamos. ¡Gracias por confiar en nosotros! 🙏",
+                "Hola {nombre} 😊 ¿Cómo te fue con tu *{producto}*?\n\nSi todo llegó bien, nos alegraría mucho que nos mandes una foto. Y si algo no está bien, dinos: tienes *garantía de 1 año* por defectos de fabricación.\n\n¡Gracias por confiar en nosotros! 🙏",
             ],
             'cancelado' => [
                 'Pedido cancelado',
-                "Hola {nombre},\nLamentamos informarte que tu pedido de *{producto}* no pudo ser procesado en esta ocasión.\n\nSi tienes alguna duda o deseas hacer un nuevo pedido, con mucho gusto te atendemos. Recuerda que el envío es gratis y pagas contraentrega. 😊\n\n¡Esperamos verte pronto! 🙏",
+                "Hola {nombre}. Tu pedido de *{producto}* quedó cancelado.\n\nSi fue un error o quieres pedirlo de nuevo, respóndenos aquí y lo dejamos listo otra vez, con envío gratis y pago contraentrega. 😊",
             ],
             'recordatorio_oficina' => [
                 'Recordatorio de recogida',
-                "¡Hola {nombre}! 📦\nTu pedido de *{producto}* sigue esperando en la oficina de *Interrapidísimo* en {municipio}. {plazo}\n\n*Importante:* si no lo recoges, la transportadora lo devuelve y perderías tu compra.\n\nLleva:\n*Número de guía:* #{guia} (o tu cédula)\n*{precio}* en efectivo, sin cobros adicionales.\n\n¡Te esperamos! 🙏",
+                "Hola {nombre} 😊 Tu pedido de *{producto}* todavía está en la oficina de *{transportadora}* en {municipio}.\n\n{plazo} Si se devuelve, en tus próximos pedidos ya no tendrías envío gratis.\n\nLleva tu cédula, la guía #{guia} y *{precio}* en efectivo.\n\n¿Puedes pasar hoy o mañana? Respóndenos para saber. 🙏",
             ],
             'ultimo_aviso_oficina' => [
                 'Última oportunidad',
-                "¡Hola {nombre}! 😊\nTu pedido de *{producto}* sigue en la oficina de *Interrapidísimo* en {municipio} y estamos por perderlo. {plazo}\n\nNos daría tristeza que pasara: nosotros ya pagamos tu envío y, si se devuelve, ese costo nos lo cobran a nosotros, no a ti. 📦\n\nTodavía estás a tiempo:\n*Número de guía:* #{guia} (o tu cédula)\n\nSi necesitas ayuda para pasar hoy, escríbenos. 🙏",
+                "{nombre}, este es el último aviso de tu pedido de *{producto}* 📦\n\n{plazo}\n\nNosotros ya pagamos el envío hasta {municipio}. Si se devuelve, perdemos los dos: tú tu pedido y nosotros el flete.\n\nLleva tu cédula, la guía #{guia} y *{precio}* en efectivo.\n\n¿Tuviste algún problema para ir? Cuéntanos y buscamos cómo ayudarte. 🙏",
             ],
             'novedad' => [
                 'Novedad con la entrega',
-                "Hola {nombre} 😊\nTe escribimos por tu pedido de *{producto}*. {novedad_motivo}\n\n{novedad_peticion}\n\nEstamos atentos para que te llegue pronto. 🙏",
+                "Hola {nombre} 😊 Te escribimos por tu pedido de *{producto}*. {novedad_motivo}\n\n{novedad_peticion}\n\nApenas nos respondas lo resolvemos con la transportadora. 🙏",
             ],
         ];
     }
@@ -191,7 +205,7 @@ class PlantillaWa extends Model
 
     public function todas(): array
     {
-        $order = "'nuevo','contactado','confirmado','enviado','en_reparto','en_oficina','recordatorio_oficina','ultimo_aviso_oficina','novedad','entregado','cancelado'";
+        $order = "'nuevo','pago_anticipado','confirmado','enviado','en_reparto','en_oficina','recordatorio_oficina','ultimo_aviso_oficina','novedad','entregado','cancelado'";
         return $this->db->query(
             "SELECT * FROM plantillas_wa ORDER BY FIELD(estado, {$order})"
         )->fetchAll(PDO::FETCH_ASSOC);

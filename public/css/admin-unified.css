@@ -1558,10 +1558,37 @@ body.sidebar-open .material-sidebar { transform: translateX(0); box-shadow: var(
   border-radius: var(--r-md);
   padding: var(--sp-3);
 }
+.wa-guia-row[hidden] { display: none; }
 .wa-guia-row label {
   flex-shrink: 0;
   margin: 0;
 }
+
+/* Cliente con devoluciones anteriores: aviso arriba del mensaje con atajo a "Pago del envío". */
+.wa-riesgo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  background: var(--sun-bg);
+  color: var(--sun-tx);
+  border-radius: var(--r-md);
+  padding: var(--sp-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.wa-riesgo__usar {
+  padding: 5px var(--sp-3);
+  border-radius: var(--r-full);
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.wa-riesgo__usar:hover { background: var(--sun-tx); color: var(--sun-bg); }
 .wa-guia-row input {
   flex: 1;
   min-width: 0;

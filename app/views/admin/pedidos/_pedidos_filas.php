@@ -114,7 +114,9 @@ $_tzBogota = new DateTimeZone('America/Bogota');
                             data-departamento="<?= htmlspecialchars($p['departamento'] ?? '') ?>"
                             data-estado="<?= htmlspecialchars($estadoActual) ?>"
                             data-tipo-entrega="<?= htmlspecialchars($p['tipo_entrega'] ?? '') ?>"
-                            data-numero-guia="<?= htmlspecialchars($p['numero_guia'] ?? '') ?>">
+                            data-numero-guia="<?= htmlspecialchars($p['numero_guia'] ?? '') ?>"
+                            <?php $riesgoFila = ($riesgos ?? [])[DropiOrden::sufijo((string)$telRaw)] ?? null; ?>
+                            data-riesgo="<?= $riesgoFila ? htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgoFila)) : '' ?>">
                         <i class="fab fa-whatsapp" aria-hidden="true"></i> <span>Escribir</span>
                     </button>
                 <?php endif; ?>

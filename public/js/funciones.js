@@ -1595,8 +1595,11 @@
 // WHATSAPP: Picker de plantillas
 // =========================
 (() => {
-  const ESTADOS = ['nuevo','contactado','confirmado','enviado','en_reparto','en_oficina','recordatorio_oficina','ultimo_aviso_oficina','novedad','entregado','cancelado'];
-  const LABEL   = { nuevo:'Nuevo', contactado:'Contactado', confirmado:'Confirmado',
+  // "contactado" sigue siendo un estado del pedido, pero ya no tiene mensaje: esos pedidos
+  // abren en "Confirmado", que es el paso que sigue. "pago_anticipado" no es un estado: es
+  // el mensaje para un cliente con devoluciones (se envía, pero no cambia el pedido).
+  const ESTADOS = ['nuevo','pago_anticipado','confirmado','enviado','en_reparto','en_oficina','recordatorio_oficina','ultimo_aviso_oficina','novedad','entregado','cancelado'];
+  const LABEL   = { nuevo:'Nuevo', pago_anticipado:'Pago del envío', confirmado:'Confirmado',
                     enviado:'Enviado', en_reparto:'Hoy llega', en_oficina:'En oficina', recordatorio_oficina:'Recordatorio',
                     ultimo_aviso_oficina:'Última oportunidad', novedad:'Novedad',
                     entregado:'Entregado', cancelado:'Cancelado' };
@@ -1689,7 +1692,9 @@
       .replace(/{novedad_motivo}/g,  data.novedadMotivo   || 'La transportadora nos reportó una novedad con la entrega.')
       .replace(/{novedad_peticion}/g, data.novedadPeticion || '¿Nos ayudas respondiendo este mensaje? Cuéntanos cuándo estás disponible y cómo te pueden ubicar mejor.')
       .replace(/{momento_pago}/g,    getMomentoPago(data.tipoEntrega))
-      .replace(/{receptor_pago}/g,   getReceptorPago(data.tipoEntrega));
+      .replace(/{receptor_pago}/g,   getReceptorPago(data.tipoEntrega))
+      // Lo escribe el admin en "Valor del envío"; vacío, queda la llave y se avisa al enviar.
+      .replace(/{valor_envio}/g,     data.valorEnvio || '{valor_envio}');
       // {guia} NO se reemplaza — el admin lo completa manualmente
 
   const getTemplate = (estado) => {
@@ -1720,10 +1725,27 @@
     const overlay = document.createElement('div');
     overlay.className = 'wa-picker-overlay';
 
+    const estadoInicial = data.estado === 'contactado' ? 'confirmado' : data.estado;
+    const escHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     const tabsHtml = ESTADOS.map(e => `
-      <button class="wa-tab${e === data.estado ? ' is-active' : ''}" data-e="${e}" type="button">
+      <button class="wa-tab${e === estadoInicial ? ' is-active' : ''}" data-e="${e}" type="button">
         ${LABEL[e]}
       </button>`).join('');
+
+    // Cliente con devoluciones anteriores (data.riesgo = "Reincidente: 2 devoluciones · $30.000"):
+    // se avisa arriba y se ofrece el mensaje de pagar el envío por adelantado.
+    const riesgoHtml = data.riesgo ? `
+          <div class="wa-riesgo" role="note">
+            <span><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${escHtml(data.riesgo)}</span>
+            <button type="button" class="wa-riesgo__usar">Pedirle el envío por adelantado</button>
+          </div>` : '';
+
+    const envioHtml = `
+          <div class="wa-guia-row" id="waEnvioRow"${estadoInicial === 'pago_anticipado' ? '' : ' hidden'}>
+            <label for="waEnvioInput">Valor del envío</label>
+            <input type="text" id="waEnvioInput" placeholder="Ej: 15.000" inputmode="numeric">
+          </div>`;
 
     const emojisHtml = EMOJIS_SEGUROS.map(em => `<button type="button" class="wa-emoji-chip">${em}</button>`).join('');
 
@@ -1731,7 +1753,7 @@
     // registrarEnvioWa), viene puesta desde el arranque — no hay que
     // volver a escribirla en cada mensaje.
     const guiaGuardada = (data.numeroGuia || '').trim();
-    let   initialMsg   = resolveMsg(getTemplate(data.estado), data);
+    let   initialMsg   = resolveMsg(getTemplate(estadoInicial), data);
     if (guiaGuardada) initialMsg = initialMsg.replace(/{guia}/g, guiaGuardada);
 
     // Novedad: las órdenes que entran por el MCP no traen el motivo, así que se elige aquí cuál fue
@@ -1754,7 +1776,7 @@
           <button class="wa-picker-close" type="button" aria-label="Cerrar">&times;</button>
         </div>
         <div class="wa-picker-tabs">${tabsHtml}</div>
-        <div class="wa-picker-body">${motivoHtml}
+        <div class="wa-picker-body">${riesgoHtml}${motivoHtml}${envioHtml}
           <div class="wa-guia-row">
             <label for="waGuiaInput">Número de guía</label>
             <input type="text" id="waGuiaInput" placeholder="Ej: 114015565557" inputmode="numeric">
@@ -1777,7 +1799,9 @@
     const ta        = overlay.querySelector('#waMsgTA');
     const sendBtn   = overlay.querySelector('#waSendBtn');
     const guiaInput = overlay.querySelector('#waGuiaInput');
-    let   estadoActivo = data.estado;
+    const envioRow   = overlay.querySelector('#waEnvioRow');
+    const envioInput = overlay.querySelector('#waEnvioInput');
+    let   estadoActivo = estadoInicial;
     let   guiaActual   = guiaGuardada;
     if (guiaGuardada) guiaInput.value = guiaGuardada;
 
@@ -1804,9 +1828,32 @@
     updateSendUrl();
     ta.addEventListener('input', updateSendUrl);
 
+    // Vuelve a armar el mensaje de la pestaña activa con los datos de ahora (motivo, valor del
+    // envío) y la guía ya escrita. Lo usan las pestañas y el campo "Valor del envío".
+    const rearmar = () => {
+      ta.value = resolveMsg(getTemplate(estadoActivo), datos);
+      if (guiaActual) ta.value = ta.value.replace(/{guia}/g, guiaActual);
+      updateSendUrl();
+    };
+
+    // "Valor del envío": "15000" se escribe como "$15.000". Se rearma el mensaje en vez de
+    // buscar y reemplazar el valor anterior dentro del texto, que al ir escribiendo ("$1",
+    // "$15"…) podía coincidir con el precio y dañarlo.
+    envioInput.addEventListener('input', () => {
+      const digitos = envioInput.value.replace(/\D/g, '');
+      datos = { ...datos, valorEnvio: digitos ? '$' + digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '' };
+      rearmar();
+    });
+
     // Avisa antes de enviar sin guía — mejor preguntar que mandar
-    // "Número de guía: #{guia}" tal cual al cliente.
+    // "Número de guía: #{guia}" tal cual al cliente. Lo mismo con el valor del envío.
     sendBtn.addEventListener('click', e => {
+      if (ta.value.includes('{valor_envio}') && !confirm('No pusiste el valor del envío. ¿Enviar así de todas formas?')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        envioInput.focus();
+        return;
+      }
       if (ta.value.includes('{guia}') && !confirm('No pusiste el número de guía. ¿Enviar así de todas formas?')) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -1848,12 +1895,17 @@
         overlay.querySelectorAll('.wa-tab').forEach(t => t.classList.remove('is-active'));
         tab.classList.add('is-active');
         estadoActivo = tab.dataset.e;
-        ta.value = resolveMsg(getTemplate(estadoActivo), datos);
-        if (guiaActual) ta.value = ta.value.replace(/{guia}/g, guiaActual);
+        rearmar();
         const motivoEl = overlay.querySelector('#waMotivo');
         if (motivoEl) motivoEl.hidden = estadoActivo !== 'novedad';
-        updateSendUrl();
+        envioRow.hidden = estadoActivo !== 'pago_anticipado';
+        if (ta.value.includes('{valor_envio}')) envioInput.focus();
       });
+    });
+
+    const usarPagoEnvio = overlay.querySelector('.wa-riesgo__usar');
+    if (usarPagoEnvio) usarPagoEnvio.addEventListener('click', () => {
+      overlay.querySelector('.wa-tab[data-e="pago_anticipado"]').click();
     });
 
     // Elegir el motivo de la novedad cambia las dos frases del mensaje (qué pasó y qué se le pide al cliente).
@@ -1863,7 +1915,7 @@
         if (!op) return;
         overlay.querySelectorAll('.wa-motivo-chip').forEach(c => c.classList.toggle('is-active', c === chip));
         tipoNovedad = op.tipo;
-        datos = { ...data, novedadMotivo: op.motivo, novedadPeticion: op.peticion };
+        datos = { ...datos, novedadMotivo: op.motivo, novedadPeticion: op.peticion };
         ta.value = resolveMsg(getTemplate('novedad'), datos);
         if (guiaActual) ta.value = ta.value.replace(/{guia}/g, guiaActual);
         updateSendUrl();
@@ -1904,7 +1956,9 @@
     // Foco: si el mensaje necesita la guía, foco directo al campo dedicado
     // (ya no se edita {guia} a mano dentro del textarea).
     setTimeout(() => {
-      if (ta.value.includes('{guia}')) {
+      if (ta.value.includes('{valor_envio}')) {
+        envioInput.focus();
+      } else if (ta.value.includes('{guia}')) {
         guiaInput.focus();
       } else {
         ta.focus();
@@ -1931,6 +1985,7 @@
       estado:       btn.dataset.estado       || 'nuevo',
       tipoEntrega:  btn.dataset.tipoEntrega  || '',
       numeroGuia:   btn.dataset.numeroGuia   || '',
+      riesgo:       btn.dataset.riesgo       || '',
     });
   });
 

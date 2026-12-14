@@ -71,7 +71,8 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
               data-municipio="<?= htmlspecialchars($pedido['municipio'] ?? '') ?>"
               data-departamento="<?= htmlspecialchars($pedido['departamento'] ?? '') ?>"
               data-estado="<?= htmlspecialchars($estadoSafe) ?>"
-              data-tipo-entrega="<?= htmlspecialchars($pedido['tipo_entrega'] ?? '') ?>">
+              data-tipo-entrega="<?= htmlspecialchars($pedido['tipo_entrega'] ?? '') ?>"
+              data-riesgo="<?= !empty($riesgo) ? htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo)) : '' ?>">
         <i class="fab fa-whatsapp"></i> WhatsApp
       </button>
       <?php endif; ?>
