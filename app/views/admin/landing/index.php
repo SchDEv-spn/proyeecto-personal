@@ -21,6 +21,7 @@
   /* Topes de subida de archivos. Los del editor son 2 MB para imágenes y 20 MB para videos,
      pero nunca más de lo que PHP deja subir en ESTE servidor (upload_max_filesize / post_max_size):
      un archivo mayor lo descartaba PHP sin avisar. 'envio' = todo el formulario junto. */
+  require_once __DIR__ . '/_medio.php';
   $limSrv     = limites_subida();
   $limImagen  = 2 * 1024 * 1024;
   $limVideo   = 20 * 1024 * 1024;
@@ -562,59 +563,35 @@
                         <div class="mini-card-title">
                           <span><i class="fas fa-photo-film" aria-hidden="true"></i> Media</span>
                         </div>
-                        <div class="form-grid">
-                          <?php $heroType = $config['hero_media_type'] ?? 'imagen'; ?>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="hero_media_type">Tipo de media</label>
-                            <select id="hero_media_type" name="hero_media_type" onchange="toggleMediaPreview('hero', this.value)">
-                              <option value="imagen" <?= $heroType === 'imagen' ? 'selected' : '' ?>>Imagen</option>
-                              <option value="video"  <?= $heroType === 'video'  ? 'selected' : '' ?>>Video</option>
-                            </select>
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="hero_media_file">Subir imagen / video</label>
-                            <input type="file" id="hero_media_file" name="hero_media_file" accept="image/*,video/*">
-                          </div>
-                          <div class="admin-form-group admin-form-group--full" id="hero-poster-group"
-                               style="<?= $heroType !== 'video' ? 'display:none' : '' ?>">
-                            <label for="hero_poster_file">Thumbnail del video</label>
-                            <input type="file" id="hero_poster_file" name="hero_poster_file" accept="image/*">
-                            <?php if (empty($config['hero_poster_path'])): ?>
-                              <p role="note" style="margin:.5rem 0 0;padding:10px 12px;border:1px solid rgba(161,98,7,.35);border-left-width:4px;border-radius:8px;background:rgba(161,98,7,.08);font-size:13px;line-height:1.5">
-                                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
-                                <strong>Este video no tiene imagen de portada.</strong> Mientras carga, quien abre la página ve un recuadro vacío.
-                                Sube aquí una captura del primer segundo del video.
-                              </p>
-                            <?php endif; ?>
-                            <small>Para que abra rápido con datos del celular: video vertical y de menos de 3 MB.</small>
-                            <?php if (!empty($config['hero_poster_path'])): ?>
-                              <div class="media-preview" style="margin-top:.5rem">
-                                <img src="<?= htmlspecialchars($config['hero_poster_path']) ?>" alt="Thumbnail actual">
-                              </div>
-                            <?php endif; ?>
-                            <input type="hidden" name="hero_poster_path_actual"
-                              value="<?= htmlspecialchars($config['hero_poster_path'] ?? '') ?>">
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label>Preview actual</label>
-                            <div class="media-preview">
-                              <?php if (!empty($config['hero_media_path'])): ?>
-                                <?php if (es_video($config['hero_media_path'])): ?>
-                                  <video src="<?= htmlspecialchars($config['hero_media_path']) ?>" controls></video>
-                                <?php else: ?>
-                                  <img src="<?= htmlspecialchars($config['hero_media_path']) ?>" alt="Hero" class="js-media-check">
-                                <?php endif; ?>
-                              <?php else: ?>
-                                <div class="media-empty">
-                                  <i class="fas fa-photo-film"></i>
-                                  <span>Sin media configurada</span>
-                                </div>
-                              <?php endif; ?>
-                            </div>
-                            <input type="hidden" name="hero_media_path_actual"
-                              value="<?= htmlspecialchars($config['hero_media_path'] ?? '') ?>">
+                        <?php $heroType = $config['hero_media_type'] ?? 'imagen'; ?>
+                        <div class="admin-form-group medio-tipo">
+                          <label for="hero_media_type">Tipo de media</label>
+                          <select id="hero_media_type" name="hero_media_type" onchange="toggleMediaPreview('hero', this.value)">
+                            <option value="imagen" <?= $heroType === 'imagen' ? 'selected' : '' ?>>Imagen</option>
+                            <option value="video"  <?= $heroType === 'video'  ? 'selected' : '' ?>>Video</option>
+                          </select>
+                        </div>
+
+                        <div class="medios">
+                          <?php ed_medio([
+                            'name' => 'hero_media_file', 'actual' => 'hero_media_path_actual', 'path' => $config['hero_media_path'] ?? '',
+                            'rotulo' => 'Video o foto', 'alt' => 'Video o foto principal', 'accept' => 'image/*,video/*', 'tipo' => 'hero_media_type',
+                            'vacio' => ['fa-photo-film', 'Video o foto vertical'],
+                          ]); ?>
+                          <div id="hero-poster-group"<?= $heroType !== 'video' ? ' style="display:none"' : '' ?>>
+                            <?php ed_medio([
+                              'name' => 'hero_poster_file', 'actual' => 'hero_poster_path_actual', 'path' => $config['hero_poster_path'] ?? '',
+                              'rotulo' => 'Portada', 'alt' => 'Portada del video', 'accept' => 'image/*', 'falta' => true,
+                              'vacio' => ['fa-image', 'Falta la portada', 'Una captura del primer segundo del video'],
+                            ]); ?>
                           </div>
                         </div>
+                        <p class="medio__ayuda">
+                          <?php if ($heroType === 'video' && empty($config['hero_poster_path'])): ?>
+                            <strong>Sin portada, quien abre la página ve un recuadro vacío mientras carga el video.</strong>
+                          <?php endif; ?>
+                          Para que abra rápido con datos del celular: video vertical y de menos de 3 MB.
+                        </p>
                       </div>
 
                     </div>
@@ -642,45 +619,26 @@
                     </div><!-- /form-grid título -->
 
                     <!-- Grilla 2×2 de beneficios -->
-                    <div class="benefits-grid">
+                    <div class="benefits-grid medio-lista">
                       <?php for ($bi = 1; $bi <= 4; $bi++):
                         $bImg = $config['benefit_' . $bi . '_img'] ?? '';
                       ?>
-                      <div class="benefit-card">
+                      <div class="benefit-card medio-ficha medio-ficha--chica">
                         <div class="benefit-card__header">
                           <span class="benefit-card__badge"><?= $bi ?></span>
                           <span class="benefit-card__title">Beneficio <?= $bi ?></span>
                         </div>
-                        <div class="benefit-card__body">
+                        <?php ed_medio([
+                          'name' => "benefit_{$bi}_img_file", 'actual' => "benefit_{$bi}_img_actual", 'path' => $bImg,
+                          'alt' => "Foto del beneficio $bi", 'forma' => 'cuadrada', 'vacio' => ['fa-image', 'Foto (opcional)'],
+                        ]); ?>
+                        <div class="medio-ficha__campos">
                           <div class="admin-form-group">
-                            <input type="text" name="benefit_<?= $bi ?>"
+                            <label for="benefit_<?= $bi ?>">Texto</label>
+                            <input type="text" id="benefit_<?= $bi ?>" name="benefit_<?= $bi ?>"
                               value="<?= htmlspecialchars($config['benefit_' . $bi] ?? '') ?>"
-                              placeholder="Describe el beneficio <?= $bi ?>…"
-                              aria-label="Texto del beneficio <?= $bi ?>">
+                              placeholder="Describe el beneficio <?= $bi ?>…">
                           </div>
-
-                          <div class="benefit-card__img-preview media-preview" id="benefit_thumb_<?= $bi ?>">
-                            <?php if (!empty($bImg)): ?>
-                              <img src="<?= htmlspecialchars($bImg) ?>" alt="Foto beneficio <?= $bi ?>">
-                            <?php else: ?>
-                              <div class="media-empty">
-                                <i class="fas fa-image" aria-hidden="true"></i>
-                                <span>Sin imagen</span>
-                              </div>
-                            <?php endif; ?>
-                          </div>
-
-                          <div class="admin-form-group">
-                            <label class="benefit-card__upload-label">
-                              <i class="fas fa-image" aria-hidden="true"></i> Foto
-                              <small>(opcional)</small>
-                            </label>
-                            <input type="file" name="benefit_<?= $bi ?>_img_file"
-                              accept="image/jpeg,image/png,image/webp,image/gif">
-                          </div>
-
-                          <input type="hidden" name="benefit_<?= $bi ?>_img_actual"
-                            value="<?= htmlspecialchars($bImg) ?>">
                         </div>
                       </div>
                       <?php endfor; ?>
@@ -940,13 +898,13 @@
                         value="<?= htmlspecialchars($config['caract_section_title'] ?? 'Características del producto') ?>">
                     </div>
 
-                    <div class="stack-cards stack-cards--4col">
+                    <div class="stack-cards stack-cards--4col medio-lista">
                     <?php for ($cn = 1; $cn <= 4; $cn++):
                       $cPath   = $config["caract{$cn}_media_path"] ?? '';
                       $cType   = $config["caract{$cn}_media_type"] ?? 'image';
                       $cActive = (int)($config["caract{$cn}_active"] ?? 1);
                     ?>
-                    <div class="mini-card">
+                    <div class="mini-card medio-ficha">
                       <div class="mini-card-title">
                         <span><i class="fas fa-layer-group" aria-hidden="true"></i> Característica <?= $cn ?></span>
                         <label class="toggle-label card-vis-toggle">
@@ -958,46 +916,29 @@
                         </label>
                       </div>
 
-                      <div class="gallery-card" style="margin-bottom:12px;">
-                        <div class="media-preview">
-                          <?php if (!empty($cPath)): ?>
-                            <?php if (es_video($cPath)): ?>
-                              <video src="<?= htmlspecialchars($cPath) ?>" muted controls style="width:100%;border-radius:6px;"></video>
-                            <?php else: ?>
-                              <img src="<?= htmlspecialchars($cPath) ?>" alt="Característica <?= $cn ?>" class="js-media-check">
-                            <?php endif; ?>
-                          <?php else: ?>
-                            <div class="media-empty">
-                              <i class="fas fa-photo-video"></i>
-                              <span>Sin media</span>
-                            </div>
-                          <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="caract<?= $cn ?>_media_path_actual" value="<?= htmlspecialchars($cPath) ?>">
-                        <div class="form-grid" style="margin-top:10px;">
-                          <div class="admin-form-group">
-                            <label for="caract<?= $cn ?>_media_type">Tipo de media</label>
-                            <select id="caract<?= $cn ?>_media_type" name="caract<?= $cn ?>_media_type" class="admin-select">
-                              <option value="image" <?= $cType === 'image' ? 'selected' : '' ?>>Imagen / GIF</option>
-                              <option value="video" <?= $cType === 'video' ? 'selected' : '' ?>>Video</option>
-                            </select>
-                          </div>
-                          <div class="admin-form-group">
-                            <label for="caract<?= $cn ?>_media_file">Subir media</label>
-                            <input type="file" id="caract<?= $cn ?>_media_file" name="caract<?= $cn ?>_media_file" accept="image/*,video/*,.gif">
-                          </div>
-                        </div>
+                      <?php ed_medio([
+                        'name' => "caract{$cn}_media_file", 'actual' => "caract{$cn}_media_path_actual", 'path' => $cPath,
+                        'alt' => "Característica $cn", 'accept' => 'image/*,video/*,.gif', 'tipo' => "caract{$cn}_media_type",
+                        'vacio' => ['fa-photo-video', 'Foto, GIF o video'],
+                      ]); ?>
+
+                      <div class="admin-form-group medio-tipo">
+                        <label for="caract<?= $cn ?>_media_type">Tipo de media</label>
+                        <select id="caract<?= $cn ?>_media_type" name="caract<?= $cn ?>_media_type" class="admin-select">
+                          <option value="image" <?= $cType === 'image' ? 'selected' : '' ?>>Imagen / GIF</option>
+                          <option value="video" <?= $cType === 'video' ? 'selected' : '' ?>>Video</option>
+                        </select>
                       </div>
 
-                      <div class="form-grid">
+                      <div class="medio-ficha__campos">
                         <div class="admin-form-group">
                           <label for="caract<?= $cn ?>_title">Título</label>
                           <input type="text" id="caract<?= $cn ?>_title" name="caract<?= $cn ?>_title"
                             value="<?= htmlspecialchars($config["caract{$cn}_title"] ?? '') ?>">
                         </div>
-                        <div class="admin-form-group admin-form-group--full">
+                        <div class="admin-form-group">
                           <label for="caract<?= $cn ?>_text">Descripción</label>
-                          <textarea id="caract<?= $cn ?>_text" name="caract<?= $cn ?>_text" rows="3"><?= htmlspecialchars($config["caract{$cn}_text"] ?? '') ?></textarea>
+                          <textarea id="caract<?= $cn ?>_text" name="caract<?= $cn ?>_text" rows="2"><?= htmlspecialchars($config["caract{$cn}_text"] ?? '') ?></textarea>
                         </div>
                       </div>
                     </div>
@@ -1090,44 +1031,20 @@
                         <div class="mini-card-title">
                           <span><i class="fas fa-photo-film" aria-hidden="true"></i> Media</span>
                         </div>
-                        <div class="form-grid">
-                          <?php $porqueType = $config['porque_media_type'] ?? 'imagen'; ?>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="porque_media_type">Tipo de medio</label>
-                            <select name="porque_media_type" id="porque_media_type"
-                              onchange="toggleMediaPreview('porque', this.value)">
-                              <option value="imagen" <?= $porqueType === 'imagen' ? 'selected' : '' ?>>Imagen (JPG, PNG, WEBP)</option>
-                              <option value="gif"    <?= $porqueType === 'gif'    ? 'selected' : '' ?>>GIF animado</option>
-                              <option value="video"  <?= $porqueType === 'video'  ? 'selected' : '' ?>>Video (MP4, MOV, WEBM)</option>
-                            </select>
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="porque_media_file">Subir archivo</label>
-                            <input type="file" id="porque_media_file" name="porque_media_file"
-                              accept="<?= $porqueType === 'video'
-                                        ? 'video/mp4,video/quicktime,video/webm'
-                                        : ($porqueType === 'gif' ? 'image/gif' : 'image/jpeg,image/png,image/webp') ?>">
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label>Preview actual</label>
-                            <div class="media-preview" id="porque_preview">
-                              <?php if (!empty($config['porque_media_path'])): ?>
-                                <?php if (es_video($config['porque_media_path'])): ?>
-                                  <video src="<?= htmlspecialchars($config['porque_media_path']) ?>" muted loop controls></video>
-                                <?php else: ?>
-                                  <img src="<?= htmlspecialchars($config['porque_media_path']) ?>" alt="Por qué te encantará" class="js-media-check">
-                                <?php endif; ?>
-                              <?php else: ?>
-                                <div class="media-empty">
-                                  <i class="fas fa-photo-film"></i>
-                                  <span>Sin media configurada</span>
-                                </div>
-                              <?php endif; ?>
-                            </div>
-                            <input type="hidden" name="porque_media_path_actual"
-                              value="<?= htmlspecialchars($config['porque_media_path'] ?? '') ?>">
-                          </div>
+                        <?php $porqueType = $config['porque_media_type'] ?? 'imagen'; ?>
+                        <div class="admin-form-group medio-tipo">
+                          <label for="porque_media_type">Tipo de medio</label>
+                          <select name="porque_media_type" id="porque_media_type">
+                            <option value="imagen" <?= $porqueType === 'imagen' ? 'selected' : '' ?>>Imagen (JPG, PNG, WEBP)</option>
+                            <option value="gif"    <?= $porqueType === 'gif'    ? 'selected' : '' ?>>GIF animado</option>
+                            <option value="video"  <?= $porqueType === 'video'  ? 'selected' : '' ?>>Video (MP4, MOV, WEBM)</option>
+                          </select>
                         </div>
+                        <?php ed_medio([
+                          'name' => 'porque_media_file', 'actual' => 'porque_media_path_actual', 'path' => $config['porque_media_path'] ?? '',
+                          'alt' => 'Foto o video de ¿Por qué?', 'accept' => 'image/*,video/mp4,video/quicktime,video/webm', 'tipo' => 'porque_media_type',
+                          'vacio' => ['fa-photo-film', 'Foto, GIF o video'],
+                        ]); ?>
                       </div>
 
                     </div>
@@ -1169,35 +1086,15 @@
                     </div>
 
                     <!-- Imágenes por columna -->
-                    <div class="form-grid" style="margin-top:16px;">
-                      <div class="admin-form-group">
-                        <label>Imagen columna "Sin el producto"</label>
-                        <div class="media-preview">
-                          <?php if (!empty($config['comparison_img_without'])): ?>
-                            <img src="<?= htmlspecialchars($config['comparison_img_without']) ?>" alt="Sin el producto">
-                          <?php else: ?>
-                            <div class="media-empty"><i class="fas fa-image"></i><span>Sin imagen</span></div>
-                          <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="comparison_img_without_path_actual"
-                               value="<?= htmlspecialchars($config['comparison_img_without'] ?? '') ?>">
-                        <input type="file" name="comparison_img_without_file"
-                               accept="image/jpeg,image/png,image/webp,image/gif">
-                      </div>
-                      <div class="admin-form-group">
-                        <label>Imagen columna "Con el producto"</label>
-                        <div class="media-preview">
-                          <?php if (!empty($config['comparison_img_with'])): ?>
-                            <img src="<?= htmlspecialchars($config['comparison_img_with']) ?>" alt="Con el producto">
-                          <?php else: ?>
-                            <div class="media-empty"><i class="fas fa-image"></i><span>Sin imagen</span></div>
-                          <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="comparison_img_with_path_actual"
-                               value="<?= htmlspecialchars($config['comparison_img_with'] ?? '') ?>">
-                        <input type="file" name="comparison_img_with_file"
-                               accept="image/jpeg,image/png,image/webp,image/gif">
-                      </div>
+                    <div class="medios" style="margin-top:16px;">
+                      <?php ed_medio([
+                        'name' => 'comparison_img_without_file', 'actual' => 'comparison_img_without_path_actual', 'path' => $config['comparison_img_without'] ?? '',
+                        'rotulo' => 'Sin el producto', 'alt' => 'Foto de la columna sin el producto',
+                      ]); ?>
+                      <?php ed_medio([
+                        'name' => 'comparison_img_with_file', 'actual' => 'comparison_img_with_path_actual', 'path' => $config['comparison_img_with'] ?? '',
+                        'rotulo' => 'Con el producto', 'alt' => 'Foto de la columna con el producto',
+                      ]); ?>
                     </div>
 
                     <div class="stack-cards" style="margin-top:16px;">
@@ -1432,7 +1329,7 @@
                       </div>
                     </div>
 
-                    <div class="stack-cards stack-cards--3col" style="margin-top: 14px;">
+                    <div class="stack-cards stack-cards--3col medio-lista" style="margin-top: 14px;">
                       <?php for ($i = 1; $i <= 5; $i++):
                         $nameKey     = "wa{$i}_name";
                         $timeKey     = "wa{$i}_time";
@@ -1441,46 +1338,32 @@
                         $imgInput    = "wa{$i}_image_file";
                         $imgActual   = "wa{$i}_image_path_actual";
                       ?>
-                        <div class="mini-card">
+                        <div class="mini-card medio-ficha">
                           <div class="mini-card-title">
                             <i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp <?= $i ?>
                           </div>
 
-                          <div class="form-grid">
-                            <div class="admin-form-group">
-                              <label>Nombre</label>
-                              <input type="text" name="<?= $nameKey ?>" value="<?= htmlspecialchars($config[$nameKey] ?? '') ?>">
-                            </div>
+                          <?php ed_medio([
+                            'name' => $imgInput, 'actual' => $imgActual, 'path' => $config[$imgKey] ?? '',
+                            'alt' => "Captura del WhatsApp $i", 'accept' => 'image/*', 'vacio' => ['fa-image', 'Captura del chat'],
+                          ]); ?>
 
-                            <div class="admin-form-group">
-                              <label>Tiempo (ej. Hace 4 días)</label>
-                              <input type="text" name="<?= $timeKey ?>" value="<?= htmlspecialchars($config[$timeKey] ?? '') ?>">
-                            </div>
-
-                            <div class="admin-form-group admin-form-group--full">
-                              <label>Texto</label>
-                              <textarea name="<?= $textKey ?>" rows="2"><?= htmlspecialchars($config[$textKey] ?? '') ?></textarea>
-                            </div>
-
-                            <div class="admin-form-group">
-                              <label for="<?= $imgInput ?>">Subir captura</label>
-                              <input type="file" id="<?= $imgInput ?>" name="<?= $imgInput ?>" accept="image/*">
-                            </div>
-
-                            <div class="admin-form-group admin-form-group--full">
-                              <label>Imagen actual</label>
-                              <div class="media-preview">
-                                <?php if (!empty($config[$imgKey])): ?>
-                                  <img src="<?= htmlspecialchars($config[$imgKey]) ?>" alt="WhatsApp <?= $i ?>">
-                                <?php else: ?>
-                                  <div class="media-empty">
-                                    <i class="fas fa-image"></i>
-                                    <span>Sin imagen</span>
-                                  </div>
-                                <?php endif; ?>
+                          <div class="medio-ficha__campos">
+                            <div class="form-grid">
+                              <div class="admin-form-group">
+                                <label>Nombre</label>
+                                <input type="text" name="<?= $nameKey ?>" value="<?= htmlspecialchars($config[$nameKey] ?? '') ?>">
                               </div>
 
-                              <input type="hidden" name="<?= $imgActual ?>" value="<?= htmlspecialchars($config[$imgKey] ?? '') ?>">
+                              <div class="admin-form-group">
+                                <label>Tiempo (ej. Hace 4 días)</label>
+                                <input type="text" name="<?= $timeKey ?>" value="<?= htmlspecialchars($config[$timeKey] ?? '') ?>">
+                              </div>
+
+                              <div class="admin-form-group admin-form-group--full">
+                                <label>Texto</label>
+                                <textarea name="<?= $textKey ?>" rows="2"><?= htmlspecialchars($config[$textKey] ?? '') ?></textarea>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -2232,16 +2115,10 @@
                       </div>
 
                       <div class="admin-form-group admin-form-group--full">
-                        <label>Imagen del regalo</label>
-                        <?php if (!empty($config['regalo_image_path'])): ?>
-                        <div style="margin-bottom:8px;">
-                          <img src="<?= htmlspecialchars($config['regalo_image_path']) ?>"
-                               alt="Regalo actual" style="max-height:120px; border-radius:8px; object-fit:cover;">
-                        </div>
-                        <?php endif; ?>
-                        <input type="hidden" name="regalo_image_path"
-                               value="<?= htmlspecialchars($config['regalo_image_path'] ?? '') ?>">
-                        <input type="file" id="regalo_image_file" name="regalo_image_file" accept="image/*">
+                        <?php ed_medio([
+                          'name' => 'regalo_image_file', 'actual' => 'regalo_image_path', 'path' => $config['regalo_image_path'] ?? '',
+                          'rotulo' => 'Imagen del regalo', 'alt' => 'Imagen del regalo', 'forma' => 'ancha', 'accept' => 'image/*',
+                        ]); ?>
                       </div>
                     </div>
                   </div>
@@ -2753,6 +2630,7 @@
   <!-- JS del índice lateral -->
   <script src="<?= asset_url('public/js/admin-landing-toc.js') ?>"></script>
   <script src="<?= asset_url('public/js/ux-improvements.js') ?>"></script>
+  <script src="<?= asset_url('public/js/editor-medios.js') ?>"></script>
   <script src="<?= asset_url('public/js/admin-landing-mapa.js') ?>"></script>
   <!-- Panel de recomendaciones de IA (Estadísticas → Analizar) -->
   <script src="<?= asset_url('public/js/admin-landing-reco.js') ?>" defer></script>
@@ -4209,7 +4087,7 @@
                          || null;
 
       // Find the media-preview in the same card/block (benefit-card first to evitar coger el primero de la sección)
-      const sectionBlock = currentFileInput?.closest('.benefit-card, .mini-card, .gallery-card, .section-block');
+      const sectionBlock = currentFileInput?.closest('[data-medio], .benefit-card, .mini-card, .gallery-card, .section-block');
       const mediaPreview = sectionBlock?.querySelector('.media-preview');
       if (mediaPreview) {
         mediaPreview.innerHTML = `<img src="${lastGeneratedUrl}" alt="Imagen IA" style="max-width:100%;border-radius:6px;">`;
@@ -4217,6 +4095,7 @@
 
       // Clear the file input so the hidden _actual takes precedence
       if (currentFileInput) currentFileInput.value = '';
+      currentFileInput?.dispatchEvent(new CustomEvent('medio:ia', { bubbles: true }));
 
       closePanel();
     });
@@ -4681,6 +4560,8 @@
     document.querySelectorAll('.media-preview').forEach(function(preview) {
       // Cursor pointer en JS como fallback para navegadores sin :has()
       if (preview.querySelector('img, video')) preview.style.cursor = 'pointer';
+
+      if (preview.closest('[data-medio]')) return; // esas casillas manejan su propio clic
 
       preview.addEventListener('click', function() {
         if (!preview.querySelector('img, video')) return;
