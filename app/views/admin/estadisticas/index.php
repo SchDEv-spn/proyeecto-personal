@@ -14,7 +14,7 @@
 <body>
     <?php
     $instalado     = $instalado     ?? false;
-    $dias          = $dias          ?? 7;
+    $dias          = $dias          ?? 1;
     $producto_id   = $producto_id   ?? 0;
     $entorno       = $entorno       ?? 'produccion';
     $canal         = $canal         ?? '';
@@ -207,7 +207,7 @@
                         <div class="stat-info">
                             <small>Visitas</small>
                             <h2><?= number_format((int)$resumen['sesiones'], 0, ',', '.') ?></h2>
-                            <span class="target"><?= $tendencia('sesiones', ' vs. ' . $dias . 'd previos') ?></span>
+                            <span class="target"><?= $tendencia('sesiones', $dias === 1 ? ' vs. ayer' : ' vs. ' . $dias . 'd previos') ?></span>
                         </div>
                         <i class="fas fa-users stat-icon"></i>
                     </div>

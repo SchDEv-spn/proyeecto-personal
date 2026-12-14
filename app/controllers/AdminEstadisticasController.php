@@ -36,8 +36,8 @@ class AdminEstadisticasController extends Controller
     /** Días permitidos en el selector de periodo. */
     private function dias(): int
     {
-        $dias = (int)($_GET['dias'] ?? 7);
-        return in_array($dias, [1, 7, 15, 30, 90], true) ? $dias : 7;
+        $dias = (int)($_GET['dias'] ?? 1);   // por defecto «Hoy»
+        return in_array($dias, [1, 7, 15, 30, 90], true) ? $dias : 1;
     }
 
     private function entorno(): string
@@ -292,8 +292,8 @@ class AdminEstadisticasController extends Controller
                 return;
             }
 
-            $dias       = (int)($_POST['dias'] ?? 7);
-            if (!in_array($dias, [1, 7, 15, 30, 90], true)) $dias = 7;
+            $dias       = (int)($_POST['dias'] ?? 1);
+            if (!in_array($dias, [1, 7, 15, 30, 90], true)) $dias = 1;
             $productoId = (int)($_POST['producto'] ?? 0);
             $entorno    = ($_POST['entorno'] ?? 'produccion') === 'local' ? 'local' : 'produccion';
 
