@@ -684,11 +684,13 @@
     if (!text) return;
     navigator.clipboard.writeText(text).then(() => {
       const icon = btn.querySelector('i');
+      // Cada botón recupera su propio icono; guardarlo una sola vez aguanta el doble clic
+      if (icon && !icon.dataset.antes) icon.dataset.antes = icon.className;
       if (icon) icon.className = 'fas fa-check';
       btn.style.background = 'var(--green-dark)';
       btn.style.color = '#fff';
       setTimeout(() => {
-        if (icon) icon.className = 'fas fa-copy';
+        if (icon) icon.className = icon.dataset.antes;
         btn.style.background = '';
         btn.style.color = '';
       }, 1400);
@@ -717,15 +719,16 @@
       trigger.setAttribute('aria-haspopup', 'listbox');
       trigger.setAttribute('aria-expanded', 'false');
       trigger.setAttribute('aria-controls', cselId);
-      trigger.setAttribute('aria-label', sel.getAttribute('aria-label') || 'Estado del pedido');
 
       const panel = document.createElement('div');
       panel.className = 'csel__panel';
       panel.id = cselId;
       panel.setAttribute('role', 'listbox');
 
+      const nombreBase = sel.getAttribute('aria-label') || 'Estado del pedido';
       const renderTrigger = val => {
         const lbl = ESTADO_LABELS[val] || val;
+        trigger.setAttribute('aria-label', `${nombreBase}: ${lbl}`);
         trigger.innerHTML = `<span class="csel__badge csel__badge--${val}"><span class="csel__dot csel__dot--${val}"></span>${lbl}</span><i class="fas fa-chevron-down csel__chev"></i>`;
       };
 
@@ -734,29 +737,53 @@
         item.type = 'button';
         item.className = 'csel__opt' + (opt.selected ? ' is-selected' : '');
         item.setAttribute('role', 'option');
+        item.dataset.valor = opt.value;
         item.setAttribute('aria-selected', opt.selected ? 'true' : 'false');
         item.innerHTML = `<span class="csel__dot csel__dot--${opt.value}"></span>${ESTADO_LABELS[opt.value] || opt.text}`;
         item.addEventListener('click', () => {
           sel.value = opt.value;
-          // El <select> nativo está oculto: hay que disparar el evento a mano
-          // para que cualquier listener de la página se entere.
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-          renderTrigger(opt.value);
-          panel.querySelectorAll('.csel__opt').forEach(b => {
-            const sel2 = b === item;
-            b.classList.toggle('is-selected', sel2);
-            b.setAttribute('aria-selected', sel2 ? 'true' : 'false');
-          });
           cerrar(true);
+          pintar();
+          // El <select> nativo está oculto: hay que disparar el evento a mano
+          // para que cualquier listener de la página se entere (y pueda deshacer la elección).
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
         });
         panel.appendChild(item);
       });
 
       const opciones = () => Array.from(panel.querySelectorAll('.csel__opt'));
 
+      // Botón y opción marcada según lo que tenga el <select>
+      function pintar() {
+        renderTrigger(sel.value);
+        opciones().forEach(b => {
+          const esta = b.dataset.valor === sel.value;
+          b.classList.toggle('is-selected', esta);
+          b.setAttribute('aria-selected', esta ? 'true' : 'false');
+        });
+      }
+      sel.addEventListener('csel:pintar', pintar);
+
+      // En una tabla la lista se recortaba contra el borde: se abre en la capa superior
+      const flotante = !!sel.closest('.dt-table-wrap') && typeof panel.showPopover === 'function';
+      if (flotante) panel.popover = 'manual';
+      function colocar() {
+        const r = trigger.getBoundingClientRect();
+        const alto = panel.offsetHeight;
+        const arriba = r.bottom + 6 + alto > window.innerHeight && r.top - 6 - alto > 0;
+        panel.style.top = (arriba ? r.top - 6 - alto : r.bottom + 6) + 'px';
+        panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - panel.offsetWidth - 8)) + 'px';
+      }
+
       function abrir() {
         wrap.classList.add('is-open');
         trigger.setAttribute('aria-expanded', 'true');
+        if (flotante) {
+          panel.showPopover();
+          colocar();
+          window.addEventListener('scroll', colocar, true);
+          window.addEventListener('resize', colocar);
+        }
         const activa = panel.querySelector('.csel__opt.is-selected') || opciones()[0];
         if (activa) activa.focus();
       }
@@ -765,6 +792,11 @@
         if (!wrap.classList.contains('is-open')) return;
         wrap.classList.remove('is-open');
         trigger.setAttribute('aria-expanded', 'false');
+        if (flotante) {
+          if (panel.matches(':popover-open')) panel.hidePopover();
+          window.removeEventListener('scroll', colocar, true);
+          window.removeEventListener('resize', colocar);
+        }
         if (devolverFoco) trigger.focus();
       }
 
@@ -821,6 +853,33 @@
       sel.parentNode.insertBefore(wrap, sel);
     });
   }
+
+  window.sincronizarFilaPedido = function sincronizarFilaPedido(fila, estado) {
+    if (!fila || !estado) return;
+    const texto = ESTADO_LABELS[estado] || estado;
+    fila.dataset.estado = estado; // lo lee el filtro por estado
+    const sel = fila.querySelector('select[name="estado"]');
+    if (sel) {
+      sel.value = estado;
+      sel.dispatchEvent(new CustomEvent('csel:pintar'));
+      sel.closest('td')?.setAttribute('data-search', texto);
+    }
+    const wa = fila.querySelector('.js-wa-open');
+    if (wa) wa.dataset.estado = estado; // de aquí sale la plantilla de WhatsApp
+    const tag = fila.querySelector('.status-tag');
+    if (tag) {
+      tag.textContent = texto;
+      tag.className = `status-tag status-${estado}`;
+    }
+    const tabla = window.__dtTable;
+    // Una fila que el filtro sacó de la vista ya no está en el documento, pero la tabla la conserva
+    if (!tabla || (fila.isConnected && !fila.closest('#tablaPedidos'))) return;
+    tabla.row(fila).invalidate('dom');
+    if (document.querySelector('#stateFilterContent .state-chip.is-active:not([data-estado=""])')) {
+      tabla.draw(false);
+      if (typeof window.actualizarLabelEstado === 'function') window.actualizarLabelEstado();
+    }
+  };
 
   // Init selects de la tabla en carga inicial
   initModalWidgets(document);
@@ -1127,17 +1186,7 @@
 
       // 2) Sync en la tarjeta del listado
       const card = document.querySelector(`tr[data-pedido-id="${CSS.escape(String(currentId))}"]`);
-      if (card) {
-        const tag = card.querySelector('.status-tag');
-        if (tag) {
-          tag.textContent = estadoFinal ? (estadoFinal.charAt(0).toUpperCase() + estadoFinal.slice(1)) : '';
-          tag.className = `status-tag status-${estadoFinal}`;
-        }
-
-        // Si hay select dentro del card, lo sincroniza
-        const sel = card.querySelector('select[name="estado"]');
-        if (sel) sel.value = estadoFinal;
-      }
+      window.sincronizarFilaPedido(card, estadoFinal);
 
       // 3) Si tu backend NO devuelve JSON, recarga el partial actual (garantiza coherencia)
       // (Esto evita inconsistencias si el server ajusta algo)
@@ -1241,106 +1290,143 @@
   })();
 })();
 // =========================
-// PEDIDOS: Update estado (AJAX) sin recargar
+// PEDIDOS: cambiar el estado desde la tabla, sin recargar
 // =========================
 (() => {
+  // Manda el estado al servidor y deja al día la fila, los datos en memoria y los gráficos.
+  async function guardarEstado(form, fila, datos) {
+    const res = await fetch(form.action, {
+      method: (form.method || 'POST').toUpperCase(),
+      body: datos,
+      headers: { 'X-Requested-With': 'fetch' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    // Si el backend devuelve JSON, lo aprovechamos. Si no, seguimos con lo elegido.
+    let json = null;
+    try { json = await res.clone().json(); } catch { }
+    const estado = (json?.estado || datos.get('estado') || '').toString().toLowerCase().trim();
+
+    window.sincronizarFilaPedido?.(fila, estado);
+
+    // Sync en memoria (para que los KPIs y gráficos se recalculen bien)
+    const id = (datos.get('id') || '').toString();
+    if (Array.isArray(window.__PEDIDOS__) && id) {
+      const p = window.__PEDIDOS__.find(x => String(x.id ?? x.ID ?? x.pedido_id ?? '') === id);
+      if (p) p.estado = estado;
+    }
+
+    // Badge de sincronización con Dropi (solo se intenta al confirmar)
+    const badge = fila?.querySelector('[data-dropi-badge]');
+    if (badge && json?.dropi) {
+      if (json.dropi.dropi_order_id) {
+        badge.innerHTML = `<small class="dropi-badge--ok" title="Orden creada en Dropi"><i class="fas fa-check-circle"></i> Dropi #${json.dropi.dropi_order_id}</small>`;
+      } else if (json.dropi.error) {
+        const err = String(json.dropi.error).replace(/"/g, '&quot;');
+        badge.innerHTML = `<small class="dropi-badge--error" title="${err}"><i class="fas fa-triangle-exclamation"></i> Dropi: error</small>`;
+      }
+    }
+
+    window.dispatchEvent(new CustomEvent('range:change', { detail: { range: window.__RANGE_SELECTED || 'month' } }));
+    return { estado, dropi: json?.dropi || null };
+  }
+
+  // ── Aviso de abajo, con «Deshacer» ──
+  let aviso = null;
+  let reloj = null;
+  function quitarAviso() {
+    clearTimeout(reloj);
+    aviso?.remove();
+    aviso = null;
+  }
+  function avisar(texto, deshacer) {
+    quitarAviso();
+    aviso = document.createElement('div');
+    aviso.className = 'aviso-estado';
+    aviso.setAttribute('role', 'status');
+    const frase = document.createElement('span');
+    frase.textContent = texto;
+    aviso.appendChild(frase);
+    if (deshacer) {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.textContent = 'Deshacer';
+      boton.addEventListener('click', () => { quitarAviso(); deshacer(); });
+      aviso.appendChild(boton);
+    }
+    document.body.appendChild(aviso);
+    reloj = setTimeout(quitarAviso, 8000);
+  }
+
+  const nombreDe = fila => fila?.querySelector('.ped-cli strong')?.textContent.trim() || 'Pedido';
+  const etiqueta = (form, estado) =>
+    form.querySelector(`option[value="${estado}"]`)?.textContent.trim() || estado;
+
+  // «Confirmado» manda la orden a Dropi (y se le paga al proveedor): nunca con un toque suelto
+  const confirmaConfirmado = fila => window.confirm(
+    `¿Confirmar el pedido de ${nombreDe(fila)}?\n\nSi el producto viene de Dropi, al confirmar se crea la orden allá, y eso no se deshace desde aquí.`
+  );
+
+  // Elegir un estado en la tabla lo guarda de una vez
+  document.addEventListener('change', e => {
+    const sel = e.target.closest?.('.ped-estado select[name="estado"]');
+    if (!sel) return;
+    const fila = sel.closest('tr');
+    const antes = fila?.dataset.estado;
+    if (!antes || sel.value === antes) return;
+
+    if (sel.value === 'confirmado' && !confirmaConfirmado(fila)) {
+      sel.value = antes;
+      sel.dispatchEvent(new CustomEvent('csel:pintar'));
+      return;
+    }
+    sel.form.dataset.antes = antes;
+    sel.form.requestSubmit();
+  });
+
+  async function deshacer(form, fila, volverA) {
+    if (volverA === 'confirmado' && !confirmaConfirmado(fila)) return;
+    const datos = new FormData(form);
+    datos.set('estado', volverA);
+    datos.set('ajax', '1');
+    try {
+      const { estado } = await guardarEstado(form, fila, datos);
+      avisar(`${nombreDe(fila)}: volvió a ${etiqueta(form, estado)}`);
+    } catch {
+      avisar('No se pudo deshacer. Revisa la conexión y vuelve a elegir el estado.');
+    }
+  }
+
   document.addEventListener(
     'submit',
     async (e) => {
       const form = e.target.closest('form.status-form');
-      if (!form) return;
-
-      // Evita interferir con el form del modal (si lo manejas aparte)
-      if (form.classList.contains('js-estado-form')) return;
+      // El formulario del detalle se maneja aparte
+      if (!form || form.classList.contains('js-estado-form')) return;
 
       e.preventDefault();
+      if (form.classList.contains('is-guardando')) return;
 
-      const card = form.closest('tr[data-pedido-id]');
-      const btn = form.querySelector('button[type="submit"]');
-      const sel = form.querySelector('select[name="estado"]');
-
-      const oldBtnHtml = btn ? btn.innerHTML : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-      }
-
-      const fd = new FormData(form);
-      if (!fd.has('ajax')) fd.append('ajax', '1'); // por si tu backend lo usa
-
-      const id = (fd.get('id') || '').toString();
-      const estadoSel = (fd.get('estado') || '').toString().toLowerCase().trim();
-
-      // UI optimista (se ve inmediato)
-      if (card) {
-        const tag = card.querySelector('.status-tag');
-        if (tag) {
-          tag.textContent = estadoSel ? (estadoSel.charAt(0).toUpperCase() + estadoSel.slice(1)) : '';
-          tag.className = `status-tag status-${estadoSel}`;
-        }
-        if (sel) sel.value = estadoSel;
-      }
+      const fila = form.closest('tr[data-pedido-id]');
+      const datos = new FormData(form);
+      if (!datos.has('ajax')) datos.append('ajax', '1');
+      const antes = form.dataset.antes || fila?.dataset.estado;
+      delete form.dataset.antes;
+      form.classList.add('is-guardando');
 
       try {
-        const res = await fetch(form.action, {
-          method: (form.method || 'POST').toUpperCase(),
-          body: fd,
-          headers: { 'X-Requested-With': 'fetch' },
-        });
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        // Si el backend devuelve JSON, lo aprovechamos. Si no, seguimos con estadoSel.
-        let json = null;
-        try {
-          json = await res.clone().json();
-        } catch { }
-
-        const estadoFinal = (json?.estado || estadoSel || '').toString().toLowerCase().trim();
-
-        // Sync final UI
-        if (card) {
-          const tag = card.querySelector('.status-tag');
-          if (tag) {
-            tag.textContent = estadoFinal ? (estadoFinal.charAt(0).toUpperCase() + estadoFinal.slice(1)) : '';
-            tag.className = `status-tag status-${estadoFinal}`;
-          }
-          if (sel) sel.value = estadoFinal;
-        }
-
-        // Sync en memoria (para que tus KPIs / charts puedan recalcular bien después)
-        if (Array.isArray(window.__PEDIDOS__) && id) {
-          const p = window.__PEDIDOS__.find(x => String(x.id ?? x.ID ?? x.pedido_id ?? '') === String(id));
-          if (p) p.estado = estadoFinal;
-        }
-
-        // Badge de sincronización con Dropi (solo se intenta al confirmar)
-        if (card && json?.dropi) {
-          const badge = card.querySelector('[data-dropi-badge]');
-          if (badge) {
-            if (json.dropi.dropi_order_id) {
-              badge.innerHTML = `<small class="dropi-badge--ok" title="Orden creada en Dropi"><i class="fas fa-check-circle"></i> Dropi #${json.dropi.dropi_order_id}</small>`;
-            } else if (json.dropi.error) {
-              const err = String(json.dropi.error).replace(/"/g, '&quot;');
-              badge.innerHTML = `<small class="dropi-badge--error" title="${err}"><i class="fas fa-triangle-exclamation"></i> Dropi: error</small>`;
-            }
-          }
-        }
-
-        const currentRange = window.__RANGE_SELECTED || 'month';
-        window.dispatchEvent(new CustomEvent('range:change', { detail: { range: currentRange } }));
-
-
-
-
+        const { estado, dropi } = await guardarEstado(form, fila, datos);
+        let texto = `${nombreDe(fila)}: ahora ${etiqueta(form, estado)}`;
+        if (dropi?.dropi_order_id) texto += `. Orden Dropi #${dropi.dropi_order_id}`;
+        else if (dropi?.error) texto += '. Dropi dio error: mira el detalle del pedido';
+        // Desde «Confirmado» no se ofrece deshacer: la orden de Dropi ya no se echa para atrás aquí
+        const sePuede = antes && antes !== estado && estado !== 'confirmado';
+        avisar(texto, sePuede ? () => deshacer(form, fila, antes) : null);
       } catch (err) {
         // Si algo falla, fallback seguro al submit normal
         form.submit();
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = oldBtnHtml || '<i class="fas fa-check"></i>';
-        }
+        form.classList.remove('is-guardando');
       }
     },
     true

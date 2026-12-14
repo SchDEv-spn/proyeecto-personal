@@ -1084,15 +1084,17 @@
     /* ── Tablas ──
        Todas las columnas de cifras van a la derecha y con tabular-nums:
        es lo que permite comparar dos filas sin leerlas número a número. */
-    .stats-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+    .stats-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
     .stats-table th {
-        text-align: left; padding: 0 10px 8px; color: var(--tx-dim);
-        font-size: var(--text-xs); font-weight: 700; text-transform: uppercase;
-        letter-spacing: .04em; border-bottom: 1px solid var(--border); white-space: nowrap;
+        text-align: left; padding: 10px; color: var(--tx-muted);
+        font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--tabla-cab);
     }
+    .stats-table th:first-child { border-radius: var(--tabla-radio) 0 0 var(--tabla-radio); }
+    .stats-table th:last-child  { border-radius: 0 var(--tabla-radio) var(--tabla-radio) 0; }
     .stats-table td {
-        padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--tx);
+        padding: 11px 10px; border-bottom: 1px solid var(--tabla-linea); color: var(--tx);
     }
+    .stats-table tr:hover td { background: var(--tabla-hover); }
     .stats-table th:not(:first-child),
     .stats-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
     .stats-table td:first-child  { font-weight: 600; }

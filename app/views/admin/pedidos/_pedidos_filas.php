@@ -32,6 +32,18 @@ $_tzBogota = new DateTimeZone('America/Bogota');
         $_dtC = (new DateTime('@' . $tsCreado))->setTimezone($_tzBogota);
         $createdFmt = $_dtC->format('j') . ' ' . $_meses[(int)$_dtC->format('n') - 1] . ' ' . $_dtC->format('Y');
     }
+    $nombreCompleto = trim(($p['nombre'] ?? '') . ' ' . ($p['apellidos'] ?? ''));
+    $partes    = preg_split('/\s+/u', $nombreCompleto, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $iniciales = '';
+    foreach (array_slice($partes, 0, 2) as $parte) $iniciales .= mb_strtoupper(mb_substr($parte, 0, 1, 'UTF-8'), 'UTF-8');
+    $fechaCorta = '';
+    if ($tsCreado) {
+        $fechaCorta = $_dtC->format('j') . ' ' . $_meses[(int)$_dtC->format('n') - 1];
+        if ($_dtC->format('Y') !== (new DateTime('now', $_tzBogota))->format('Y')) $fechaCorta .= ' ' . $_dtC->format('Y');
+    }
+    $estadoTexto  = ucfirst(str_replace('_', ' ', $estadoActual));
+    $dropiOrderId = $p['dropi_order_id'] ?? null;
+    $dropiError   = $p['dropi_sync_error'] ?? null;
 ?>
     <tr data-pedido-id="<?= htmlspecialchars($p['id'] ?? '') ?>"
         data-estado="<?= htmlspecialchars($estadoActual) ?>"
@@ -39,28 +51,39 @@ $_tzBogota = new DateTimeZone('America/Bogota');
         data-created-ts="<?= $tsCreado ?>">
 
         <td data-order="<?= $tsCreado ?>">
-            <?= $createdFmt ?: '—' ?>
+            <span class="dt-cell-date"<?= $createdFmt ? ' title="' . $createdFmt . '"' : '' ?>><?= $fechaCorta ?: '—' ?></span>
         </td>
 
         <td>
-            <strong><?= htmlspecialchars(trim(($p['nombre'] ?? '') . ' ' . ($p['apellidos'] ?? ''))) ?></strong>
-            <br><small class="dt-cell-sub"><?= htmlspecialchars($p['municipio'] ?? '') ?><?= !empty($p['departamento']) ? ', ' . htmlspecialchars($p['departamento']) : '' ?></small>
-            <?= riesgo_cliente_chip(($riesgos ?? [])[DropiOrden::sufijo((string)$telRaw)] ?? null) ?>
+            <div class="ped-cli">
+                <span class="ped-av" data-ini="<?= htmlspecialchars($iniciales !== '' ? $iniciales : '?') ?>" aria-hidden="true"></span>
+                <span class="ped-cli__texto">
+                    <strong><?= htmlspecialchars($nombreCompleto) ?></strong>
+                    <small class="dt-cell-sub"><?= htmlspecialchars($p['municipio'] ?? '') ?><?= !empty($p['departamento']) ? ', ' . htmlspecialchars($p['departamento']) : '' ?></small>
+                    <?= riesgo_cliente_chip(($riesgos ?? [])[DropiOrden::sufijo((string)$telRaw)] ?? null) ?>
+                </span>
+            </div>
         </td>
 
         <td>
-            <?= htmlspecialchars($p['producto_nombre'] ?? '') ?>
-            <small class="dt-cell-sub">(<?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?><?= !empty($p['color']) ? ' · ' . htmlspecialchars($p['color']) : '' ?>)</small>
+            <span class="ped-producto"><?= htmlspecialchars($p['producto_nombre'] ?? '') ?></span>
+            <small class="dt-cell-sub"><?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?><?= !empty($p['color']) ? ' · ' . htmlspecialchars($p['color']) : '' ?></small>
         </td>
 
-        <td>
-            <span class="status-tag status-<?= htmlspecialchars($estadoActual) ?>">
-                <?= ucfirst(str_replace('_', ' ', htmlspecialchars($estadoActual))) ?>
-            </span>
-            <?php
-                $dropiOrderId  = $p['dropi_order_id'] ?? null;
-                $dropiError    = $p['dropi_sync_error'] ?? null;
-            ?>
+        <!-- data-search: sin él, buscar «confirmado» encontraría todas las filas (las opciones van en la celda) -->
+        <td data-search="<?= htmlspecialchars($estadoTexto) ?>">
+            <form action="<?= BASE_URL ?>/AdminPedidos/cambiarEstado" method="POST" class="status-form dt-status-form ped-estado">
+                <?= csrf_field() ?>
+                <input type="hidden" name="id" value="<?= htmlspecialchars($p['id'] ?? '') ?>">
+                <select name="estado" class="form-select-sm" aria-label="Estado del pedido de <?= htmlspecialchars($nombreCompleto) ?>">
+                    <?php foreach ($estadosPosibles as $est): ?>
+                        <option value="<?= htmlspecialchars($est) ?>" <?= $estadoActual === $est ? 'selected' : '' ?>>
+                            <?= ucfirst(str_replace('_', ' ', htmlspecialchars($est))) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado"><i class="fas fa-check"></i></button>
+            </form>
             <div class="dropi-badge" data-dropi-badge>
                 <?php if (!empty($dropiOrderId)): ?>
                     <small class="dropi-badge--ok" title="Orden creada en Dropi">
@@ -75,25 +98,11 @@ $_tzBogota = new DateTimeZone('America/Bogota');
         </td>
 
         <td>
-            <form action="<?= BASE_URL ?>/AdminPedidos/cambiarEstado" method="POST" class="status-form dt-status-form">
-                <?= csrf_field() ?>
-                <input type="hidden" name="id" value="<?= htmlspecialchars($p['id'] ?? '') ?>">
-                <select name="estado" class="form-select-sm">
-                    <?php foreach ($estadosPosibles as $est): ?>
-                        <option value="<?= htmlspecialchars($est) ?>" <?= $estadoActual === $est ? 'selected' : '' ?>>
-                            <?= ucfirst(str_replace('_', ' ', htmlspecialchars($est))) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado"><i class="fas fa-check"></i></button>
-            </form>
-        </td>
-
-        <td>
-            <div class="dt-actions">
+            <div class="dt-actions ped-acciones">
                 <?php if ($telLimpio !== ''): ?>
-                    <button type="button" class="btn-icon-wa js-wa-open"
-                            title="WhatsApp"
+                    <button type="button" class="ped-btn ped-btn--wa js-wa-open"
+                            title="Escribir por WhatsApp"
+                            aria-label="Escribir por WhatsApp a <?= htmlspecialchars($nombreCompleto) ?>"
                             data-id="<?= htmlspecialchars((string)($p['id'] ?? '')) ?>"
                             data-telefono="<?= htmlspecialchars($telRaw) ?>"
                             data-nombre="<?= htmlspecialchars($p['nombre'] ?? '') ?>"
@@ -106,15 +115,13 @@ $_tzBogota = new DateTimeZone('America/Bogota');
                             data-estado="<?= htmlspecialchars($estadoActual) ?>"
                             data-tipo-entrega="<?= htmlspecialchars($p['tipo_entrega'] ?? '') ?>"
                             data-numero-guia="<?= htmlspecialchars($p['numero_guia'] ?? '') ?>">
-                        <i class="fab fa-whatsapp"></i>
+                        <i class="fab fa-whatsapp" aria-hidden="true"></i> <span>Escribir</span>
                     </button>
                 <?php endif; ?>
                 <a href="<?= BASE_URL ?>/AdminPedidos/detalle?id=<?= htmlspecialchars($p['id'] ?? '') ?>"
-                   class="btn-detail btn-detail--sm js-ver-detalle"
+                   class="ped-btn js-ver-detalle"
                    data-id="<?= htmlspecialchars($p['id'] ?? '') ?>"
-                   aria-label="Ver detalle del pedido #<?= htmlspecialchars($p['id'] ?? '') ?>">
-                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
-                </a>
+                   aria-label="Ver detalle del pedido #<?= htmlspecialchars($p['id'] ?? '') ?>">Ver</a>
             </div>
         </td>
     </tr>

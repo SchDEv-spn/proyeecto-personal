@@ -25,13 +25,14 @@
         .dropi-aviso--warn i { color: #B45309; }
 
         .dropi-tabla-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .dropi-tabla { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+        .dropi-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
         .dropi-tabla th {
-            text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
-            color: var(--tx-muted); font-weight: 700; padding: var(--sp-2) var(--sp-3);
-            border-bottom: 1px solid var(--border-strong); white-space: nowrap;
+            text-align: left; font-size: 12px; font-weight: 600; color: var(--tx-muted);
+            padding: var(--sp-3); background: var(--tabla-cab); white-space: nowrap;
         }
-        .dropi-tabla td { padding: var(--sp-3); border-bottom: 1px solid var(--border); vertical-align: top; }
+        .dropi-tabla th:first-child { border-radius: var(--tabla-radio) 0 0 var(--tabla-radio); }
+        .dropi-tabla th:last-child  { border-radius: 0 var(--tabla-radio) var(--tabla-radio) 0; }
+        .dropi-tabla td { padding: var(--sp-3); border-bottom: 1px solid var(--tabla-linea); vertical-align: top; }
         .dropi-tabla tr:last-child td { border-bottom: none; }
         .dropi-tabla .tel { color: var(--tx-muted); font-size: var(--text-xs); }
         .dropi-tabla .dropi-st { font-size: 11px; color: var(--tx-muted); display: block; margin-top: 3px; }

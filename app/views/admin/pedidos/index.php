@@ -187,10 +187,9 @@
                                 <tr>
                                     <th>Fecha</th>
                                     <th>Cliente</th>
-                                    <th>Producto</th>
+                                    <th>Pedido</th>
                                     <th>Estado</th>
-                                    <th>Cambiar estado</th>
-                                    <th>Acciones</th>
+                                    <th><span class="vh">Acciones</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -492,7 +491,7 @@
         // table-layout:fixed del CSS responsive. El layout lo maneja el CSS.
         autoWidth: false,
         columnDefs: [
-            { orderable: false, targets: [3, 4, 5] }
+            { orderable: false, targets: [3, 4] }
         ],
         language: {
             search:          '',
