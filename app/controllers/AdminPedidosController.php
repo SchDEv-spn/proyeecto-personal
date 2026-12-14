@@ -11,8 +11,30 @@ class AdminPedidosController extends Controller
         $datos['dropi'] = $this->datosDropi();
         $datos['plantillas_wa'] = (new PlantillaWa())->keyedByEstado();
         $datos['hoy'] = $this->datosHoy();
+        $datos['pedidos30'] = $this->datosUltimos30();
 
         $this->view('admin/pedidos/index', $datos);
+    }
+
+    /**
+     * Los pedidos de los últimos 30 días, con lo justo para los dos gráficos «últimos 30 días»: no dependen del
+     * período elegido en la tabla (que abre en "Hoy").
+     */
+    private function datosUltimos30(): array
+    {
+        [$desde] = $this->calcularRangoFechas('hoy');
+        $hasta = (clone $desde)->modify('+1 day');
+        $desde->modify('-29 days');
+        $filas = (new Pedido())->obtenerPorRango($desde->format('Y-m-d H:i:s'), $hasta->format('Y-m-d H:i:s'), 3000);
+
+        return array_map(fn($p) => [
+            'id'             => $p['id']             ?? null,
+            'estado'         => $p['estado']         ?? null,
+            'created_at'     => $p['created_at']     ?? null,
+            'precio_total'   => $p['precio_total']   ?? null,
+            'precio_venta'   => $p['precio_venta']   ?? null,
+            'cantidad_total' => $p['cantidad_total'] ?? null,
+        ], $filas);
     }
 
     /**
@@ -52,9 +74,9 @@ class AdminPedidosController extends Controller
     private function datosPedidos(): array
     {
         // ✅ Rango permitido: hoy | ayer | semana | mes | personalizado | siempre
-        $rango = $_GET['rango'] ?? 'mes';
+        $rango = $_GET['rango'] ?? 'hoy'; // sin filtro en la dirección se abre en "Hoy"
         $permitidos = ['hoy', 'ayer', 'semana', 'mes', 'personalizado', 'siempre'];
-        if (!in_array($rango, $permitidos, true)) $rango = 'mes';
+        if (!in_array($rango, $permitidos, true)) $rango = 'hoy';
 
         // Fechas custom para rango personalizado
         $desdeStr = null;
@@ -62,7 +84,7 @@ class AdminPedidosController extends Controller
         if ($rango === 'personalizado') {
             $desdeStr = isset($_GET['desde']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['desde']) ? $_GET['desde'] : null;
             $hastaStr = isset($_GET['hasta']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['hasta']) ? $_GET['hasta'] : null;
-            if (!$desdeStr || !$hastaStr || $desdeStr > $hastaStr) $rango = 'mes';
+            if (!$desdeStr || !$hastaStr || $desdeStr > $hastaStr) $rango = 'hoy';
         }
 
         // ✅ Fechas inicio/fin (America/Bogota) en formato SQL
@@ -418,16 +440,16 @@ class AdminPedidosController extends Controller
     {
         $this->requireLogin();
 
-        $rango      = $_GET['rango'] ?? 'mes';
+        $rango      = $_GET['rango'] ?? 'hoy';
         $permitidos = ['hoy', 'ayer', 'semana', 'mes', 'personalizado', 'siempre'];
-        if (!in_array($rango, $permitidos, true)) $rango = 'mes';
+        if (!in_array($rango, $permitidos, true)) $rango = 'hoy';
 
         $desdeStr = null;
         $hastaStr = null;
         if ($rango === 'personalizado') {
             $desdeStr = isset($_GET['desde']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['desde']) ? $_GET['desde'] : null;
             $hastaStr = isset($_GET['hasta']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['hasta']) ? $_GET['hasta'] : null;
-            if (!$desdeStr || !$hastaStr || $desdeStr > $hastaStr) $rango = 'mes';
+            if (!$desdeStr || !$hastaStr || $desdeStr > $hastaStr) $rango = 'hoy';
         }
 
         list($inicioObj, $finObj) = $this->calcularRangoFechas($rango, $desdeStr, $hastaStr);

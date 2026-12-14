@@ -257,15 +257,15 @@
     const today = startOfDay(now);
 
     if (range === 'today') {
-      return { start: today, end: addDays(today, 1), mode: 'day', titleA: 'Pedidos de hoy', titleB: 'Ventas de hoy' };
+      return { start: today, end: addDays(today, 1), mode: 'day' };
     }
     if (range === 'yesterday') {
       const y = addDays(today, -1);
-      return { start: y, end: today, mode: 'day', titleA: 'Pedidos de ayer', titleB: 'Ventas de ayer' };
+      return { start: y, end: today, mode: 'day' };
     }
     if (range === 'week') {
       const s = addDays(today, -6); // 7 días incl.
-      return { start: s, end: addDays(today, 1), mode: 'days', titleA: 'Pedidos (7 días)', titleB: 'Ventas (7 días)' };
+      return { start: s, end: addDays(today, 1), mode: 'days' };
     }
     if (range === 'all') {
       // "Desde siempre": arranca en el pedido más antiguo que tengamos cargado
@@ -277,33 +277,23 @@
         if (d && d.getTime() < minTs) minTs = d.getTime();
       });
       const s = startOfDay(new Date(minTs));
-      return { start: s, end: addDays(today, 1), mode: 'days', titleA: 'Pedidos (histórico)', titleB: 'Ventas (histórico)' };
+      return { start: s, end: addDays(today, 1), mode: 'days' };
     }
     if (range === 'custom') {
       const c = window.__RANGE_CUSTOM__;
       if (c && c.desde && c.hasta) {
         const s = startOfDay(new Date(c.desde + 'T00:00:00'));
         const e = addDays(startOfDay(new Date(c.hasta + 'T00:00:00')), 1);
-        const label = c.desde + ' – ' + c.hasta;
-        return { start: s, end: e, mode: 'days', titleA: 'Pedidos (' + label + ')', titleB: 'Ventas (' + label + ')' };
+        return { start: s, end: e, mode: 'days' };
       }
     }
     // month (default): últimos 30 días
     const s30 = addDays(today, -29);
-    return { start: s30, end: addDays(today, 1), mode: 'days', titleA: 'Pedidos (30 días)', titleB: 'Ventas (30 días)' };
-  };
-
-  const setPanelTitleByCanvas = (canvasId, title) => {
-    const c = document.getElementById(canvasId);
-    if (!c) return;
-    const panel = c.closest('.panel');
-    if (!panel) return;
-    const h4 = panel.querySelector('.panel__head h4');
-    if (h4) h4.textContent = title;
+    return { start: s30, end: addDays(today, 1), mode: 'days' };
   };
 
   // -------- Data builders
-  const buildDailySeries = ({ start, end }) => {
+  const buildDailySeries = ({ start, end }, lista = pedidos) => {
     const labels = [];
     const counts = [];
     const ventas = [];
@@ -320,7 +310,7 @@
     }
 
     // Fill
-    pedidos.forEach((p) => {
+    lista.forEach((p) => {
       const d = parseDateFlexible(p) || new Date(); // fallback
       if (d < start || d >= end) return;
 
@@ -476,10 +466,8 @@
     // Embudo de conversión
     if (typeof renderFunnel === 'function') renderFunnel(w);
 
-    setPanelTitleByCanvas('chartPedidos14', w.titleA);
-    setPanelTitleByCanvas('chartVentas14', w.titleB);
-
-    const { labels, counts, ventas } = buildDailySeries(w);
+    // Los dos gráficos de líneas son siempre de los últimos 30 días, sea cual sea el período de la tabla
+    const { labels, counts, ventas } = buildDailySeries(getRangeWindow('month'), window.__PEDIDOS30__ || pedidos);
     const est = buildEstados(w);
 
     // Pedidos (línea)
@@ -1311,10 +1299,11 @@
 
     // Sync en memoria (para que los KPIs y gráficos se recalculen bien)
     const id = (datos.get('id') || '').toString();
-    if (Array.isArray(window.__PEDIDOS__) && id) {
-      const p = window.__PEDIDOS__.find(x => String(x.id ?? x.ID ?? x.pedido_id ?? '') === id);
+    [window.__PEDIDOS__, window.__PEDIDOS30__].forEach((lista) => {
+      if (!Array.isArray(lista) || !id) return;
+      const p = lista.find(x => String(x.id ?? x.ID ?? x.pedido_id ?? '') === id);
       if (p) p.estado = estado;
-    }
+    });
 
     // Badge de sincronización con Dropi (solo se intenta al confirmar)
     const badge = fila?.querySelector('[data-dropi-badge]');

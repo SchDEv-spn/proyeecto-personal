@@ -21,7 +21,7 @@
     $total_venta     = $total_venta     ?? 0;
     $pedidos_nuevos  = $pedidos_nuevos  ?? 0;
     $pedidos         = $pedidos         ?? [];
-    $rango           = $rango           ?? 'mes';
+    $rango           = $rango           ?? 'hoy';
     $desde           = $desde           ?? null;
     $hasta           = $hasta           ?? null;
     $tendencias      = $tendencias      ?? [];
@@ -30,6 +30,7 @@
     $hoy             = $hoy             ?? null;  // "Para hoy": pendientes por avisar, novedades, recogidas y nuevos (null: sin bloque)
     $dropi_serie     = $dropi_serie     ?? null;
     $pedidos_js      = $pedidos_js      ?? [];
+    $pedidos30       = $pedidos30       ?? [];
     $rango_etiqueta  = $rango_etiqueta  ?? 'Fecha';
     $csv_href        = $csv_href        ?? BASE_URL . '/AdminPedidos/exportarCsv';
     $usuarioNombre   = $_SESSION['usuario_nombre'] ?? 'Admin';
@@ -122,7 +123,7 @@
 
                         <?php
                         $rangoLabel  = $rango_etiqueta;
-                        $rangoActivo = ($rango !== 'mes');
+                        $rangoActivo = ($rango !== 'hoy');
                         ?>
                         <!-- Barra de filtros unificada -->
                         <div class="dt-filter-bar">
@@ -293,6 +294,7 @@
     <!-- Datos para JS -->
     <script>
         window.__PEDIDOS__     = <?= json_encode($pedidos_js, JSON_UNESCAPED_UNICODE) ?>;
+        window.__PEDIDOS30__   = <?= json_encode($pedidos30, JSON_UNESCAPED_UNICODE) ?>; // para los gráficos de 30 días
         window.__PLANTILLAS__  = <?= json_encode($plantillas_wa, JSON_UNESCAPED_UNICODE) ?>;
         window.__RANGE_INIT__  = <?= json_encode(['hoy'=>'today','ayer'=>'yesterday','semana'=>'week','mes'=>'month','personalizado'=>'custom','siempre'=>'all'][$rango] ?? 'month') ?>;
         window.__RANGE_CUSTOM__ = <?= ($rango === 'personalizado' && $desde && $hasta)
@@ -320,12 +322,12 @@
     var FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
     var cargasRango = 0;
 
-    // Qué rango se está viendo (lo que el servidor entiende: un rango raro cuenta como "mes").
+    // Qué rango se está viendo (lo que el servidor entiende: un rango raro cuenta como "hoy").
     function claveRango(params) {
-        var r = params.get('rango') || 'mes';
-        if (!RANGOS_JS.hasOwnProperty(r)) r = 'mes';
+        var r = params.get('rango') || 'hoy';
+        if (!RANGOS_JS.hasOwnProperty(r)) r = 'hoy';
         var d = params.get('desde') || '', h = params.get('hasta') || '';
-        if (r === 'personalizado' && (!FECHA_ISO.test(d) || !FECHA_ISO.test(h) || d > h)) r = 'mes';
+        if (r === 'personalizado' && (!FECHA_ISO.test(d) || !FECHA_ISO.test(h) || d > h)) r = 'hoy';
         return r === 'personalizado' ? r + '|' + d + '|' + h : r;
     }
     var rangoActual = <?= json_encode($rango === 'personalizado' ? $rango . '|' . $desde . '|' . $hasta : $rango) ?>;
@@ -389,6 +391,7 @@
 
         if (window.__dtTable) window.__dtTable.destroy();
         document.querySelector('#tablaPedidos tbody').innerHTML = j.filas;
+        OPCIONES_TABLA.language.emptyTable = textoSinPedidos(j.rango);
         crearTabla();
 
         // Como al abrir la página: sin búsqueda ni estado elegido
@@ -401,7 +404,7 @@
         var fecha = document.getElementById('fechaWrap');
         var etiqueta = fecha.querySelector('.dtf-btn__label');
         if (etiqueta) etiqueta.textContent = j.etiqueta;
-        fecha.classList.toggle('dtf-wrap--active', j.rango !== 'mes');
+        fecha.classList.toggle('dtf-wrap--active', j.rango !== 'hoy');
         fecha.open = false;
         fecha.querySelectorAll('.dfd-item').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-rango') === j.rango); });
         document.getElementById('fechaDesde').value = j.desde || '';
@@ -482,6 +485,12 @@
 
     // ── DataTable ──
     // Opciones de la tabla de pedidos (se vuelve a crear al cambiar de rango sin recargar)
+    function textoSinPedidos(rango) {
+        return rango === 'hoy'
+            ? 'Todavía no hay pedidos hoy. Cambia la fecha arriba para ver los anteriores.'
+            : 'Sin pedidos en este período.';
+    }
+
     var OPCIONES_TABLA = {
         pageLength: 10,
         lengthMenu: [[10, 25, 50, 100], ['10', '25', '50', '100']],
@@ -501,7 +510,7 @@
             infoEmpty:       'Sin pedidos',
             infoFiltered:    '(filtrado de _MAX_)',
             zeroRecords:     'Sin resultados para este filtro.',
-            emptyTable:      'Sin pedidos en este período.',
+            emptyTable:      textoSinPedidos(<?= json_encode($rango) ?>),
             paginate: { first: '«', last: '»', next: '›', previous: '‹' }
         },
         dom: 't<"dt-bottom"ip>',

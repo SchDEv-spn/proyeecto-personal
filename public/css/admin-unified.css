@@ -2757,6 +2757,8 @@ body table.pedidos-dt td.dt-type-numeric, body table.pedidos-dt td.dt-type-date 
 body table.pedidos-dt thead th .dt-column-header { flex-direction: row; justify-content: flex-start; }
 body table.pedidos-dt thead th .dt-column-header .dt-column-title { flex-grow: 0; }
 body div.dt-container.dt-empty-footer table.dataTable { border-bottom: 0; }
+/* … ni la raya gris que la librería pone bajo la última fila */
+body div.dt-container table.dataTable.pedidos-dt > tbody > tr:last-child > * { border-bottom: 0; }
 
 /* ── Filas ────────────────────────────────────────── */
 body table.pedidos-dt > tbody > tr > td {
