@@ -143,10 +143,19 @@ $cuando = static function (?string $fecha): string {
     <div class="dash-kpis" id="dropiTarjetas">
         <div class="stat-card stat-card--hero glow-blue">
             <div class="stat-info">
-                <small>Ganancia neta</small>
-                <h2><?= $money($t['ganancia_neta']) ?></h2>
-                <span class="target"><?= $money($t['ganancia']) ?> − <?= $money($t['flete_devolucion']) ?> de fletes de regreso</span>
-                <span class="target"><?= ($renderTrend)($tr['ganancia_neta'] ?? $flat) ?> vs per. ant.</span>
+                <?php /* Sube con cada pedido del período (ver DashboardDropi: "Ganancia de lo vendido"). */ ?>
+                <small>Ganancia de lo vendido</small>
+                <h2><?= $money($t['ganancia_vendida_neta']) ?></h2>
+                <?php if ($t['por_entregar'] > 0): ?>
+                    <span class="target">si se entregan <?= $t['por_entregar'] === 1 ? 'la orden que falta' : 'las ' . number_format($t['por_entregar'], 0, ',', '.') . ' que faltan' ?></span>
+                <?php endif; ?>
+                <span class="target">Ya entregado: <b><?= $money($t['ganancia']) ?></b><?= $t['flete_devolucion'] > 0 ? ' · Fletes de regreso: <b>' . $money(-$t['flete_devolucion']) . '</b>' : '' ?></span>
+                <span class="target"><?= ($renderTrend)($tr['ganancia_vendida'] ?? $flat) ?> vs per. ant.</span>
+                <?php if ($t['sin_estimacion'] > 0): ?>
+                    <span class="target dash-aviso" title="Dropi no trae el costo del proveedor de esas órdenes: no se puede saber cuánto dejan hasta que se entreguen.">
+                        <?= $plural($t['sin_estimacion'], 'orden sin costo', 'órdenes sin costo') ?>: no suman todavía
+                    </span>
+                <?php endif; ?>
                 <?php if ($t['entregadas_sin_ganancia'] > 0): ?>
                     <span class="target dash-aviso" title="Dropi no calculó la ganancia de esas órdenes entregadas (o todavía no están en Dropi), así que no suman aquí.">
                         <?= $plural($t['entregadas_sin_ganancia'], 'entregada sin ganancia', 'entregadas sin ganancia') ?> de Dropi

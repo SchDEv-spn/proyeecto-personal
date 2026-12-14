@@ -17,17 +17,14 @@
  *  - Un pedido de la landing que todavía no está en Dropi cuenta con su propio estado (nuevo, contactado,
  *    confirmado, cancelado…): los nuevos y contactados son "por confirmar". Cuando ya está en Dropi manda
  *    el estado de Dropi, pero la fecha sigue siendo la del pedido de la landing.
-V);
-una($s, <<<'V'
- *  - Las canceladas no cuentan como órdenes ni como venta (sí aparecen como "creadas" en el
- *    embudo y en la distribución por estado).
-V, <<<'N'
  *  - Las canceladas cuentan como órdenes (se muestran, y salen aparte como "canceladas"), pero no como
  *    venta ni como dinero por cobrar.
  *  - La ganancia es la que calcula Dropi y solo existe en las órdenes entregadas. La ganancia
  *    neta le resta el flete de regreso de las devoluciones, que le cobran al dueño.
- *  - Las canceladas no cuentan como órdenes ni como venta (sí aparecen como "creadas" en el
- *    embudo y en la distribución por estado).
+ *  - "Ganancia de lo vendido" (la tarjeta grande de Inicio, decisión del dueño 2026-12-14): sube con
+ *    cada pedido del período. Suma la ganancia real de las entregadas y, de las que siguen en camino o
+ *    por confirmar, la que dejarían si se entregan (gananciaEstimada); resta los fletes de regreso.
+ *    "Hoy" ya no sale en $0 solo porque un pedido de hoy no se entrega hoy.
  *  - El embudo de WhatsApp empieza en la orden de Dropi: los chats que no llegaron a ser
  *    orden no se ven (no hay forma de saberlo desde Dropi).
  *  - Si falla la lectura (tabla ausente, etc.) el dashboard sigue sin esta sección.
@@ -249,7 +246,8 @@ class DashboardDropi extends Model
     {
         try {
             $stmt = $this->db->prepare('
-                SELECT id, dropi_id, telefono, fecha_pedido, estado, transportadora, producto, valor, ganancia, flete_devolucion
+                SELECT id, dropi_id, telefono, fecha_pedido, estado, transportadora, producto, valor, ganancia, flete_devolucion,
+                       costo_proveedor, flete, comision
                 FROM dropi_ordenes
                 WHERE fecha_pedido >= :inicio AND fecha_pedido < :fin
                 ORDER BY fecha_pedido, id
@@ -267,7 +265,7 @@ class DashboardDropi extends Model
     {
         try {
             $stmt = $this->db->prepare('
-                SELECT p.id, p.telefono, p.created_at, p.estado, p.precio_total, pr.nombre AS producto
+                SELECT p.id, p.telefono, p.created_at, p.estado, p.precio_total, p.utilidad_total, pr.nombre AS producto
                 FROM pedidos p
                 LEFT JOIN productos pr ON pr.id = p.producto_id
                 WHERE p.created_at >= :desde AND p.created_at < :hasta
@@ -392,6 +390,7 @@ class DashboardDropi extends Model
         $entrada = static fn(string $id, string $canal, string $estado, $fecha, array $o, string $producto, bool $enDropi): array => [
             'id' => $id, 'canal' => $canal, 'estado' => $estado, 'fecha_pedido' => (string)$fecha,
             'valor' => (float)($o['valor'] ?? 0), 'ganancia' => $o['ganancia'] ?? null, 'flete_devolucion' => (float)($o['flete_devolucion'] ?? 0),
+            'ganancia_estimada' => self::gananciaEstimada($o),
             'transportadora' => (string)($o['transportadora'] ?? ''), 'producto' => $producto, 'en_dropi' => $enDropi,
         ];
 
@@ -404,7 +403,7 @@ class DashboardDropi extends Model
                 $entradas[] = $entrada('p' . $p['id'], 'landing', (string)$o['estado'], $p['created_at'], $o, $producto, true);
             } else {
                 $entradas[] = $entrada('p' . $p['id'], 'landing', self::estadoDePedido((string)$p['estado']), $p['created_at'],
-                    ['valor' => $p['precio_total'] ?? 0], trim((string)($p['producto'] ?? '')), false);
+                    ['valor' => $p['precio_total'] ?? 0, 'utilidad_landing' => $p['utilidad_total'] ?? null], trim((string)($p['producto'] ?? '')), false);
             }
         }
 
@@ -536,6 +535,18 @@ class DashboardDropi extends Model
         return $info['nombre'] ?? (mb_strtoupper(mb_substr($t, 0, 1, 'UTF-8'), 'UTF-8') . mb_strtolower(mb_substr($t, 1, null, 'UTF-8'), 'UTF-8'));
     }
 
+    /**
+     * Lo que deja una orden si se entrega. Orden de Dropi: valor − costo del proveedor − flete − comisión
+     * (sin costo del proveedor no se puede saber: null). Pedido de la landing que aún no está en Dropi:
+     * su utilidad guardada al crearlo. La ganancia real de Dropi, cuando existe, manda en sumar().
+     */
+    private static function gananciaEstimada(array $o): ?float
+    {
+        if (array_key_exists('utilidad_landing', $o)) return $o['utilidad_landing'] !== null ? (float)$o['utilidad_landing'] : null;
+        if ((float)($o['costo_proveedor'] ?? 0) <= 0) return null;
+        return (float)($o['valor'] ?? 0) - (float)$o['costo_proveedor'] - (float)($o['flete'] ?? 0) - (float)($o['comision'] ?? 0);
+    }
+
     private static function vacio(): array
     {
         return [
@@ -543,6 +554,7 @@ class DashboardDropi extends Model
             'entregadas' => 0, 'valor_entregado' => 0.0, 'ganancia' => 0.0, 'entregadas_sin_ganancia' => 0,
             'devoluciones' => 0, 'valor_devuelto' => 0.0, 'flete_devolucion' => 0.0,
             'en_proceso' => 0, 'valor_en_proceso' => 0.0,
+            'ganancia_vendida' => 0.0, 'sin_estimacion' => 0,
             'por_confirmar' => 0, 'valor_por_confirmar' => 0.0,
             'estados' => array_fill_keys(self::ESTADOS, 0),
         ];
@@ -558,6 +570,14 @@ class DashboardDropi extends Model
         if ($estado === 'cancelado') { $b['canceladas']++; return; }
 
         $b['vendido'] += $valor;
+        // Ganancia de lo vendido: la que calcula Dropi si la trae; si no, la que deja si se entrega.
+        // Las devueltas no suman (su flete de regreso se resta en derivados()).
+        if ($estado !== 'devolucion') {
+            $real = (($o['ganancia'] ?? null) !== null && $o['ganancia'] !== '') ? (float)$o['ganancia'] : null;
+            $est  = $real ?? ($o['ganancia_estimada'] ?? null);
+            if ($est === null) $b['sin_estimacion']++;
+            else $b['ganancia_vendida'] += (float)$est;
+        }
         if ($estado === 'entregado') {
             $b['entregadas']++;
             $b['valor_entregado'] += $valor;
@@ -588,6 +608,8 @@ class DashboardDropi extends Model
         $b['tasa_entrega']     = $cerradas > 0 ? $b['entregadas'] / $cerradas : null;
         $b['tasa_devolucion']  = $cerradas > 0 ? $b['devoluciones'] / $cerradas : null;
         $b['ganancia_neta']    = $b['ganancia'] - $b['flete_devolucion'];
+        $b['ganancia_vendida_neta'] = $b['ganancia_vendida'] - $b['flete_devolucion'];
+        $b['por_entregar']     = $b['en_proceso'] + $b['por_confirmar'];
 
         $e = $b['estados'];
         $b['creadas']     = $b['ordenes'];
