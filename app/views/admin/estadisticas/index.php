@@ -35,7 +35,7 @@
     $heat_semanas  = $heat_semanas  ?? 4;
     $serie         = $serie         ?? [];
     $errores       = $errores       ?? [];
-    $sesiones      = $sesiones      ?? [];
+    $visitas       = $visitas       ?? ['grupo' => 'todas', 'conteo' => [], 'pagina' => 1, 'paginas' => 1, 'por_pagina' => 10, 'filas' => []];
     $tendencias    = $tendencias    ?? [];
     $analisis      = $analisis      ?? null;
     $tiene_claude_key = $tiene_claude_key ?? false;
@@ -631,110 +631,114 @@
                 </div>
                 <?php endif; ?>
 
-                <!-- ══ Heatmap horario ══
-                     Cuándo entra el tráfico, por hora y día de la semana: la
-                     señal para decidir a qué hora reforzar la pauta. Su ventana
-                     es independiente del periodo de arriba —el reparto por
-                     hora×día necesita varias semanas para que cada celda
-                     promedie más de una visita—. Hora de Colombia. -->
-                <?php
-                $hGrid  = $heatmap['grid'] ?? [];
-                $hMax   = max(1, (int)($heatmap['max'] ?? 0));
-                $hTotal = (int)($heatmap['total'] ?? 0);
-                $hEtq   = $heat_opciones[$heat_opcion][0] ?? 'Últimas 4 semanas';
-                $diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-                ?>
-                <div class="panel">
-                    <div class="panel__head">
-                        <h2>Cuándo entra la gente</h2>
-                        <span class="chip">Hora × día</span>
-                    </div>
-                    <div class="panel__body">
-                        <!-- Ventana propia: no la tocan los chips de periodo de
-                             arriba. Cada opción lleva su URL ya armada. -->
-                        <div class="heat-bar">
-                            <label class="stats-select stats-select--sm">
-                                <i class="fas fa-calendar-week" aria-hidden="true"></i>
-                                <select id="filtroHeat" aria-label="Ventana del heatmap">
-                                    <?php foreach ($heat_opciones as $clave => $op): ?>
-                                        <option value="<?= htmlspecialchars($filtroUrl(['heat' => $clave])) ?>"
-                                                <?= $heat_opcion === $clave ? 'selected' : '' ?>><?= htmlspecialchars($op[0]) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </label>
-                            <?php if ($hTotal > 0): ?>
-                                <span class="heat-bar__n"><?= number_format($hTotal, 0, ',', '.') ?> visitas en la ventana</span>
-                            <?php endif; ?>
-                        </div>
-
-                        <?php if ($hTotal === 0): ?>
-                            <p class="stats-empty">Sin visitas en esta ventana.</p>
-                        <?php else: ?>
-                        <div class="heat-scroll">
-                            <div class="heat" role="img" aria-label="Mapa de calor de visitas por hora y día de la semana">
-                                <div class="heat__corner" aria-hidden="true"></div>
-                                <?php for ($h = 0; $h < 24; $h++): ?>
-                                    <div class="heat__hour"><?= $h % 3 === 0 ? $h : '' ?></div>
-                                <?php endfor; ?>
-                                <?php foreach ($diasSemana as $d => $nombre): ?>
-                                    <div class="heat__day"><?= $nombre ?></div>
-                                    <?php for ($h = 0; $h < 24; $h++):
-                                        $v = (int)($hGrid[$d][$h] ?? 0);
-                                        $alpha = $v ? round(0.12 + 0.88 * $v / $hMax, 2) : 0;
-                                        // Con varias semanas, la media semanal es lo que
-                                        // se lee bien ("los miércoles 8pm entran ~3").
-                                        $prom = ($heat_semanas > 1 && $v)
-                                            ? ' · ~' . max(1, (int)round($v / $heat_semanas)) . '/semana'
-                                            : '';
-                                    ?>
-                                        <div class="heat__cell"
-                                             style="<?= $v ? 'background:rgba(14,75,57,' . $alpha . ')' : '' ?>"
-                                             title="<?= $nombre ?> <?= $h ?>:00 — <?= $v ?> visita<?= $v === 1 ? '' : 's' ?><?= $prom ?>"></div>
-                                    <?php endfor; ?>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                        <p class="stats-hint">
-                            Más oscuro = más visitas. <?= htmlspecialchars($hEtq) ?> · hora de Colombia.
-                            <?php if ($hTotal < 50): ?>
-                                <br><strong>Pocos datos</strong> (<?= number_format($hTotal, 0, ',', '.') ?> visitas en la ventana):
-                                el patrón todavía puede no ser fiable<?= $heat_opcion !== '8s' ? '; prueba una ventana más amplia' : '' ?>.
-                            <?php endif; ?>
-                        </p>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-                <!-- ══ Errores de JS ══ -->
                 <h2 class="stats-head">Detalle</h2>
-                <?php if (!empty($errores)): ?>
-                <div class="panel">
-                    <div class="panel__head">
-                        <h2>Errores de JavaScript en la landing</h2>
-                        <span class="chip chip--alerta">Calidad</span>
+                <div class="stats-cols stats-cols--par">
+                    <!-- ══ Heatmap horario ══
+                         Cuándo entra el tráfico, por hora y día de la semana: la
+                         señal para decidir a qué hora reforzar la pauta. Su ventana
+                         es independiente del periodo de arriba —el reparto por
+                         hora×día necesita varias semanas para que cada celda
+                         promedie más de una visita—. Hora de Colombia. -->
+                    <?php
+                    $hGrid  = $heatmap['grid'] ?? [];
+                    $hMax   = max(1, (int)($heatmap['max'] ?? 0));
+                    $hTotal = (int)($heatmap['total'] ?? 0);
+                    $hEtq   = $heat_opciones[$heat_opcion][0] ?? 'Últimas 4 semanas';
+                    $diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+                    ?>
+                    <div class="panel">
+                        <div class="panel__head">
+                            <h2>Cuándo entra la gente</h2>
+                            <span class="chip">Hora × día</span>
+                        </div>
+                        <div class="panel__body">
+                            <!-- Ventana propia: no la tocan los chips de periodo de
+                                 arriba. Cada opción lleva su URL ya armada. -->
+                            <div class="heat-bar">
+                                <label class="stats-select stats-select--sm">
+                                    <i class="fas fa-calendar-week" aria-hidden="true"></i>
+                                    <select id="filtroHeat" aria-label="Ventana del heatmap">
+                                        <?php foreach ($heat_opciones as $clave => $op): ?>
+                                            <option value="<?= htmlspecialchars($filtroUrl(['heat' => $clave])) ?>"
+                                                    <?= $heat_opcion === $clave ? 'selected' : '' ?>><?= htmlspecialchars($op[0]) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </label>
+                                <?php if ($hTotal > 0): ?>
+                                    <span class="heat-bar__n"><?= number_format($hTotal, 0, ',', '.') ?> visitas en la ventana</span>
+                                <?php endif; ?>
+                            </div>
+
+                            <?php if ($hTotal === 0): ?>
+                                <p class="stats-empty">Sin visitas en esta ventana.</p>
+                            <?php else: ?>
+                            <div class="heat-scroll">
+                                <div class="heat" role="img" aria-label="Mapa de calor de visitas por hora y día de la semana">
+                                    <div class="heat__corner" aria-hidden="true"></div>
+                                    <?php for ($h = 0; $h < 24; $h++): ?>
+                                        <div class="heat__hour"><?= $h % 3 === 0 ? $h : '' ?></div>
+                                    <?php endfor; ?>
+                                    <?php foreach ($diasSemana as $d => $nombre): ?>
+                                        <div class="heat__day"><?= $nombre ?></div>
+                                        <?php for ($h = 0; $h < 24; $h++):
+                                            $v = (int)($hGrid[$d][$h] ?? 0);
+                                            $alpha = $v ? round(0.12 + 0.88 * $v / $hMax, 2) : 0;
+                                            // Con varias semanas, la media semanal es lo que
+                                            // se lee bien ("los miércoles 8pm entran ~3").
+                                            $prom = ($heat_semanas > 1 && $v)
+                                                ? ' · ~' . max(1, (int)round($v / $heat_semanas)) . '/semana'
+                                                : '';
+                                        ?>
+                                            <div class="heat__cell"
+                                                 style="<?= $v ? 'background:rgba(14,75,57,' . $alpha . ')' : '' ?>"
+                                                 title="<?= $nombre ?> <?= $h ?>:00 — <?= $v ?> visita<?= $v === 1 ? '' : 's' ?><?= $prom ?>"></div>
+                                        <?php endfor; ?>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                            <p class="stats-hint">
+                                Más oscuro = más visitas. <?= htmlspecialchars($hEtq) ?> · hora de Colombia.
+                                <?php if ($hTotal < 50): ?>
+                                    <br><strong>Pocos datos</strong> (<?= number_format($hTotal, 0, ',', '.') ?> visitas en la ventana):
+                                    el patrón todavía puede no ser fiable<?= $heat_opcion !== '8s' ? '; prueba una ventana más amplia' : '' ?>.
+                                <?php endif; ?>
+                            </p>
+                            <?php endif; ?>
+                        </div>
                     </div>
-                    <div class="panel__body">
-                        <table class="stats-table stats-table--num">
-                            <thead><tr><th>Error</th><th>Sesiones afectadas</th></tr></thead>
-                            <tbody>
-                            <?php foreach ($errores as $e): ?>
-                                <tr>
-                                    <td><code><?= htmlspecialchars((string)$e['mensaje']) ?></code></td>
-                                    <td><?= number_format((int)$e['n'], 0, ',', '.') ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                            </tbody>
-                        </table>
+
+                    <!-- ══ Errores de JS ══ -->
+                    <div class="panel">
+                        <div class="panel__head">
+                            <h2>Errores de JavaScript en la landing</h2>
+                            <?php if (!empty($errores)): ?><span class="chip chip--alerta"><?= count($errores) ?></span><?php endif; ?>
+                        </div>
+                        <div class="panel__body">
+                            <?php if (empty($errores)): ?>
+                                <div class="sin-errores">
+                                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                                    <p><strong>Sin errores</strong>No se registró ninguno en el periodo elegido arriba.</p>
+                                </div>
+                            <?php else: ?>
+                                <ul class="errores-lista">
+                                    <?php foreach ($errores as $e): ?>
+                                        <li>
+                                            <code><?= htmlspecialchars((string)$e['mensaje']) ?></code>
+                                            <span><?= number_format((int)$e['n'], 0, ',', '.') ?> <?= (int)$e['n'] === 1 ? 'visita' : 'visitas' ?></span>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                                <p class="stats-hint">Cada uno es una falla de la página en el celular de alguien, en el periodo elegido arriba.</p>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
-                <?php endif; ?>
 
                 <!-- ══ Últimas visitas ══ -->
-                <div class="panel">
+                <div class="panel" id="panelVisitas">
                     <div class="panel__head">
                         <h2>Últimas visitas</h2>
                         <div class="panel__head-acciones">
-                            <span class="chip"><?= count($sesiones) ?></span>
                             <a class="chip chip--accion"
                                href="<?= htmlspecialchars(BASE_URL . '/AdminEstadisticas/exportarCsv?' . http_build_query(array_filter([
                                    'dias' => $dias, 'producto' => $producto_id, 'entorno' => $entorno, 'canal' => $canal,
@@ -744,45 +748,13 @@
                         </div>
                     </div>
                     <div class="panel__body">
-                        <?php if (empty($sesiones)): ?>
-                            <p class="stats-empty">Sin visitas en este periodo.</p>
-                        <?php else: ?>
-                        <div class="stats-scroll">
-                            <table class="stats-table">
-                                <thead>
-                                <tr>
-                                    <th>Cuándo</th><th>Llegó hasta</th><th>Sección</th>
-                                    <th>Campo</th><th>Tiempo</th><th>Scroll</th>
-                                    <th>Dispositivo</th><th>Fuente</th><th>Pedido</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <?php foreach ($sesiones as $s):
-                                    $paso = (int)$s['paso_max'];
-                                    $limpiar = fn($v) => $v === null || $v === ''
-                                        ? '—'
-                                        : str_replace(['-', '_'], ' ', preg_replace('/^\d+-/', '', (string)$v));
-                                ?>
-                                    <tr>
-                                        <td><?= date('d/m H:i', strtotime((string)$s['creado_en'])) ?></td>
-                                        <td>
-                                            <span class="status-tag <?= $paso >= 7 ? 'status-entregado' : ($paso >= 4 ? 'status-confirmado' : 'status-nuevo') ?>">
-                                                <?= htmlspecialchars(LandingAnalytics::PASOS[$paso] ?? '—') ?>
-                                            </span>
-                                        </td>
-                                        <td><?= htmlspecialchars($limpiar($s['seccion_max'])) ?></td>
-                                        <td><?= htmlspecialchars($limpiar($s['campo_max'])) ?></td>
-                                        <td><?= $minutos((int)$s['duracion_seg']) ?></td>
-                                        <td><?= (int)$s['scroll_max'] ?>%</td>
-                                        <td><?= htmlspecialchars((string)$s['dispositivo']) ?> · <?= htmlspecialchars((string)$s['navegador']) ?></td>
-                                        <td><?= htmlspecialchars((string)$s['fuente']) ?></td>
-                                        <td><?= $s['pedido_id'] ? '#' . (int)$s['pedido_id'] : '—' ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                        <?php endif; ?>
+                        <?php
+                        $filtrosVisitas = [
+                            'dias' => $dias, 'producto' => $producto_id, 'entorno' => $entorno, 'canal' => $canal,
+                            'heat' => $heat_opcion === '4s' ? '' : $heat_opcion,
+                        ];
+                        require __DIR__ . '/_visitas.php';
+                        ?>
                     </div>
                 </div>
 
@@ -1165,6 +1137,67 @@
     }
     .heat-bar__n { font-size: var(--text-xs); color: var(--tx-dim); font-weight: 600; }
 
+    /* ── Mapa de calor y errores, lado a lado ── */
+    .stats-cols.stats-cols--par { align-items: stretch; }
+    @media (max-width: 1199px) { .stats-cols.stats-cols--par { grid-template-columns: minmax(0, 1fr); } }
+    @media (min-width: 1200px) { .stats-cols--par .heat { min-width: 0; } }
+    .sin-errores { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-3); text-align: center; }
+    .sin-errores i { font-size: 34px; color: var(--green-mid); }
+    .sin-errores p { margin: 0; color: var(--tx-muted); font-size: var(--text-sm); }
+    .sin-errores strong { display: block; color: var(--tx); font-size: var(--text-base); }
+    .errores-lista { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+    .errores-lista li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: 10px 0; border-bottom: 1px solid var(--tabla-linea); }
+    .errores-lista li:last-child { border-bottom: 0; }
+    .errores-lista code { min-width: 0; font-size: 12px; color: var(--tx); overflow-wrap: anywhere; }
+    .errores-lista span { flex: none; font-size: var(--text-xs); font-weight: 700; color: var(--red); white-space: nowrap; }
+
+    /* ── Últimas visitas: pestañas, tabla corta y páginas ── */
+    #panelVisitas { scroll-margin-top: 90px; }
+    #panelVisitas .panel__body.is-cargando { opacity: .55; pointer-events: none; }
+    .vis-tabs { align-self: flex-start; max-width: 100%; width: max-content; margin-bottom: var(--sp-4); overflow-x: auto; scrollbar-width: none; }
+    .vis-tabs::-webkit-scrollbar { display: none; }
+    .range-btns.vis-tabs .range-btn { flex: none; min-height: 34px; white-space: nowrap; text-decoration: none; }
+    .vis-tabs__n { opacity: .7; font-variant-numeric: tabular-nums; }
+    .vis-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
+    .vis-tabla th { padding: 10px; text-align: left; font-size: 12px; font-weight: 600; color: var(--tx-muted); background: var(--tabla-cab); }
+    .vis-tabla th:first-child { border-radius: var(--tabla-radio) 0 0 var(--tabla-radio); }
+    .vis-tabla th:last-child { border-radius: 0 var(--tabla-radio) var(--tabla-radio) 0; }
+    .vis-tabla td { padding: 9px 10px; vertical-align: middle; border-bottom: 1px solid var(--tabla-linea); color: var(--tx); }
+    .vis-tabla tbody tr:hover td { background: var(--tabla-hover); }
+    .vis-tabla tbody tr:last-child td { border-bottom: 0; }
+    .vis-tabla strong { display: block; font-weight: 600; }
+    .vis-tabla small { display: block; font-size: var(--text-xs); color: var(--tx-muted); line-height: 1.4; }
+    .vis-llego .status-tag { margin-bottom: 2px; }
+    .vis-llego small { overflow-wrap: anywhere; }
+    .status-tag.vis-tag--pidieron { background: #B7E4C7; color: #0B3D2E; }
+    .status-tag.vis-tag--medias   { background: var(--sun-bg); color: var(--sun-tx); }
+    .status-tag.vis-tag--interes  { background: var(--sky); color: var(--sky-tx); }
+    .status-tag.vis-tag--miraron  { background: var(--surface-3); color: var(--tx-muted); }
+    .vis-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); font-size: var(--text-xs); color: var(--tx-muted); }
+    .vis-pager > span:first-child { margin-right: auto; font-variant-numeric: tabular-nums; }
+    .vis-pager__btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--sp-3); border: 1.5px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--tx); font-weight: 700; text-decoration: none; }
+    a.vis-pager__btn:hover { border-color: var(--green-mid); color: var(--green-dark); }
+    .vis-pager__btn.is-off { opacity: .4; }
+    /* En el celular cada visita es un bloque: cuándo y hasta dónde arriba, tiempo y origen debajo */
+    @media (max-width: 640px) {
+        /* Las cinco pestañas a la vista, en dos renglones si hace falta */
+        .range-btns.vis-tabs { flex-wrap: wrap; width: auto; align-self: stretch; gap: 6px; padding: 0; background: none; border-radius: 0; overflow: visible; }
+        .range-btns.vis-tabs .range-btn { background: var(--surface-3); }
+        .range-btns.vis-tabs .range-btn.is-active { background: var(--tx); }
+        .vis-tabla, .vis-tabla tbody { display: block; }
+        .vis-tabla thead { display: none; }
+        .vis-tabla tr { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: var(--sp-3); padding: 10px 0; border-bottom: 1px solid var(--tabla-linea); }
+        .vis-tabla tbody tr:last-child { border-bottom: 0; }
+        .vis-tabla td { display: block; padding: 0; border: 0; background: none; }
+        .vis-cuando { grid-row: 1 / span 3; }
+        .vis-llego, .vis-tiempo, .vis-desde { grid-column: 2; }
+        .vis-tiempo, .vis-desde { margin-top: 4px; }
+        .vis-tabla .vis-tiempo strong, .vis-tabla .vis-desde strong,
+        .vis-tabla .vis-tiempo small, .vis-tabla .vis-desde small { display: inline; font-size: var(--text-xs); }
+        .vis-tiempo strong::after, .vis-desde strong::after { content: ' · '; }
+        .vis-llego .status-tag { white-space: normal; }
+    }
+
     .stats-empty { color: var(--tx-dim); font-size: var(--text-sm); text-align: center; padding: var(--sp-4) 0; }
     .stats-hint  { color: var(--tx-muted); font-size: var(--text-xs); margin-top: var(--sp-3); line-height: 1.5; }
 
@@ -1190,6 +1223,44 @@
     </style>
 
     <?php if ($instalado): ?>
+    <script>
+    // «Últimas visitas»: pestañas y páginas sin recargar. Si algo falla, el enlace funciona como siempre.
+    (function () {
+        var panel = document.getElementById('panelVisitas');
+        if (!panel || !window.fetch) return;
+        var cuerpo = panel.querySelector('.panel__body');
+        var turno = 0;
+
+        panel.addEventListener('click', function (e) {
+            var a = e.target.closest ? e.target.closest('a[data-visitas-link]') : null;
+            if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+
+            var url = a.getAttribute('href'), foco = a.getAttribute('data-foco'), n = ++turno;
+            cuerpo.classList.add('is-cargando');
+            cuerpo.setAttribute('aria-busy', 'true');
+            fetch(url.split('#')[0].replace('/AdminEstadisticas/index?', '/AdminEstadisticas/visitas?'), { credentials: 'same-origin' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.text();
+                })
+                .then(function (html) {
+                    if (n !== turno) return;
+                    cuerpo.innerHTML = html;
+                    cuerpo.classList.remove('is-cargando');
+                    cuerpo.removeAttribute('aria-busy');
+                    if (window.history.replaceState) window.history.replaceState(null, '', url.split('#')[0]);
+                    // El foco vuelve al mismo botón; si ya no se puede pulsar, a la pestaña activa
+                    var destino = cuerpo.querySelector('[data-foco="' + foco + '"]') || cuerpo.querySelector('.vis-tabs .is-active');
+                    if (destino) destino.focus({ preventScroll: true });
+                })
+                .catch(function () {
+                    if (n === turno) window.location.href = url;
+                });
+        });
+    })();
+    </script>
+
     <script>
     // El filtro de producto y la ventana del heatmap son <select> y cada
     // opción lleva ya su URL: así el control ocupa una línea aunque haya

@@ -22,6 +22,9 @@ class AdminEstadisticasController extends Controller
         'semana' => ['Esta semana', 0],
     ];
 
+    /** Visitas por página en «Últimas visitas». */
+    private const VISITAS_POR_PAGINA = 10;
+
     private function requireLogin(): void
     {
         if (empty($_SESSION['usuario_id'])) {
@@ -161,7 +164,7 @@ class AdminEstadisticasController extends Controller
             'heat_semanas'  => $heatSemanas,
             'serie'        => $analytics->serieDiaria($filtro),
             'errores'      => $analytics->errores($filtro),
-            'sesiones'     => $analytics->ultimasSesiones($filtro, 40),
+            'visitas'      => $this->datosVisitas($analytics, $filtro),
             'tiene_claude_key' => $settings->hasKey('claude_api_key'),
             'analisis'     => $analisis->ultimo($productoId, $dias, $entorno),
             'min_sesiones' => LandingAnalisis::MIN_SESIONES,
@@ -170,6 +173,55 @@ class AdminEstadisticasController extends Controller
                 $settings->get('claude_modelo_analisis', LandingAnalisis::MODELO_POR_DEFECTO)
             ),
         ]);
+    }
+
+    /** La tabla de «Últimas visitas»: el grupo y la página de la dirección, y cuántas hay de cada grupo. */
+    private function datosVisitas(LandingAnalytics $analytics, array $filtro): array
+    {
+        $grupo = (string)($_GET['grupo'] ?? 'todas');
+        if (!isset(LandingAnalytics::GRUPOS_VISITA[$grupo])) $grupo = 'todas';
+
+        $conteo  = $analytics->contarPorGrupo($filtro);
+        $paginas = max(1, (int)ceil($conteo[$grupo] / self::VISITAS_POR_PAGINA));
+        $pagina  = min($paginas, max(1, (int)($_GET['pag'] ?? 1)));
+
+        return [
+            'grupo'      => $grupo,
+            'conteo'     => $conteo,
+            'pagina'     => $pagina,
+            'paginas'    => $paginas,
+            'por_pagina' => self::VISITAS_POR_PAGINA,
+            'filas'      => $analytics->ultimasSesiones(
+                $filtro, self::VISITAS_POR_PAGINA, $grupo, ($pagina - 1) * self::VISITAS_POR_PAGINA
+            ),
+        ];
+    }
+
+    /**
+     * Solo la tabla de visitas, para cambiar de grupo o de página sin recargar el panel. Sin sesión responde
+     * 401 (no la página de inicio de sesión) para que el navegador no la pegue dentro del panel.
+     */
+    public function visitas(): void
+    {
+        if (empty($_SESSION['usuario_id'])) {
+            http_response_code(401);
+            exit;
+        }
+
+        $dias       = $this->dias();
+        $entorno    = $this->entorno();
+        $productoId = (int)($_GET['producto'] ?? 0);
+
+        $visitas        = $this->datosVisitas(new LandingAnalytics(), $this->filtro($dias, $productoId, $entorno));
+        $filtrosVisitas = [
+            'dias' => $dias, 'producto' => $productoId, 'entorno' => $entorno,
+            'canal' => $this->canal(), 'heat' => isset($_GET['heat']) ? $this->heatOpcion() : '',
+        ];
+
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-store');
+        require __DIR__ . '/../views/admin/estadisticas/_visitas.php';
+        exit;
     }
 
     /**

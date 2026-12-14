@@ -30,6 +30,18 @@ class LandingAnalytics extends Model
         7 => 'Pedido confirmado',
     ];
 
+    /**
+     * Cómo se agrupan las visitas en «Últimas visitas» (clave => [nombre, condición SQL]).
+     * Cada visita cae en un solo grupo, así que los grupos suman el total.
+     */
+    public const GRUPOS_VISITA = [
+        'todas'    => ['Todas', ''],
+        'pidieron' => ['Pidieron', 's.pedido_id IS NOT NULL OR s.paso_max >= 7'],
+        'medias'   => ['Dejaron a medias', 's.pedido_id IS NULL AND s.paso_max IN (5, 6)'],
+        'interes'  => ['Se interesaron', 's.pedido_id IS NULL AND s.paso_max IN (3, 4)'],
+        'miraron'  => ['Solo miraron', 's.pedido_id IS NULL AND s.paso_max <= 2'],
+    ];
+
     /** Evento del navegador → paso del embudo que acredita. */
     private const PASO_POR_EVENTO = [
         'vista'      => 1,
@@ -777,18 +789,39 @@ class LandingAnalytics extends Model
         return $filas;
     }
 
-    /** Últimas visitas, para inspeccionar recorridos sueltos. */
-    public function ultimasSesiones(array $f, int $limite = 40): array
+    /** Cuántas visitas hay de cada grupo de «Últimas visitas». */
+    public function contarPorGrupo(array $f): array
     {
         [$where, $params] = $this->filtro($f);
+
+        $sumas = [];
+        foreach (self::GRUPOS_VISITA as $clave => [, $condicion]) {
+            $sumas[] = ($condicion === '' ? 'COUNT(*)' : "SUM({$condicion})") . " AS {$clave}";
+        }
+        $fila = $this->consulta(
+            'SELECT ' . implode(', ', $sumas) . " FROM landing_sesiones s WHERE {$where}",
+            $params
+        )[0] ?? [];
+
+        $conteo = [];
+        foreach (array_keys(self::GRUPOS_VISITA) as $clave) $conteo[$clave] = (int)($fila[$clave] ?? 0);
+        return $conteo;
+    }
+
+    /** Últimas visitas (de un grupo, por páginas), para inspeccionar recorridos sueltos. */
+    public function ultimasSesiones(array $f, int $limite = 40, string $grupo = 'todas', int $salto = 0): array
+    {
+        [$where, $params] = $this->filtro($f);
+        $condicion = self::GRUPOS_VISITA[$grupo][1] ?? '';
+        if ($condicion !== '') $where .= " AND ({$condicion})";
 
         $sql = "SELECT s.sid, s.creado_en, s.duracion_seg, s.scroll_max, s.paso_max,
                        s.seccion_max, s.campo_max, s.dispositivo, s.navegador,
                        s.fuente, s.pedido_id
                 FROM landing_sesiones s
                 WHERE {$where}
-                ORDER BY s.creado_en DESC
-                LIMIT " . max(1, min(200, $limite));
+                ORDER BY s.creado_en DESC, s.id DESC
+                LIMIT " . max(1, min(200, $limite)) . ' OFFSET ' . max(0, $salto);
 
         return $this->consulta($sql, $params);
     }
