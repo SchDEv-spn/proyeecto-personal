@@ -14,7 +14,7 @@ if (!isset($renderTrend)) { // la página ya lo define; cuando se pide solo la s
     };
 }
 $h      = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-$money  = static fn($n) => '$' . number_format((float)$n, 0, ',', '.');
+$money  = static fn($n) => ((float)$n < 0 ? '−' : '') . '$' . number_format(abs((float)$n), 0, ',', '.'); // −$51.244, no $-51.244
 $pct    = static fn($x) => $x === null ? '—' : round($x * 100) . '%';
 $plural = static fn(int $n, string $uno, string $varios) => number_format($n, 0, ',', '.') . ' ' . ($n === 1 ? $uno : $varios);
 
@@ -128,7 +128,46 @@ $cuando = static function (?string $fecha): string {
         Mostrando <b><?= $h($periodo['etiqueta']) ?></b><?= $canalSel !== 'todos' ? ' · solo <b>' . $h($nombreCanal[$canalSel]) . '</b>' : '' ?>.
     </p>
 
-    <div class="stats-grid stats-grid--compacta stats-grid--seis" id="dropiTarjetas">
+<?php
+    // Barras de órdenes por franja de tiempo, para el fondo de la tarjeta principal (adorno informativo: la cifra manda).
+    $barras = [];
+    foreach ($serie['etiquetas'] as $i => $et) {
+        $v = 0.0;
+        if ($canalSel !== 'whatsapp') $v += (float)($serie['landing']['ordenes'][$i] ?? 0);
+        if ($canalSel !== 'landing')  $v += (float)($serie['whatsapp']['ordenes'][$i] ?? 0);
+        $barras[] = [(string)$et, $v];
+    }
+    $maxBarra = max(1.0, $barras ? max(array_column($barras, 1)) : 1.0);
+    $tasaPct  = $t['tasa_entrega'] === null ? 0 : (int)round($t['tasa_entrega'] * 100);
+?>
+    <div class="dash-kpis" id="dropiTarjetas">
+        <div class="stat-card stat-card--hero glow-blue">
+            <div class="stat-info">
+                <small>Ganancia neta</small>
+                <h2><?= $money($t['ganancia_neta']) ?></h2>
+                <span class="target"><?= $money($t['ganancia']) ?> − <?= $money($t['flete_devolucion']) ?> de fletes de regreso</span>
+                <span class="target"><?= ($renderTrend)($tr['ganancia_neta'] ?? $flat) ?> vs per. ant.</span>
+                <?php if ($t['entregadas_sin_ganancia'] > 0): ?>
+                    <span class="target dash-aviso" title="Dropi no calculó la ganancia de esas órdenes entregadas (o todavía no están en Dropi), así que no suman aquí.">
+                        <?= $plural($t['entregadas_sin_ganancia'], 'entregada sin ganancia', 'entregadas sin ganancia') ?> de Dropi
+                    </span>
+                <?php endif; ?>
+            </div>
+            <?php if (count($barras) > 1): ?>
+            <div class="hero-barras" aria-hidden="true">
+                <?php foreach ($barras as [$et, $v]): ?>
+                    <i style="--h:<?= max(4, (int)round($v / $maxBarra * 100)) ?>%" title="<?= $h($et) ?>: <?= $plural((int)$v, 'orden', 'órdenes') ?>"></i>
+                <?php endforeach; ?>
+            </div>
+            <p class="hero-barras__pie">Órdenes por <?= $h($porPaso) ?></p>
+            <?php endif; ?>
+            <div class="hero-tasa">
+                <div class="hero-tasa__fila"><span>Tasa de entrega</span><b><?= $pct($t['tasa_entrega']) ?></b></div>
+                <div class="hero-tasa__pista" aria-hidden="true"><span style="width:<?= $tasaPct ?>%"></span></div>
+                <span class="hero-tasa__nota">De <?= $plural($t['cerradas'], 'orden cerrada', 'órdenes cerradas') ?>: entregadas ÷ (entregadas + devueltas)</span>
+            </div>
+        </div>
+
         <div class="stat-card glow-green">
             <div class="stat-info">
                 <small>Órdenes</small>
@@ -156,21 +195,6 @@ $cuando = static function (?string $fecha): string {
             <i class="fas fa-circle-check stat-icon" aria-hidden="true"></i>
         </div>
 
-        <div class="stat-card glow-blue">
-            <div class="stat-info">
-                <small>Ganancia neta</small>
-                <h2><?= $money($t['ganancia_neta']) ?></h2>
-                <span class="target"><?= $money($t['ganancia']) ?> − <?= $money($t['flete_devolucion']) ?> de fletes de regreso</span>
-                <span class="target"><?= ($renderTrend)($tr['ganancia_neta'] ?? $flat) ?> vs per. ant.</span>
-                <?php if ($t['entregadas_sin_ganancia'] > 0): ?>
-                    <span class="target dash-aviso" title="Dropi no calculó la ganancia de esas órdenes entregadas (o todavía no están en Dropi), así que no suman aquí.">
-                        <?= $plural($t['entregadas_sin_ganancia'], 'entregada sin ganancia', 'entregadas sin ganancia') ?> de Dropi
-                    </span>
-                <?php endif; ?>
-            </div>
-            <i class="fas fa-chart-line stat-icon" aria-hidden="true"></i>
-        </div>
-
         <div class="stat-card glow-red">
             <div class="stat-info">
                 <small>Devoluciones</small>
@@ -193,21 +217,11 @@ $cuando = static function (?string $fecha): string {
             </div>
             <i class="fas fa-truck-fast stat-icon" aria-hidden="true"></i>
         </div>
-
-        <div class="stat-card glow-green">
-            <div class="stat-info">
-                <small>Tasa de entrega</small>
-                <h2><?= $pct($t['tasa_entrega']) ?></h2>
-                <span class="target">De <?= $plural($t['cerradas'], 'orden cerrada', 'órdenes cerradas') ?></span>
-                <span class="target">Entregadas ÷ (entregadas + devueltas)</span>
-            </div>
-            <i class="fas fa-percent stat-icon" aria-hidden="true"></i>
-        </div>
     </div>
 
     <section class="dash-grid" aria-label="Gráficos de Dropi">
         <article class="panel panel--kpi kpi-purple">
-            <div class="panel__head"><h2>Órdenes por <?= $h($porPaso) ?></h2><span class="chip">Actividad</span></div>
+            <div class="panel__head"><h2>Órdenes por <?= $h($porPaso) ?></h2></div>
             <div class="panel__body dash-grafico">
                 <canvas id="chartDropiOrdenes" role="img" aria-label="Órdenes de Dropi por <?= $h($porPaso) ?>, separadas entre landing y WhatsApp"></canvas>
             </div>
@@ -221,7 +235,7 @@ $cuando = static function (?string $fecha): string {
         </article>
 
         <article class="panel panel--wide">
-            <div class="panel__head"><h2>Distribución por estado</h2><span class="chip">Resumen</span></div>
+            <div class="panel__head"><h2>Distribución por estado</h2></div>
             <div class="panel__body panel__body--center">
                 <canvas id="chartDropiEstados" height="160" role="img" aria-label="Órdenes de Dropi por estado"></canvas>
             </div>

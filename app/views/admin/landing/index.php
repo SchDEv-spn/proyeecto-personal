@@ -6,10 +6,8 @@
   <title>Admin - Editar landing</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-  <meta name="theme-color" content="#C9A84C">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
   <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>
@@ -23,6 +21,7 @@
   /* Topes de subida de archivos. Los del editor son 2 MB para imágenes y 20 MB para videos,
      pero nunca más de lo que PHP deja subir en ESTE servidor (upload_max_filesize / post_max_size):
      un archivo mayor lo descartaba PHP sin avisar. 'envio' = todo el formulario junto. */
+  require_once __DIR__ . '/_medio.php';
   $limSrv     = limites_subida();
   $limImagen  = 2 * 1024 * 1024;
   $limVideo   = 20 * 1024 * 1024;
@@ -180,126 +179,218 @@
         </div>
         <?php endif; ?>
 
-        <!-- Layout con índice lateral -->
-        <div class="landing-editor-layout">
+        <?php
+        /* ── Mapa de la página ─────────────────────────────────────────────
+           Las secciones en el MISMO orden en que salen en la landing pública
+           (misma regla que landing/index.php: primero el orden guardado, luego lo que falte
+           en el orden por defecto). Cada fila apunta a un bloque del formulario
+           (data-target) y, si tiene interruptor, lo ESPEJA desde el checkbox real (data-show):
+           el mapa no guarda nada por su cuenta, solo mueve los mismos campos del formulario. */
+        $mapaCuerpo = [
+          'price_box'       => ['id' => null,                       'label' => 'Caja de precio',       'show' => 'show_price_box'],
+          'benefits'        => ['id' => 'sec-beneficios',           'label' => 'Beneficios',             'show' => 'show_benefits'],
+          'gallery'         => ['id' => 'sec-galeria',              'label' => 'Galería',                'show' => 'show_gallery'],
+          'caracteristicas' => ['id' => 'sec-caracteristicas',      'label' => 'Características',        'show' => 'show_caracteristicas'],
+          'como_funciona'   => ['id' => 'sec-comofunciona-content', 'label' => 'Cómo funciona',          'show' => 'show_como_funciona'],
+          'countdown'       => ['id' => 'sec-contador',             'label' => 'Contador / oferta',      'show' => 'show_countdown'],
+          'porque'          => ['id' => 'sec-porque',               'label' => '¿Por qué te encantará?', 'show' => 'show_porque'],
+          'comparison'      => ['id' => 'sec-comparison',           'label' => 'Tabla comparativa',      'show' => 'show_comparison'],
+          'para_quien'      => ['id' => 'sec-paraquien',            'label' => '¿Para quién es?',        'show' => 'show_para_quien'],
+          'testimonios'     => ['id' => 'sec-testimonios',          'label' => 'Testimonios',            'show' => 'show_testimonios'],
+          'wa_testimonios'  => ['id' => 'sec-wa',                   'label' => 'Testimonios WhatsApp',   'show' => 'show_wa_testimonios'],
+          'faqs'            => ['id' => 'sec-faq',                  'label' => 'Preguntas frecuentes',   'show' => 'show_faqs'],
+          'garantia'        => ['id' => 'sec-garantia',             'label' => 'Banner de garantía',     'show' => 'show_garantia'],
+          'regalo'          => ['id' => 'sec-regalo',               'label' => 'Regalo incluido',        'show' => 'show_regalo'],
+        ];
+        $mapaGuardado = array_values(array_unique(array_filter(
+          array_map('trim', explode(',', (string)($config['section_order'] ?? ''))),
+          fn($k) => isset($mapaCuerpo[$k])
+        )));
+        $mapaOrden = array_merge($mapaGuardado, array_diff(array_keys($mapaCuerpo), $mapaGuardado));
+
+        $mapaGrupos = [
+          'arriba' => ['titulo' => 'Arriba de la página', 'nota' => 'orden fijo', 'filas' => [
+            ['id' => 'sec-announcement', 'label' => 'Barra de anuncios',  'show' => 'show_announcement_bar'],
+            ['id' => 'sec-hero',         'label' => 'Hero',                'show' => null, 'siempre' => true],
+            ['id' => 'sec-hero-trust',   'label' => 'Íconos de confianza', 'show' => null],
+          ]],
+          'cuerpo' => ['titulo' => 'Cuerpo', 'nota' => 'arrastra para reordenar', 'filas' => []],
+          'cierre' => ['titulo' => 'Cierre', 'nota' => 'orden fijo', 'filas' => [
+            ['id' => 'sec-autoridad',   'label' => 'Autoridad',            'show' => 'authority_enabled'],
+            ['id' => 'sec-form-header', 'label' => 'Formulario de pedido', 'show' => null, 'siempre' => true],
+            ['id' => 'sec-footer',      'label' => 'Footer',               'show' => 'show_footer'],
+          ]],
+          'ajustes' => ['titulo' => 'Ajustes generales', 'nota' => 'se aplican a toda la página', 'filas' => [
+            ['id' => 'sec-ctas',      'label' => 'Textos de botones',    'show' => null],
+            ['id' => 'sec-combo',     'label' => 'Modo combo',           'show' => 'combo_enabled'],
+            ['id' => 'sec-colores',   'label' => 'Colores del producto', 'show' => null],
+            ['id' => 'sec-secciones', 'label' => 'Elementos fijos',      'show' => null, 'sin_estado' => true],
+          ]],
+        ];
+        foreach ($mapaOrden as $k) {
+          $mapaGrupos['cuerpo']['filas'][] = $mapaCuerpo[$k] + ['clave' => $k];
+        }
+        // Mismo criterio que cada checkbox real: show_* sin valor = encendido; authority/combo sin valor = apagado.
+        $mapaActivo = function (?string $campo) use ($config): bool {
+          if ($campo === null) return true;
+          if ($campo === 'authority_enabled' || $campo === 'combo_enabled') return !empty($config[$campo]);
+          return isset($config[$campo]) ? (int)$config[$campo] === 1 : true;
+        };
+        $tieneApiKey = $tiene_api_key ?? false;
+        ?>
+
+        <!-- Layout: barra de herramientas + mapa de la página + sección en edición -->
+        <div class="landing-editor-layout" data-screen="list">
+
+          <!-- Barra de herramientas: producto, avance, IA y más -->
+          <div class="ed-bar">
+            <form action="<?= BASE_URL ?>/AdminLanding/index" method="GET" class="admin-form admin-form--compact ed-bar__producto">
+              <label for="producto_id_select" class="ed-bar__lbl">Producto</label>
+              <div class="product-switcher-row">
+                <select name="producto_id" id="producto_id_select"
+                  data-current="<?= htmlspecialchars((string)$producto_id) ?>">
+                  <?php foreach ($productos as $prod): ?>
+                    <option value="<?= htmlspecialchars($prod['id']) ?>" <?= ($prod['id'] == $producto_id) ? 'selected' : '' ?>>
+                      <?= htmlspecialchars($prod['nombre']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+                <button type="button" class="btn-switch-product"
+                  data-confirm="Tienes cambios sin guardar en la landing actual. ¿Cambiar de producto de todas formas?">
+                  <i class="fas fa-arrow-right-arrow-left" aria-hidden="true"></i> Cambiar
+                </button>
+              </div>
+            </form>
+
+            <div class="ed-bar__avance" id="landingProgressSlot"></div>
+
+            <div class="ed-bar__acciones">
+              <button type="button" class="ia-banner__btn" id="btnAbrirIA"
+                title="Claude escribe todos los textos optimizados para conversión colombiana en segundos">
+                ✨ Generar con IA
+              </button>
+              <details class="ed-more">
+                <summary class="ed-more__btn"><i class="fas fa-ellipsis" aria-hidden="true"></i> Más</summary>
+                <div class="ed-more__panel">
+                  <strong>Copiar orden de secciones</strong>
+                  <p class="section-hint">
+                    Copia el <strong>orden</strong> de las secciones y cuáles están <strong>visibles/ocultas</strong>
+                    (incluyendo los elementos fijos) desde otra landing. No se modifican textos, imágenes ni colores de esta landing.
+                  </p>
+                  <form id="formCopiarOrden" action="<?= BASE_URL ?>/AdminLanding/copiarOrden" method="POST" class="admin-form admin-form--compact">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="producto_id" value="<?= htmlspecialchars($producto_id) ?>">
+                    <div class="admin-form-group">
+                      <label for="producto_id_origen_select">Copiar desde</label>
+                      <div class="product-switcher-row">
+                        <select name="producto_id_origen" id="producto_id_origen_select" required>
+                          <option value="">Selecciona un producto…</option>
+                          <?php foreach ($productos as $prod): if ((int)$prod['id'] === $producto_id) continue; ?>
+                            <option value="<?= htmlspecialchars($prod['id']) ?>">
+                              <?= htmlspecialchars($prod['nombre']) ?>
+                            </option>
+                          <?php endforeach; ?>
+                        </select>
+                        <button type="submit" class="btn-switch-product"
+                          onclick="return confirm('Esto reemplazará el orden y las secciones visibles/ocultas de esta landing por las de la landing seleccionada. Los textos, imágenes y colores no se modifican. ¿Continuar?');">
+                          <i class="fas fa-arrows-rotate" aria-hidden="true"></i> Copiar
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- MAPA DE LA PÁGINA: en celular es la lista de secciones; en escritorio, la columna izquierda -->
+          <aside class="landing-editor-toc landing-map" aria-label="Mapa de la página">
+            <div class="toc-card">
+              <div class="toc-card__head">
+                <span class="toc-card__label">Tu página</span>
+              </div>
+              <div class="map-filter" role="group" aria-label="Qué secciones mostrar">
+                <button type="button" class="is-on" data-f="all" aria-pressed="true">Todas</button>
+                <button type="button" data-f="todo" aria-pressed="false">Por completar</button>
+              </div>
+              <nav class="toc-nav map-scroll" id="landingToc" aria-label="Secciones de la landing">
+                <?php foreach ($mapaGrupos as $gk => $g): ?>
+                  <div class="map-grp map-grp--<?= $gk ?>" data-g="<?= $gk ?>">
+                    <div class="map-grp__t">
+                      <span><?= $g['titulo'] ?></span>
+                      <small><?= $g['nota'] ?></small>
+                      <?php if ($gk === 'cuerpo'): ?>
+                        <button type="button" class="map-reord" aria-pressed="false">Reordenar</button>
+                      <?php endif; ?>
+                    </div>
+                    <div class="map-rows">
+                      <?php foreach ($g['filas'] as $fila):
+                        $on     = $mapaActivo($fila['show']);
+                        $clave  = $fila['clave'] ?? null;
+                        $idSec  = $fila['id'];
+                        $label  = $fila['label'];
+                        $estado = !empty($fila['sin_estado']) ? ' map-row--sin-estado' : '';
+                      ?>
+                        <div class="map-row<?= $on ? '' : ' is-off' ?><?= $estado ?><?= $idSec === null ? ' map-row--estatica' : '' ?>"
+                             <?= $idSec !== null ? 'data-sec="' . $idSec . '"' : '' ?>
+                             <?= $clave !== null ? 'data-order-key="' . $clave . '" draggable="true"' : '' ?>>
+                          <?php if ($clave !== null): ?>
+                            <span class="map-grip" role="button" tabindex="0" aria-label="Mover «<?= htmlspecialchars($label) ?>»: flechas arriba y abajo" title="Arrastra, o usa las flechas arriba y abajo">
+                              <i class="fas fa-grip-vertical" aria-hidden="true"></i>
+                            </span>
+                          <?php endif; ?>
+                          <?php if ($idSec !== null): ?>
+                            <a class="map-link" href="#<?= $idSec ?>" data-target="<?= $idSec ?>">
+                              <span class="map-txt"><span class="map-name"><?= $label ?></span><small class="map-sub"></small></span>
+                            </a>
+                          <?php else: ?>
+                            <div class="map-link map-link--estatica">
+                              <span class="toc-dot toc-dot--complete" aria-hidden="true"></span>
+                              <span class="map-txt"><span class="map-name"><?= $label ?></span><small class="map-sub map-sub--fija">Con el precio del producto</small></span>
+                            </div>
+                          <?php endif; ?>
+                          <?php if ($clave !== null): ?>
+                            <span class="map-mv">
+                              <button type="button" data-dir="-1" aria-label="Subir «<?= htmlspecialchars($label) ?>»"><i class="fas fa-chevron-up" aria-hidden="true"></i></button>
+                              <button type="button" data-dir="1" aria-label="Bajar «<?= htmlspecialchars($label) ?>»"><i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+                            </span>
+                          <?php endif; ?>
+                          <?php if ($fila['show'] !== null): ?>
+                            <label class="map-tg" title="Mostrar esta sección en la landing">
+                              <input type="checkbox" class="map-cb" data-show="<?= $fila['show'] ?>" <?= $on ? 'checked' : '' ?>
+                                     aria-label="Mostrar «<?= htmlspecialchars($label) ?>» en la landing">
+                              <span class="map-tg__track"><span class="map-tg__thumb"></span></span>
+                            </label>
+                          <?php elseif (!empty($fila['siempre'])): ?>
+                            <span class="map-lock" title="Siempre visible"><i class="fas fa-lock" aria-hidden="true"></i><span class="sr-only">Siempre visible</span></span>
+                          <?php endif; ?>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+                <p class="map-vacio" hidden>Todas las secciones activas tienen sus datos.</p>
+              </nav>
+              <div class="map-leyenda" aria-hidden="true">
+                <span><i class="toc-dot toc-dot--complete"></i>Lista</span>
+                <span><i class="toc-dot toc-dot--partial"></i>Faltan datos</span>
+                <span><i class="toc-dot toc-dot--off"></i>Oculta</span>
+              </div>
+              <button type="submit" form="formLanding" class="btn-estado toc-save-btn" id="btnGuardar">
+                <i class="fas fa-save" id="btnGuardarIcon"></i>
+                <span id="btnGuardarLabel">Guardar cambios</span>
+              </button>
+            </div>
+          </aside>
 
           <div class="landing-editor-main">
 
-            <!-- Barra de navegación rápida — solo visible en mobile (<992px) -->
-            <nav class="toc-mobile-bar" aria-label="Navegar por secciones">
-              <i class="fas fa-list toc-mobile-bar__icon" aria-hidden="true"></i>
-              <select id="tocJumpSelect" class="toc-mobile-bar__select" aria-label="Ir a sección">
-                <option value="">Ir a sección…</option>
-                <option value="sec-secciones">Secciones visibles</option>
-                <option value="sec-hero">Hero</option>
-                <option value="sec-beneficios">Beneficios</option>
-                <option value="sec-galeria">Galería</option>
-                <option value="sec-caracteristicas">Características</option>
-                <option value="sec-contador">Contador / Oferta</option>
-                <option value="sec-porque">¿Por qué?</option>
-                <option value="sec-comparison">Tabla comparativa</option>
-                <option value="sec-testimonios">Testimonios</option>
-                <option value="sec-paraquien">¿Para quién?</option>
-                <option value="sec-wa">Testimonios WhatsApp</option>
-                <option value="sec-faq">Preguntas frecuentes</option>
-                <option value="sec-autoridad">Autoridad</option>
-                <option value="sec-ctas">CTAs</option>
-                <option value="sec-combo">Modo Combo</option>
-                <option value="sec-colores">Colores</option>
-                <option value="sec-announcement">Barra anuncios</option>
-                <option value="sec-hero-trust">Confianza hero</option>
-                <option value="sec-comofunciona-content">Cómo funciona</option>
-                <option value="sec-garantia">Garantía</option>
-                <option value="sec-form-header">Formulario</option>
-                <option value="sec-regalo">Regalo</option>
-                <option value="sec-footer">Footer</option>
-              </select>
-            </nav>
-
-            <!-- Selector producto -->
-            <div class="form-card form-card--product-selector">
-              <div class="form-card-header">
-                <h2>Seleccionar producto</h2>
-              </div>
-              <div class="form-card-body">
-                <form action="<?= BASE_URL ?>/AdminLanding/index" method="GET" class="admin-form admin-form--compact">
-                  <div class="admin-form-group">
-                    <label for="producto_id_select">Producto</label>
-                    <div class="product-switcher-row">
-                      <select name="producto_id" id="producto_id_select"
-                        data-current="<?= htmlspecialchars((string)$producto_id) ?>">
-                        <?php foreach ($productos as $prod): ?>
-                          <option value="<?= htmlspecialchars($prod['id']) ?>" <?= ($prod['id'] == $producto_id) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($prod['nombre']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
-                      <button type="button" class="btn-switch-product"
-                        data-confirm="Tienes cambios sin guardar en la landing actual. ¿Cambiar de producto de todas formas?">
-                        <i class="fas fa-arrow-right-arrow-left" aria-hidden="true"></i> Cambiar
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            <!-- Copiar orden de secciones desde otro producto -->
-            <div class="form-card form-card--product-selector">
-              <div class="form-card-header">
-                <h2>Copiar orden de secciones</h2>
-              </div>
-              <div class="form-card-body">
-                <p class="section-hint" style="margin-top:0;">
-                  Copia el <strong>orden</strong> de las secciones y cuáles están <strong>visibles/ocultas</strong>
-                  (incluyendo los elementos fijos: barra sticky, anuncios, WhatsApp flotante, FOMO, popup de salida, etc.)
-                  desde otra landing. No se modifican textos, imágenes ni colores de esta landing.
-                </p>
-                <form id="formCopiarOrden" action="<?= BASE_URL ?>/AdminLanding/copiarOrden" method="POST" class="admin-form admin-form--compact">
-                  <?= csrf_field() ?>
-                  <input type="hidden" name="producto_id" value="<?= htmlspecialchars($producto_id) ?>">
-                  <div class="admin-form-group">
-                    <label for="producto_id_origen_select">Copiar orden y secciones visibles desde</label>
-                    <div class="product-switcher-row">
-                      <select name="producto_id_origen" id="producto_id_origen_select" required>
-                        <option value="">Selecciona un producto…</option>
-                        <?php foreach ($productos as $prod): if ((int)$prod['id'] === $producto_id) continue; ?>
-                          <option value="<?= htmlspecialchars($prod['id']) ?>">
-                            <?= htmlspecialchars($prod['nombre']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
-                      <button type="submit" class="btn-switch-product"
-                        onclick="return confirm('Esto reemplazará el orden y las secciones visibles/ocultas de esta landing por las de la landing seleccionada. Los textos, imágenes y colores no se modifican. ¿Continuar?');">
-                        <i class="fas fa-arrows-rotate" aria-hidden="true"></i> Copiar
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            <!-- IA: Botón generar -->
-            <?php $tieneApiKey = $tiene_api_key ?? false; ?>
-            <div class="ia-banner">
-              <div class="ia-banner__left">
-                <span class="ia-banner__icon">✨</span>
-                <div>
-                  <strong>Generar landing completa con IA</strong>
-                  <p>Claude escribe todos los textos optimizados para conversión colombiana en segundos.</p>
-                </div>
-              </div>
-              <button type="button" class="ia-banner__btn" id="btnAbrirIA">
-                ✨ Generar con IA
-              </button>
-            </div>
+            <button type="button" class="map-back" id="mapBack">
+              <i class="fas fa-chevron-left" aria-hidden="true"></i> Todas las secciones
+            </button>
 
             <!-- FORM PRINCIPAL -->
             <div class="form-card form-card--main">
-              <div class="form-card-header">
-                <h2>Configuración de la landing</h2>
-              </div>
-
               <div class="form-card-body">
                 <!-- Breadcrumb de sección activa (actualizado por JS en modo CMS) -->
                 <div class="cms-section-breadcrumb" id="cmsBreadcrumb" style="display:none">
@@ -322,7 +413,9 @@
 
                   <!-- SECCIONES VISIBLES -->
                   <div class="section-block" id="sec-secciones" data-toc="Secciones">
-                    <h2>Secciones visibles</h2>
+                    <h2>Elementos fijos</h2>
+                    <div class="grid-orden">
+                    <h3 class="grid-orden__t">Secciones: visibilidad y orden</h3>
                     <p class="section-hint">Activa o desactiva cada sección de la landing pública.</p>
                     <div class="sections-toggle-grid">
 
@@ -385,9 +478,11 @@
 
                     </div>
 
+                    </div><!-- /grid-orden -->
+
                     <!-- Elementos fijos -->
-                    <p class="section-hint" style="margin-top:1.5rem; font-weight:600; color:var(--gold-light);">Elementos fijos (sin orden)</p>
-                    <div class="sections-toggle-grid">
+                    <p class="field-section-desc fijos-desc">Barras y botones que acompañan a toda la página, sin un orden propio.</p>
+                    <div class="sections-toggle-grid sections-toggle-grid--fijos">
                       <?php
                       $fixedToggles = [
                         'show_sticky_bar'       => ['icon' => 'fa-thumbtack',        'label' => 'Barra de precio sticky'],
@@ -468,59 +563,35 @@
                         <div class="mini-card-title">
                           <span><i class="fas fa-photo-film" aria-hidden="true"></i> Media</span>
                         </div>
-                        <div class="form-grid">
-                          <?php $heroType = $config['hero_media_type'] ?? 'imagen'; ?>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="hero_media_type">Tipo de media</label>
-                            <select id="hero_media_type" name="hero_media_type" onchange="toggleMediaPreview('hero', this.value)">
-                              <option value="imagen" <?= $heroType === 'imagen' ? 'selected' : '' ?>>Imagen</option>
-                              <option value="video"  <?= $heroType === 'video'  ? 'selected' : '' ?>>Video</option>
-                            </select>
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="hero_media_file">Subir imagen / video</label>
-                            <input type="file" id="hero_media_file" name="hero_media_file" accept="image/*,video/*">
-                          </div>
-                          <div class="admin-form-group admin-form-group--full" id="hero-poster-group"
-                               style="<?= $heroType !== 'video' ? 'display:none' : '' ?>">
-                            <label for="hero_poster_file">Thumbnail del video</label>
-                            <input type="file" id="hero_poster_file" name="hero_poster_file" accept="image/*">
-                            <?php if (empty($config['hero_poster_path'])): ?>
-                              <p role="note" style="margin:.5rem 0 0;padding:10px 12px;border:1px solid rgba(161,98,7,.35);border-left-width:4px;border-radius:8px;background:rgba(161,98,7,.08);font-size:13px;line-height:1.5">
-                                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
-                                <strong>Este video no tiene imagen de portada.</strong> Mientras carga, quien abre la página ve un recuadro vacío.
-                                Sube aquí una captura del primer segundo del video.
-                              </p>
-                            <?php endif; ?>
-                            <small>Para que abra rápido con datos del celular: video vertical y de menos de 3 MB.</small>
-                            <?php if (!empty($config['hero_poster_path'])): ?>
-                              <div class="media-preview" style="margin-top:.5rem">
-                                <img src="<?= htmlspecialchars($config['hero_poster_path']) ?>" alt="Thumbnail actual">
-                              </div>
-                            <?php endif; ?>
-                            <input type="hidden" name="hero_poster_path_actual"
-                              value="<?= htmlspecialchars($config['hero_poster_path'] ?? '') ?>">
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label>Preview actual</label>
-                            <div class="media-preview">
-                              <?php if (!empty($config['hero_media_path'])): ?>
-                                <?php if (es_video($config['hero_media_path'])): ?>
-                                  <video src="<?= htmlspecialchars($config['hero_media_path']) ?>" controls></video>
-                                <?php else: ?>
-                                  <img src="<?= htmlspecialchars($config['hero_media_path']) ?>" alt="Hero" class="js-media-check">
-                                <?php endif; ?>
-                              <?php else: ?>
-                                <div class="media-empty">
-                                  <i class="fas fa-photo-film"></i>
-                                  <span>Sin media configurada</span>
-                                </div>
-                              <?php endif; ?>
-                            </div>
-                            <input type="hidden" name="hero_media_path_actual"
-                              value="<?= htmlspecialchars($config['hero_media_path'] ?? '') ?>">
+                        <?php $heroType = $config['hero_media_type'] ?? 'imagen'; ?>
+                        <div class="admin-form-group medio-tipo">
+                          <label for="hero_media_type">Tipo de media</label>
+                          <select id="hero_media_type" name="hero_media_type" onchange="toggleMediaPreview('hero', this.value)">
+                            <option value="imagen" <?= $heroType === 'imagen' ? 'selected' : '' ?>>Imagen</option>
+                            <option value="video"  <?= $heroType === 'video'  ? 'selected' : '' ?>>Video</option>
+                          </select>
+                        </div>
+
+                        <div class="medios">
+                          <?php ed_medio([
+                            'name' => 'hero_media_file', 'actual' => 'hero_media_path_actual', 'path' => $config['hero_media_path'] ?? '',
+                            'rotulo' => 'Video o foto', 'alt' => 'Video o foto principal', 'accept' => 'image/*,video/*', 'tipo' => 'hero_media_type',
+                            'vacio' => ['fa-photo-film', 'Video o foto vertical'],
+                          ]); ?>
+                          <div id="hero-poster-group"<?= $heroType !== 'video' ? ' style="display:none"' : '' ?>>
+                            <?php ed_medio([
+                              'name' => 'hero_poster_file', 'actual' => 'hero_poster_path_actual', 'path' => $config['hero_poster_path'] ?? '',
+                              'rotulo' => 'Portada', 'alt' => 'Portada del video', 'accept' => 'image/*', 'falta' => true,
+                              'vacio' => ['fa-image', 'Falta la portada', 'Una captura del primer segundo del video'],
+                            ]); ?>
                           </div>
                         </div>
+                        <p class="medio__ayuda">
+                          <?php if ($heroType === 'video' && empty($config['hero_poster_path'])): ?>
+                            <strong>Sin portada, quien abre la página ve un recuadro vacío mientras carga el video.</strong>
+                          <?php endif; ?>
+                          Para que abra rápido con datos del celular: video vertical y de menos de 3 MB.
+                        </p>
                       </div>
 
                     </div>
@@ -548,45 +619,26 @@
                     </div><!-- /form-grid título -->
 
                     <!-- Grilla 2×2 de beneficios -->
-                    <div class="benefits-grid">
+                    <div class="benefits-grid medio-lista">
                       <?php for ($bi = 1; $bi <= 4; $bi++):
                         $bImg = $config['benefit_' . $bi . '_img'] ?? '';
                       ?>
-                      <div class="benefit-card">
+                      <div class="benefit-card medio-ficha medio-ficha--chica">
                         <div class="benefit-card__header">
                           <span class="benefit-card__badge"><?= $bi ?></span>
                           <span class="benefit-card__title">Beneficio <?= $bi ?></span>
                         </div>
-                        <div class="benefit-card__body">
+                        <?php ed_medio([
+                          'name' => "benefit_{$bi}_img_file", 'actual' => "benefit_{$bi}_img_actual", 'path' => $bImg,
+                          'alt' => "Foto del beneficio $bi", 'forma' => 'cuadrada', 'vacio' => ['fa-image', 'Foto (opcional)'],
+                        ]); ?>
+                        <div class="medio-ficha__campos">
                           <div class="admin-form-group">
-                            <input type="text" name="benefit_<?= $bi ?>"
+                            <label for="benefit_<?= $bi ?>">Texto</label>
+                            <input type="text" id="benefit_<?= $bi ?>" name="benefit_<?= $bi ?>"
                               value="<?= htmlspecialchars($config['benefit_' . $bi] ?? '') ?>"
-                              placeholder="Describe el beneficio <?= $bi ?>…"
-                              aria-label="Texto del beneficio <?= $bi ?>">
+                              placeholder="Describe el beneficio <?= $bi ?>…">
                           </div>
-
-                          <div class="benefit-card__img-preview media-preview" id="benefit_thumb_<?= $bi ?>">
-                            <?php if (!empty($bImg)): ?>
-                              <img src="<?= htmlspecialchars($bImg) ?>" alt="Foto beneficio <?= $bi ?>">
-                            <?php else: ?>
-                              <div class="media-empty">
-                                <i class="fas fa-image" aria-hidden="true"></i>
-                                <span>Sin imagen</span>
-                              </div>
-                            <?php endif; ?>
-                          </div>
-
-                          <div class="admin-form-group">
-                            <label class="benefit-card__upload-label">
-                              <i class="fas fa-image" aria-hidden="true"></i> Foto
-                              <small>(opcional)</small>
-                            </label>
-                            <input type="file" name="benefit_<?= $bi ?>_img_file"
-                              accept="image/jpeg,image/png,image/webp,image/gif">
-                          </div>
-
-                          <input type="hidden" name="benefit_<?= $bi ?>_img_actual"
-                            value="<?= htmlspecialchars($bImg) ?>">
                         </div>
                       </div>
                       <?php endfor; ?>
@@ -846,13 +898,13 @@
                         value="<?= htmlspecialchars($config['caract_section_title'] ?? 'Características del producto') ?>">
                     </div>
 
-                    <div class="stack-cards stack-cards--4col">
+                    <div class="stack-cards stack-cards--4col medio-lista">
                     <?php for ($cn = 1; $cn <= 4; $cn++):
                       $cPath   = $config["caract{$cn}_media_path"] ?? '';
                       $cType   = $config["caract{$cn}_media_type"] ?? 'image';
                       $cActive = (int)($config["caract{$cn}_active"] ?? 1);
                     ?>
-                    <div class="mini-card">
+                    <div class="mini-card medio-ficha">
                       <div class="mini-card-title">
                         <span><i class="fas fa-layer-group" aria-hidden="true"></i> Característica <?= $cn ?></span>
                         <label class="toggle-label card-vis-toggle">
@@ -864,46 +916,29 @@
                         </label>
                       </div>
 
-                      <div class="gallery-card" style="margin-bottom:12px;">
-                        <div class="media-preview">
-                          <?php if (!empty($cPath)): ?>
-                            <?php if (es_video($cPath)): ?>
-                              <video src="<?= htmlspecialchars($cPath) ?>" muted controls style="width:100%;border-radius:6px;"></video>
-                            <?php else: ?>
-                              <img src="<?= htmlspecialchars($cPath) ?>" alt="Característica <?= $cn ?>" class="js-media-check">
-                            <?php endif; ?>
-                          <?php else: ?>
-                            <div class="media-empty">
-                              <i class="fas fa-photo-video"></i>
-                              <span>Sin media</span>
-                            </div>
-                          <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="caract<?= $cn ?>_media_path_actual" value="<?= htmlspecialchars($cPath) ?>">
-                        <div class="form-grid" style="margin-top:10px;">
-                          <div class="admin-form-group">
-                            <label for="caract<?= $cn ?>_media_type">Tipo de media</label>
-                            <select id="caract<?= $cn ?>_media_type" name="caract<?= $cn ?>_media_type" class="admin-select">
-                              <option value="image" <?= $cType === 'image' ? 'selected' : '' ?>>Imagen / GIF</option>
-                              <option value="video" <?= $cType === 'video' ? 'selected' : '' ?>>Video</option>
-                            </select>
-                          </div>
-                          <div class="admin-form-group">
-                            <label for="caract<?= $cn ?>_media_file">Subir media</label>
-                            <input type="file" id="caract<?= $cn ?>_media_file" name="caract<?= $cn ?>_media_file" accept="image/*,video/*,.gif">
-                          </div>
-                        </div>
+                      <?php ed_medio([
+                        'name' => "caract{$cn}_media_file", 'actual' => "caract{$cn}_media_path_actual", 'path' => $cPath,
+                        'alt' => "Característica $cn", 'accept' => 'image/*,video/*,.gif', 'tipo' => "caract{$cn}_media_type",
+                        'vacio' => ['fa-photo-video', 'Foto, GIF o video'],
+                      ]); ?>
+
+                      <div class="admin-form-group medio-tipo">
+                        <label for="caract<?= $cn ?>_media_type">Tipo de media</label>
+                        <select id="caract<?= $cn ?>_media_type" name="caract<?= $cn ?>_media_type" class="admin-select">
+                          <option value="image" <?= $cType === 'image' ? 'selected' : '' ?>>Imagen / GIF</option>
+                          <option value="video" <?= $cType === 'video' ? 'selected' : '' ?>>Video</option>
+                        </select>
                       </div>
 
-                      <div class="form-grid">
+                      <div class="medio-ficha__campos">
                         <div class="admin-form-group">
                           <label for="caract<?= $cn ?>_title">Título</label>
                           <input type="text" id="caract<?= $cn ?>_title" name="caract<?= $cn ?>_title"
                             value="<?= htmlspecialchars($config["caract{$cn}_title"] ?? '') ?>">
                         </div>
-                        <div class="admin-form-group admin-form-group--full">
+                        <div class="admin-form-group">
                           <label for="caract<?= $cn ?>_text">Descripción</label>
-                          <textarea id="caract<?= $cn ?>_text" name="caract<?= $cn ?>_text" rows="3"><?= htmlspecialchars($config["caract{$cn}_text"] ?? '') ?></textarea>
+                          <textarea id="caract<?= $cn ?>_text" name="caract<?= $cn ?>_text" rows="2"><?= htmlspecialchars($config["caract{$cn}_text"] ?? '') ?></textarea>
                         </div>
                       </div>
                     </div>
@@ -918,7 +953,7 @@
                     <h2>Sección contador</h2>
 
                     <div class="form-grid">
-                      <div class="admin-form-group">
+                      <div class="admin-form-group admin-form-group--full">
                         <label for="countdown_title">Título sobre el contador</label>
                         <input type="text" id="countdown_title" name="countdown_title"
                           value="<?= htmlspecialchars($config['countdown_title'] ?? 'La promoción termina en:') ?>">
@@ -996,44 +1031,20 @@
                         <div class="mini-card-title">
                           <span><i class="fas fa-photo-film" aria-hidden="true"></i> Media</span>
                         </div>
-                        <div class="form-grid">
-                          <?php $porqueType = $config['porque_media_type'] ?? 'imagen'; ?>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="porque_media_type">Tipo de medio</label>
-                            <select name="porque_media_type" id="porque_media_type"
-                              onchange="toggleMediaPreview('porque', this.value)">
-                              <option value="imagen" <?= $porqueType === 'imagen' ? 'selected' : '' ?>>Imagen (JPG, PNG, WEBP)</option>
-                              <option value="gif"    <?= $porqueType === 'gif'    ? 'selected' : '' ?>>GIF animado</option>
-                              <option value="video"  <?= $porqueType === 'video'  ? 'selected' : '' ?>>Video (MP4, MOV, WEBM)</option>
-                            </select>
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label for="porque_media_file">Subir archivo</label>
-                            <input type="file" id="porque_media_file" name="porque_media_file"
-                              accept="<?= $porqueType === 'video'
-                                        ? 'video/mp4,video/quicktime,video/webm'
-                                        : ($porqueType === 'gif' ? 'image/gif' : 'image/jpeg,image/png,image/webp') ?>">
-                          </div>
-                          <div class="admin-form-group admin-form-group--full">
-                            <label>Preview actual</label>
-                            <div class="media-preview" id="porque_preview">
-                              <?php if (!empty($config['porque_media_path'])): ?>
-                                <?php if (es_video($config['porque_media_path'])): ?>
-                                  <video src="<?= htmlspecialchars($config['porque_media_path']) ?>" muted loop controls></video>
-                                <?php else: ?>
-                                  <img src="<?= htmlspecialchars($config['porque_media_path']) ?>" alt="Por qué te encantará" class="js-media-check">
-                                <?php endif; ?>
-                              <?php else: ?>
-                                <div class="media-empty">
-                                  <i class="fas fa-photo-film"></i>
-                                  <span>Sin media configurada</span>
-                                </div>
-                              <?php endif; ?>
-                            </div>
-                            <input type="hidden" name="porque_media_path_actual"
-                              value="<?= htmlspecialchars($config['porque_media_path'] ?? '') ?>">
-                          </div>
+                        <?php $porqueType = $config['porque_media_type'] ?? 'imagen'; ?>
+                        <div class="admin-form-group medio-tipo">
+                          <label for="porque_media_type">Tipo de medio</label>
+                          <select name="porque_media_type" id="porque_media_type">
+                            <option value="imagen" <?= $porqueType === 'imagen' ? 'selected' : '' ?>>Imagen (JPG, PNG, WEBP)</option>
+                            <option value="gif"    <?= $porqueType === 'gif'    ? 'selected' : '' ?>>GIF animado</option>
+                            <option value="video"  <?= $porqueType === 'video'  ? 'selected' : '' ?>>Video (MP4, MOV, WEBM)</option>
+                          </select>
                         </div>
+                        <?php ed_medio([
+                          'name' => 'porque_media_file', 'actual' => 'porque_media_path_actual', 'path' => $config['porque_media_path'] ?? '',
+                          'alt' => 'Foto o video de ¿Por qué?', 'accept' => 'image/*,video/mp4,video/quicktime,video/webm', 'tipo' => 'porque_media_type',
+                          'vacio' => ['fa-photo-film', 'Foto, GIF o video'],
+                        ]); ?>
                       </div>
 
                     </div>
@@ -1075,35 +1086,15 @@
                     </div>
 
                     <!-- Imágenes por columna -->
-                    <div class="form-grid" style="margin-top:16px;">
-                      <div class="admin-form-group">
-                        <label>Imagen columna "Sin el producto"</label>
-                        <div class="media-preview">
-                          <?php if (!empty($config['comparison_img_without'])): ?>
-                            <img src="<?= htmlspecialchars($config['comparison_img_without']) ?>" alt="Sin el producto">
-                          <?php else: ?>
-                            <div class="media-empty"><i class="fas fa-image"></i><span>Sin imagen</span></div>
-                          <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="comparison_img_without_path_actual"
-                               value="<?= htmlspecialchars($config['comparison_img_without'] ?? '') ?>">
-                        <input type="file" name="comparison_img_without_file"
-                               accept="image/jpeg,image/png,image/webp,image/gif">
-                      </div>
-                      <div class="admin-form-group">
-                        <label>Imagen columna "Con el producto"</label>
-                        <div class="media-preview">
-                          <?php if (!empty($config['comparison_img_with'])): ?>
-                            <img src="<?= htmlspecialchars($config['comparison_img_with']) ?>" alt="Con el producto">
-                          <?php else: ?>
-                            <div class="media-empty"><i class="fas fa-image"></i><span>Sin imagen</span></div>
-                          <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="comparison_img_with_path_actual"
-                               value="<?= htmlspecialchars($config['comparison_img_with'] ?? '') ?>">
-                        <input type="file" name="comparison_img_with_file"
-                               accept="image/jpeg,image/png,image/webp,image/gif">
-                      </div>
+                    <div class="medios" style="margin-top:16px;">
+                      <?php ed_medio([
+                        'name' => 'comparison_img_without_file', 'actual' => 'comparison_img_without_path_actual', 'path' => $config['comparison_img_without'] ?? '',
+                        'rotulo' => 'Sin el producto', 'alt' => 'Foto de la columna sin el producto',
+                      ]); ?>
+                      <?php ed_medio([
+                        'name' => 'comparison_img_with_file', 'actual' => 'comparison_img_with_path_actual', 'path' => $config['comparison_img_with'] ?? '',
+                        'rotulo' => 'Con el producto', 'alt' => 'Foto de la columna con el producto',
+                      ]); ?>
                     </div>
 
                     <div class="stack-cards" style="margin-top:16px;">
@@ -1338,7 +1329,7 @@
                       </div>
                     </div>
 
-                    <div class="stack-cards stack-cards--3col" style="margin-top: 14px;">
+                    <div class="stack-cards stack-cards--3col medio-lista" style="margin-top: 14px;">
                       <?php for ($i = 1; $i <= 5; $i++):
                         $nameKey     = "wa{$i}_name";
                         $timeKey     = "wa{$i}_time";
@@ -1347,46 +1338,32 @@
                         $imgInput    = "wa{$i}_image_file";
                         $imgActual   = "wa{$i}_image_path_actual";
                       ?>
-                        <div class="mini-card">
+                        <div class="mini-card medio-ficha">
                           <div class="mini-card-title">
                             <i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp <?= $i ?>
                           </div>
 
-                          <div class="form-grid">
-                            <div class="admin-form-group">
-                              <label>Nombre</label>
-                              <input type="text" name="<?= $nameKey ?>" value="<?= htmlspecialchars($config[$nameKey] ?? '') ?>">
-                            </div>
+                          <?php ed_medio([
+                            'name' => $imgInput, 'actual' => $imgActual, 'path' => $config[$imgKey] ?? '',
+                            'alt' => "Captura del WhatsApp $i", 'accept' => 'image/*', 'vacio' => ['fa-image', 'Captura del chat'],
+                          ]); ?>
 
-                            <div class="admin-form-group">
-                              <label>Tiempo (ej. Hace 4 días)</label>
-                              <input type="text" name="<?= $timeKey ?>" value="<?= htmlspecialchars($config[$timeKey] ?? '') ?>">
-                            </div>
-
-                            <div class="admin-form-group admin-form-group--full">
-                              <label>Texto</label>
-                              <textarea name="<?= $textKey ?>" rows="2"><?= htmlspecialchars($config[$textKey] ?? '') ?></textarea>
-                            </div>
-
-                            <div class="admin-form-group">
-                              <label for="<?= $imgInput ?>">Subir captura</label>
-                              <input type="file" id="<?= $imgInput ?>" name="<?= $imgInput ?>" accept="image/*">
-                            </div>
-
-                            <div class="admin-form-group admin-form-group--full">
-                              <label>Imagen actual</label>
-                              <div class="media-preview">
-                                <?php if (!empty($config[$imgKey])): ?>
-                                  <img src="<?= htmlspecialchars($config[$imgKey]) ?>" alt="WhatsApp <?= $i ?>">
-                                <?php else: ?>
-                                  <div class="media-empty">
-                                    <i class="fas fa-image"></i>
-                                    <span>Sin imagen</span>
-                                  </div>
-                                <?php endif; ?>
+                          <div class="medio-ficha__campos">
+                            <div class="form-grid">
+                              <div class="admin-form-group">
+                                <label>Nombre</label>
+                                <input type="text" name="<?= $nameKey ?>" value="<?= htmlspecialchars($config[$nameKey] ?? '') ?>">
                               </div>
 
-                              <input type="hidden" name="<?= $imgActual ?>" value="<?= htmlspecialchars($config[$imgKey] ?? '') ?>">
+                              <div class="admin-form-group">
+                                <label>Tiempo (ej. Hace 4 días)</label>
+                                <input type="text" name="<?= $timeKey ?>" value="<?= htmlspecialchars($config[$timeKey] ?? '') ?>">
+                              </div>
+
+                              <div class="admin-form-group admin-form-group--full">
+                                <label>Texto</label>
+                                <textarea name="<?= $textKey ?>" rows="2"><?= htmlspecialchars($config[$textKey] ?? '') ?></textarea>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -2026,7 +2003,7 @@
                       ?>
                       <div class="mini-card">
                         <div class="mini-card-title">
-                          <i class="fas fa-circle-<?= $n ?>" style="color:var(--gold)" aria-hidden="true"></i> Paso <?= $n ?>
+                          <i class="fas fa-<?= $n ?>" aria-hidden="true"></i> Paso <?= $n ?>
                         </div>
                         <div class="form-grid">
                           <div class="admin-form-group">
@@ -2138,16 +2115,10 @@
                       </div>
 
                       <div class="admin-form-group admin-form-group--full">
-                        <label>Imagen del regalo</label>
-                        <?php if (!empty($config['regalo_image_path'])): ?>
-                        <div style="margin-bottom:8px;">
-                          <img src="<?= htmlspecialchars($config['regalo_image_path']) ?>"
-                               alt="Regalo actual" style="max-height:120px; border-radius:8px; object-fit:cover;">
-                        </div>
-                        <?php endif; ?>
-                        <input type="hidden" name="regalo_image_path"
-                               value="<?= htmlspecialchars($config['regalo_image_path'] ?? '') ?>">
-                        <input type="file" id="regalo_image_file" name="regalo_image_file" accept="image/*">
+                        <?php ed_medio([
+                          'name' => 'regalo_image_file', 'actual' => 'regalo_image_path', 'path' => $config['regalo_image_path'] ?? '',
+                          'rotulo' => 'Imagen del regalo', 'alt' => 'Imagen del regalo', 'forma' => 'ancha', 'accept' => 'image/*',
+                        ]); ?>
                       </div>
                     </div>
                   </div>
@@ -2177,60 +2148,28 @@
                     </div>
                   </div>
 
-                  <!-- Acciones sticky — solo visible en mobile (en desktop el TOC tiene el botón) -->
-                  <div class="admin-form-actions admin-form-actions--mobile-only">
-                    <button type="submit" class="btn-estado">
-                      <i class="fas fa-save"></i>
-                      <span>Guardar cambios</span>
-                    </button>
-                  </div>
-
                 </form>
+
+                <!-- Barra al pie del panel. En escritorio: Anterior / Siguiente (Guardar vive en el mapa).
+                     En celular y tableta es la barra fija de abajo: ‹ · Guardar cambios · › -->
+                <nav class="map-pager" id="mapPager" aria-label="Moverse entre secciones">
+                  <button type="button" class="map-pager__btn" data-dir="-1">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                    <span class="map-pager__txt"><small>Anterior</small><b></b></span>
+                  </button>
+                  <button type="submit" form="formLanding" class="btn-estado map-pager__save" id="btnGuardarBarra">
+                    <i class="fas fa-save" aria-hidden="true"></i>
+                    <span>Guardar cambios</span>
+                  </button>
+                  <button type="button" class="map-pager__btn" data-dir="1">
+                    <span class="map-pager__txt"><small>Siguiente</small><b></b></span>
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                  </button>
+                </nav>
               </div>
             </div>
 
           </div><!-- /landing-editor-main -->
-
-          <!-- TOC: rail derecho en ≥1200px, horizontal en ≥992px, oculto en mobile -->
-          <aside class="landing-editor-toc" aria-label="Índice de secciones">
-            <div class="toc-card">
-              <div class="toc-card__head">
-                <span class="toc-card__label">Secciones</span>
-                <button type="button" id="tocVerTodo" class="toc-ver-todo"
-                        title="Expandir o colapsar todas las secciones"
-                        aria-label="Colapsar todas las secciones">Colapsar todo</button>
-              </div>
-              <nav class="toc-nav" id="landingToc" aria-label="Índice de secciones">
-                <a href="#sec-secciones" data-target="sec-secciones">Secciones</a>
-                <a href="#sec-hero" data-target="sec-hero">Hero</a>
-                <a href="#sec-beneficios" data-target="sec-beneficios">Beneficios</a>
-                <a href="#sec-galeria" data-target="sec-galeria">Galería</a>
-                <a href="#sec-caracteristicas" data-target="sec-caracteristicas">Características</a>
-                <a href="#sec-contador" data-target="sec-contador">Contador</a>
-                <a href="#sec-porque" data-target="sec-porque">¿Por qué?</a>
-                <a href="#sec-comparison" data-target="sec-comparison">Comparativa</a>
-                <a href="#sec-testimonios" data-target="sec-testimonios">Testimonios</a>
-                <a href="#sec-paraquien" data-target="sec-paraquien">¿Para quién?</a>
-                <a href="#sec-wa" data-target="sec-wa">WhatsApp</a>
-                <a href="#sec-faq" data-target="sec-faq">FAQ</a>
-                <a href="#sec-autoridad" data-target="sec-autoridad">Autoridad</a>
-                <a href="#sec-ctas" data-target="sec-ctas">CTAs</a>
-                <a href="#sec-combo" data-target="sec-combo">Combo</a>
-                <a href="#sec-colores" data-target="sec-colores">Colores</a>
-                <a href="#sec-announcement" data-target="sec-announcement">Barra</a>
-                <a href="#sec-hero-trust" data-target="sec-hero-trust">Confianza</a>
-                <a href="#sec-comofunciona-content" data-target="sec-comofunciona-content">Cómo funciona</a>
-                <a href="#sec-garantia" data-target="sec-garantia">Garantía</a>
-                <a href="#sec-form-header" data-target="sec-form-header">Formulario</a>
-                <a href="#sec-regalo" data-target="sec-regalo">Regalo</a>
-                <a href="#sec-footer" data-target="sec-footer">Footer</a>
-              </nav>
-              <button type="submit" form="formLanding" class="btn-estado toc-save-btn" id="btnGuardar">
-                <i class="fas fa-save" id="btnGuardarIcon"></i>
-                <span id="btnGuardarLabel">Guardar cambios</span>
-              </button>
-            </div>
-          </aside>
 
         </div><!-- /landing-editor-layout -->
 
@@ -2691,6 +2630,8 @@
   <!-- JS del índice lateral -->
   <script src="<?= asset_url('public/js/admin-landing-toc.js') ?>"></script>
   <script src="<?= asset_url('public/js/ux-improvements.js') ?>"></script>
+  <script src="<?= asset_url('public/js/editor-medios.js') ?>"></script>
+  <script src="<?= asset_url('public/js/admin-landing-mapa.js') ?>"></script>
   <!-- Panel de recomendaciones de IA (Estadísticas → Analizar) -->
   <script src="<?= asset_url('public/js/admin-landing-reco.js') ?>" defer></script>
 
@@ -4146,7 +4087,7 @@
                          || null;
 
       // Find the media-preview in the same card/block (benefit-card first to evitar coger el primero de la sección)
-      const sectionBlock = currentFileInput?.closest('.benefit-card, .mini-card, .gallery-card, .section-block');
+      const sectionBlock = currentFileInput?.closest('[data-medio], .benefit-card, .mini-card, .gallery-card, .section-block');
       const mediaPreview = sectionBlock?.querySelector('.media-preview');
       if (mediaPreview) {
         mediaPreview.innerHTML = `<img src="${lastGeneratedUrl}" alt="Imagen IA" style="max-width:100%;border-radius:6px;">`;
@@ -4154,6 +4095,7 @@
 
       // Clear the file input so the hidden _actual takes precedence
       if (currentFileInput) currentFileInput.value = '';
+      currentFileInput?.dispatchEvent(new CustomEvent('medio:ia', { bubbles: true }));
 
       closePanel();
     });
@@ -4619,6 +4561,8 @@
       // Cursor pointer en JS como fallback para navegadores sin :has()
       if (preview.querySelector('img, video')) preview.style.cursor = 'pointer';
 
+      if (preview.closest('[data-medio]')) return; // esas casillas manejan su propio clic
+
       preview.addEventListener('click', function() {
         if (!preview.querySelector('img, video')) return;
 
@@ -4726,26 +4670,6 @@
         sessionStorage.setItem(STATE_KEY, JSON.stringify(state));
       });
     }
-  })();
-  </script>
-
-  <script>
-  // Mobile TOC jump bar: navega a la sección y la abre si está colapsada
-  (function() {
-    var sel = document.getElementById('tocJumpSelect');
-    if (!sel) return;
-    sel.addEventListener('change', function() {
-      var id = this.value;
-      if (!id) return;
-      var el = document.getElementById(id);
-      if (el) {
-        if (typeof el._uxToggle === 'function') el._uxToggle(true);
-        var headerH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 64;
-        var top = el.getBoundingClientRect().top + window.scrollY - headerH - 16;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-      }
-      this.value = '';
-    });
   })();
   </script>
 

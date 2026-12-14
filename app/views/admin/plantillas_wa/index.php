@@ -5,10 +5,8 @@
     <title>Seguimiento WhatsApp</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#C9A84C">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="<?= BASE_URL ?>/public/vendor/dataTables.dataTables.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -93,7 +91,7 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                              el mensaje de abajo a su propia línea. El texto va con el mismo estilo
                              que "Última importación" de arriba; los botones sí son botones de
                              verdad (.btn-primary / .btn-danger, como el resto del panel). */ ?>
-                    <div style="font-size:12.5px;margin:0 0 .85rem;color:var(--tx-muted);">
+                    <div class="seg-aviso" style="font-size:12.5px;margin:0 0 .85rem;color:var(--tx-muted);">
                         <?php if (!empty($mcpConectado)): ?>
                             <p style="margin:0 0 .4rem;">
                                 <i class="fas fa-bolt" style="color:var(--green-mid)" aria-hidden="true"></i>
@@ -128,7 +126,7 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                         <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="btn-primary"><i class="fas fa-file-import"></i> Importar Excel de Dropi</a>
                     </div>
                 <?php else: ?>
-                    <p style="font-size:12.5px;margin:0 0 .75rem;color:<?= $desactualizada ? 'var(--gold)' : 'var(--tx-muted)' ?>;">
+                    <p class="seg-aviso" style="font-size:12.5px;margin:0 0 .75rem;color:<?= $desactualizada ? 'var(--gold)' : 'var(--tx-muted)' ?>;">
                         <i class="fas <?= $desactualizada ? 'fa-triangle-exclamation' : 'fa-file-excel' ?>" aria-hidden="true"></i>
                         <?php if ($ui): ?>
                             Última importación de Excel: <strong><?= htmlspecialchars($cuando) ?></strong> · <?= (int)$ui['ordenes'] ?> órdenes.

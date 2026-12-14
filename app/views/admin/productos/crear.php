@@ -6,10 +6,8 @@
     <title>Admin - Nuevo producto</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#C9A84C">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>

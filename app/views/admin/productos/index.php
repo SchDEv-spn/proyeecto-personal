@@ -6,10 +6,8 @@
     <title>Admin - Productos</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#C9A84C">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="stylesheet" href="<?= BASE_URL ?>/public/vendor/dataTables.dataTables.min.css">
@@ -135,17 +133,26 @@
                     <div class="table-container">
                         <div class="table-header">
                             <h2>Listado de productos</h2>
+                            <div class="range-btns" id="filtroEstadoProductos" role="group" aria-label="Filtrar por estado">
+                                <button type="button" class="range-btn is-active" data-estado="" aria-pressed="true">Todos <?= number_format($totalProductos, 0, ',', '.') ?></button>
+                                <button type="button" class="range-btn" data-estado="activo" aria-pressed="false">Activos <?= number_format($activosCount, 0, ',', '.') ?></button>
+                                <button type="button" class="range-btn" data-estado="inactivo" aria-pressed="false">Inactivos <?= number_format($inactivosCount, 0, ',', '.') ?></button>
+                            </div>
                         </div>
+                        <!-- En celulares angostos el buscador de arriba se esconde: aquí queda a mano -->
+                        <label class="dt-search-wrap prod-buscar-cel">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="search" id="searchProductosCel" placeholder="Buscar producto…" aria-label="Buscar producto" autocomplete="off">
+                        </label>
                         <div class="dt-table-wrap">
                             <table id="tablaProductos" class="pedidos-dt" style="width:100%">
                                 <thead>
                                     <tr>
-                                        <th>Imagen</th>
                                         <th>Producto</th>
-                                        <th>Precio venta</th>
+                                        <th>Precio</th>
                                         <th>Utilidad</th>
                                         <th>Estado</th>
-                                        <th>Acciones</th>
+                                        <th><span class="vh">Acciones</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -161,6 +168,9 @@
                                     $landingUrlAbs   = 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . $landingUrl;
 
                                     $nombreConfirm = htmlspecialchars(addslashes($p['nombre'] ?? ''), ENT_QUOTES, 'UTF-8');
+                                    $nombre        = htmlspecialchars($p['nombre'] ?? '', ENT_QUOTES, 'UTF-8');
+                                    $idProd        = (int)($p['id'] ?? 0);
+                                    $margen        = $precioVenta > 0 ? (int)round($utilidad / $precioVenta * 100) : null;
 
                                     $imgRaw = trim((string)($p['imagen_principal'] ?? ''));
                                     $imgSrc = '';
@@ -177,79 +187,86 @@
                                     }
                                 ?>
                                     <tr>
-                                        <td>
-                                            <?php if ($imgSrc !== ''): ?>
-                                                <img src="<?= htmlspecialchars($imgSrc) ?>"
-                                                     alt="<?= htmlspecialchars($p['nombre'] ?? '') ?>"
-                                                     loading="lazy"
-                                                     class="prod-thumb"
-                                                     onerror="this.replaceWith(document.createElement('span'))">
-                                            <?php else: ?>
-                                                <span class="prod-thumb prod-thumb--empty"><i class="fas fa-image"></i></span>
+                                        <td data-order="<?= $nombre ?>">
+                                            <div class="prod-celda">
+                                                <?php if ($imgSrc !== ''): ?>
+                                                    <img src="<?= htmlspecialchars($imgSrc) ?>"
+                                                         alt=""
+                                                         loading="lazy"
+                                                         class="prod-thumb"
+                                                         onerror="this.outerHTML='&lt;span class=&quot;prod-thumb prod-thumb--empty&quot;&gt;&lt;i class=&quot;fas fa-image&quot;&gt;&lt;/i&gt;&lt;/span&gt;'">
+                                                <?php else: ?>
+                                                    <span class="prod-thumb prod-thumb--empty"><i class="fas fa-image"></i></span>
+                                                <?php endif; ?>
+                                                <span class="prod-celda__texto">
+                                                    <strong><?= $nombre ?></strong>
+                                                    <?php if ($slug !== ''): ?>
+                                                        <small class="dt-cell-sub">/<?= htmlspecialchars($slug) ?></small>
+                                                    <?php endif; ?>
+                                                </span>
+                                            </div>
+                                        </td>
+
+                                        <td data-order="<?= $precioVenta ?>">
+                                            <span class="prod-precio">$<?= number_format($precioVenta, 0, ',', '.') ?></span>
+                                            <small class="dt-cell-sub">proveedor $<?= number_format($precioProveedor, 0, ',', '.') ?></small>
+                                        </td>
+
+                                        <td data-order="<?= $utilidad ?>">
+                                            <span class="profit-tag<?= $utilidad < 0 ? ' profit-tag--mal' : '' ?>">$<?= number_format($utilidad, 0, ',', '.') ?></span>
+                                            <?php if ($margen !== null): ?>
+                                                <span class="prod-margen<?= $utilidad < 0 ? ' prod-margen--mal' : '' ?>" title="Utilidad sobre el precio de venta"><?= $margen ?>&nbsp;%</span>
                                             <?php endif; ?>
                                         </td>
 
-                                        <td>
-                                            <strong><?= htmlspecialchars($p['nombre'] ?? '') ?></strong>
-                                            <?php if ($slug !== ''): ?>
-                                                <br><code class="code-pill"><?= htmlspecialchars($slug) ?></code>
-                                            <?php endif; ?>
+                                        <td data-search="<?= $activo ? 'activo' : 'inactivo' ?>" data-order="<?= $activo ? 1 : 0 ?>">
+                                            <span class="prod-estado<?= $activo ? '' : ' prod-estado--no' ?>"><?= $activo ? 'Activo' : 'Inactivo' ?></span>
                                         </td>
 
                                         <td>
-                                            <span class="price-tag">$<?= number_format($precioVenta, 0, ',', '.') ?></span>
-                                            <br><small class="dt-cell-sub">Prov: $<?= number_format($precioProveedor, 0, ',', '.') ?></small>
-                                        </td>
-
-                                        <td>
-                                            <span class="profit-tag">$<?= number_format($utilidad, 0, ',', '.') ?></span>
-                                        </td>
-
-                                        <td>
-                                            <?php if ($activo): ?>
-                                                <span class="tag-estado estado-activo">Activo</span>
-                                            <?php else: ?>
-                                                <span class="tag-estado estado-inactivo">Inactivo</span>
-                                            <?php endif; ?>
-                                        </td>
-
-                                        <td>
-                                            <div class="dt-actions">
+                                            <div class="prod-acciones">
+                                                <a href="<?= BASE_URL ?>/AdminLanding/index?producto_id=<?= $idProd ?>"
+                                                   class="prod-btn prod-btn--principal"
+                                                   aria-label="Editar página de <?= $nombre ?>">
+                                                    <i class="fas fa-layer-group" aria-hidden="true"></i>
+                                                    <span class="solo-ancho">Editar página</span><span class="solo-cel">Página</span>
+                                                </a>
+                                                <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $idProd ?>"
+                                                   class="prod-btn"
+                                                   aria-label="Producto: editar <?= $nombre ?>">Producto</a>
                                                 <button type="button"
-                                                   class="btn-detail btn-detail--sm js-copy"
-                                                   data-copy="<?= htmlspecialchars($landingUrlAbs) ?>"
-                                                   title="Copiar enlace para anuncios (ej. Facebook Ads)">
-                                                    <i class="fas fa-copy"></i>
+                                                        class="prod-ico js-copy"
+                                                        data-copy="<?= htmlspecialchars($landingUrlAbs) ?>"
+                                                        title="Copiar el enlace para anuncios"
+                                                        aria-label="Copiar el enlace para anuncios de <?= $nombre ?>">
+                                                    <i class="fas fa-link" aria-hidden="true"></i>
                                                 </button>
                                                 <a href="<?= htmlspecialchars($landingUrl) ?>"
                                                    target="_blank" rel="noopener"
-                                                   class="btn-detail btn-detail--sm"
-                                                   title="Ver landing">
-                                                    <i class="fas fa-up-right-from-square"></i>
+                                                   class="prod-ico"
+                                                   title="Ver la página"
+                                                   aria-label="Ver la página de <?= $nombre ?>">
+                                                    <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
                                                 </a>
-                                                <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= htmlspecialchars($p['id']) ?>"
-                                                   class="btn-detail btn-detail--sm"
-                                                   title="Editar producto">
-                                                    <i class="fas fa-pen"></i>
-                                                </a>
-                                                <a href="<?= BASE_URL ?>/AdminLanding/index?producto_id=<?= htmlspecialchars($p['id']) ?>"
-                                                   class="btn-save-status btn-save-status--sm"
-                                                   title="Editar landing">
-                                                    <i class="fas fa-layer-group"></i>
-                                                </a>
-                                                <form method="POST"
-                                                      action="<?= BASE_URL ?>/AdminProductos/eliminar"
-                                                      style="display:inline"
-                                                      onsubmit="return confirm('¿Eliminar &quot;<?= $nombreConfirm ?>&quot;? Esto borra también su landing. Esta acción no se puede deshacer.');">
-                                                    <?= csrf_field() ?>
-                                                    <input type="hidden" name="id" value="<?= htmlspecialchars($p['id']) ?>">
-                                                    <button type="submit"
-                                                            class="btn-detail btn-detail--sm"
-                                                            style="background:var(--red)"
-                                                            title="Eliminar producto (borra también su landing)">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-                                                </form>
+                                                <button type="button"
+                                                        class="prod-ico prod-mas"
+                                                        popovertarget="prodMas<?= $idProd ?>"
+                                                        title="Más opciones"
+                                                        aria-label="Más opciones de <?= $nombre ?>">
+                                                    <i class="fas fa-ellipsis" aria-hidden="true"></i>
+                                                </button>
+                                                <div id="prodMas<?= $idProd ?>" class="prod-menu" popover>
+                                                    <form method="POST"
+                                                          action="<?= BASE_URL ?>/AdminProductos/eliminar"
+                                                          onsubmit="return confirm('¿Eliminar &quot;<?= $nombreConfirm ?>&quot;? Esto borra también su landing. Esta acción no se puede deshacer.');">
+                                                        <?= csrf_field() ?>
+                                                        <input type="hidden" name="id" value="<?= $idProd ?>">
+                                                        <button type="submit" class="prod-menu__borrar">
+                                                            <i class="fas fa-trash" aria-hidden="true"></i>
+                                                            <span>Eliminar producto<small>Borra también su página</small></span>
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             </div>
                                         </td>
                                     </tr>
@@ -272,29 +289,75 @@
     <script src="<?= asset_url('public/js/funciones.js') ?>"></script>
     <script>
     (function () {
+        if (!document.getElementById('tablaProductos')) return;
+
         var table = new DataTable('#tablaProductos', {
             pageLength: 25,
-            order: [[1, 'asc']],
+            autoWidth: false,
+            order: [[0, 'asc']],
             columnDefs: [
-                { orderable: false, targets: [0, 5] }
+                { orderable: false, targets: [4] }
             ],
             language: {
                 search: '', searchPlaceholder: 'Buscar…',
                 info: '_TOTAL_ productos', infoEmpty: 'Sin productos',
-                infoFiltered: '(filtrado de _MAX_)',
-                zeroRecords: 'Sin resultados.',
+                infoFiltered: '(de _MAX_)',
+                zeroRecords: 'Ningún producto coincide. Prueba con otro nombre o cambia el filtro.',
                 emptyTable: 'Sin productos registrados.',
                 paginate: { first:'«', last:'»', next:'›', previous:'‹' }
             },
             dom: 't<"dt-bottom"ip>'
         });
 
-        var searchInput = document.getElementById('searchProductos');
-        if (searchInput) {
-            searchInput.addEventListener('input', function () {
+        ['searchProductos', 'searchProductosCel'].forEach(function (id) {
+            var caja = document.getElementById(id);
+            if (!caja) return;
+            caja.addEventListener('input', function () {
                 table.search(this.value).draw();
             });
+        });
+
+        // Filtro Todos / Activos / Inactivos (búsqueda exacta sobre la columna Estado)
+        var filtro = document.getElementById('filtroEstadoProductos');
+        if (filtro) {
+            filtro.addEventListener('click', function (e) {
+                var boton = e.target.closest('.range-btn');
+                if (!boton) return;
+                filtro.querySelectorAll('.range-btn').forEach(function (b) {
+                    var esteEs = b === boton;
+                    b.classList.toggle('is-active', esteEs);
+                    b.setAttribute('aria-pressed', esteEs ? 'true' : 'false');
+                });
+                var estado = boton.dataset.estado;
+                table.column(3).search(estado ? '^' + estado + '$' : '', { regex: true, smart: false }).draw();
+            });
         }
+
+        // Menú «⋯»: se abre pegado a su botón y lo sigue al desplazar la página
+        function colocar(menu) {
+            var boton = document.querySelector('[popovertarget="' + menu.id + '"]');
+            if (!boton) return;
+            var r = boton.getBoundingClientRect();
+            var arriba = r.bottom + 6 + menu.offsetHeight > window.innerHeight;
+            menu.style.top = (arriba ? r.top - 6 - menu.offsetHeight : r.bottom + 6) + 'px';
+            menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px';
+        }
+        document.getElementById('tablaProductos').addEventListener('click', function (e) {
+            var boton = e.target.closest('.prod-mas');
+            if (!boton) return;
+            var menu = document.getElementById(boton.getAttribute('popovertarget'));
+            if (!menu || !menu.togglePopover) return;
+            e.preventDefault(); // se abre desde aquí para colocarlo antes de que se pinte
+            menu.togglePopover();
+            if (menu.matches(':popover-open')) colocar(menu);
+        });
+        function recolocar() {
+            document.querySelectorAll('.prod-menu').forEach(function (menu) {
+                if (menu.togglePopover && menu.matches(':popover-open')) colocar(menu);
+            });
+        }
+        window.addEventListener('scroll', recolocar, { capture: true, passive: true });
+        window.addEventListener('resize', recolocar);
     })();
     </script>
 </body>

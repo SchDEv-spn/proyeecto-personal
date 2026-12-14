@@ -6,10 +6,8 @@
     <title>Admin - Dashboard</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#C9A84C">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>
@@ -29,6 +27,7 @@
     $tendencias      = $tendencias      ?? [];
     $plantillas_wa   = $plantillas_wa   ?? [];
     $dropi           = $dropi           ?? null;  // ventas reales de Dropi (null: sin sección)
+    $hoy             = $hoy             ?? null;  // "Para hoy": pendientes por avisar, novedades, recogidas y nuevos (null: sin bloque)
     $dropi_serie     = $dropi_serie     ?? null;
     $pedidos_js      = $pedidos_js      ?? [];
     $rango_etiqueta  = $rango_etiqueta  ?? 'Fecha';
@@ -62,10 +61,57 @@
 
             <section class="material-content">
 
+                <?php if (!empty($hoy)):
+                    $_diasES  = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
+                    $_mesesES = [1 => 'enero', 2 => 'febrero', 3 => 'marzo', 4 => 'abril', 5 => 'mayo', 6 => 'junio', 7 => 'julio', 8 => 'agosto', 9 => 'septiembre', 10 => 'octubre', 11 => 'noviembre', 12 => 'diciembre'];
+                    $_ahora   = new DateTime('now', new DateTimeZone('America/Bogota'));
+                    $_fechaHoy = $_diasES[(int)$_ahora->format('N')] . ' ' . (int)$_ahora->format('j') . ' de ' . $_mesesES[(int)$_ahora->format('n')];
+                    $_seg = BASE_URL . '/AdminPlantillasWa/index';
+                    $_tareas = [
+                        ['color' => 'coral', 'titulo' => 'Por avisar', 'n' => $hoy['por_avisar'],
+                         'texto' => $hoy['por_avisar'] === 1 ? 'cliente espera tu mensaje' : 'clientes esperan tu mensaje',
+                         'extra' => '', 'href' => $_seg . '?vista=por_avisar', 'extraAttr' => ''],
+                        ['color' => 'sun', 'titulo' => 'Con novedad', 'n' => $hoy['novedad'],
+                         'texto' => $hoy['novedad'] === 1 ? 'entrega con novedad' : 'entregas con novedad',
+                         'extra' => $hoy['novedad_sin_motivo'] > 0 ? $hoy['novedad_sin_motivo'] . ' sin motivo' : '',
+                         'href' => $_seg . '?vista=novedad', 'extraAttr' => ''],
+                        ['color' => 'mint', 'titulo' => 'Esperando recogida', 'n' => $hoy['esperando'],
+                         'texto' => 'en la oficina de la transportadora',
+                         'extra' => $hoy['piden_recordatorio'] > 0 ? $hoy['piden_recordatorio'] . ($hoy['piden_recordatorio'] === 1 ? ' pide recordatorio' : ' piden recordatorio') : '',
+                         'href' => $_seg . '?vista=esperando', 'extraAttr' => ''],
+                        ['color' => 'lilac', 'titulo' => 'Pedidos nuevos', 'n' => $hoy['nuevos'],
+                         'texto' => 'de la landing sin contactar',
+                         'extra' => '', 'href' => '#pedidosRecientes', 'extraAttr' => ' data-hoy-nuevos'],
+                    ];
+                ?>
+                <!-- =========================
+                     PARA HOY (lo que espera una acción tuya, sin importar el rango de fechas)
+                     ========================= -->
+                <section class="hoy" aria-labelledby="hoyTitulo">
+                    <div class="hoy__head">
+                        <h2 id="hoyTitulo">Para hoy</h2>
+                        <span class="hoy__fecha"><?= htmlspecialchars($_fechaHoy) ?></span>
+                    </div>
+                    <div class="hoy__grid">
+                        <?php foreach ($_tareas as $_t): ?>
+                        <a class="hoy-card hoy-card--<?= $_t['color'] ?><?= $_t['n'] === 0 ? ' is-cero' : '' ?>" href="<?= htmlspecialchars($_t['href']) ?>"<?= $_t['extraAttr'] ?>>
+                            <span class="hoy-card__top">
+                                <span class="hoy-card__label"><?= htmlspecialchars($_t['titulo']) ?></span>
+                                <span class="hoy-card__go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </span>
+                            <strong class="hoy-card__num"><?= number_format($_t['n'], 0, ',', '.') ?></strong>
+                            <span class="hoy-card__sub"><?= $_t['n'] === 0 ? 'Todo al día' : htmlspecialchars($_t['texto']) ?></span>
+                            <?php if ($_t['extra'] !== '' && $_t['n'] > 0): ?><span class="hoy-card__extra"><?= htmlspecialchars($_t['extra']) ?></span><?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+                <?php endif; ?>
+
                 <!-- =========================
                      PEDIDOS RECIENTES (lo primero que se ve: es lo que hay que atender)
                      ========================= -->
-                <div class="table-container">
+                <div class="table-container" id="pedidosRecientes">
                         <div class="table-header">
                             <h2>Pedidos Recientes</h2>
                             <a href="<?= htmlspecialchars($csv_href) ?>"
@@ -141,10 +187,9 @@
                                 <tr>
                                     <th>Fecha</th>
                                     <th>Cliente</th>
-                                    <th>Producto</th>
+                                    <th>Pedido</th>
                                     <th>Estado</th>
-                                    <th>Cambiar estado</th>
-                                    <th>Acciones</th>
+                                    <th><span class="vh">Acciones</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -166,9 +211,8 @@
                     <article class="panel panel--kpi kpi-purple">
                         <div class="panel__head">
                             <h2>Pedidos últimos 30 días</h2>
-                            <span class="chip">Actividad</span>
                         </div>
-                        <div class="panel__body">
+                        <div class="panel__body dash-grafico">
                             <canvas id="chartPedidos14" height="120"></canvas>
                         </div>
                     </article>
@@ -178,7 +222,7 @@
                             <h2>Ventas últimos 30 días</h2>
                             <span class="chip">COP</span>
                         </div>
-                        <div class="panel__body">
+                        <div class="panel__body dash-grafico">
                             <canvas id="chartVentas14" height="120"></canvas>
                         </div>
                     </article>
@@ -186,7 +230,6 @@
                     <article class="panel panel--wide">
                         <div class="panel__head">
                             <h2>Distribución por estado</h2>
-                            <span class="chip">Resumen</span>
                         </div>
                         <div class="panel__body panel__body--center">
                             <canvas id="chartEstados" height="160"></canvas>
@@ -209,7 +252,6 @@
                     <div class="panel">
                         <div class="panel__head">
                             <h2>Embudo de conversión</h2>
-                            <span class="chip">Pipeline</span>
                         </div>
                         <div class="panel__body">
                             <div id="funnelBars" class="funnel-bars">
@@ -260,6 +302,7 @@
 
     <!-- Chart.js -->
     <script src="<?= BASE_URL ?>/public/vendor/chart.umd.min.js"></script>
+    <script src="<?= asset_url('public/js/chart-tema.js') ?>"></script>
 
     <?php if ($dropi !== null): ?>
     <!-- Ventas reales de Dropi: gráficos y cambio de período/canal sin recargar -->
@@ -379,6 +422,29 @@
         if (claveRango(new URLSearchParams(window.location.search)) !== rangoActual) cargarRango(window.location.href, false);
     });
 
+    // "Pedidos nuevos" de «Para hoy»: cuenta todos los pendientes (de cualquier fecha), así que abre la tabla en
+    // "Desde siempre" filtrada por estado Nuevo. Sin JavaScript, el enlace baja a la tabla.
+    function verNuevos() {
+        var aplicar = function () {
+            var chip = document.querySelector('#stateFilterContent .state-chip[data-estado="nuevo"]');
+            if (chip) filtrarEstado(chip);
+            var tabla = document.getElementById('pedidosRecientes');
+            if (tabla && tabla.scrollIntoView) tabla.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        if (rangoActual === 'siempre') { aplicar(); return; }
+        window.addEventListener('range:change', function unaVez() {
+            window.removeEventListener('range:change', unaVez);
+            aplicar();
+        });
+        cambiarRango('siempre');
+    }
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('[data-hoy-nuevos]') : null;
+        if (!a || !window.__dtTable) return;
+        e.preventDefault();
+        verNuevos();
+    });
+
     function cambiarRangoPersonalizado(form) {
         var desde = document.getElementById('fechaDesde').value;
         var hasta = document.getElementById('fechaHasta').value;
@@ -425,7 +491,7 @@
         // table-layout:fixed del CSS responsive. El layout lo maneja el CSS.
         autoWidth: false,
         columnDefs: [
-            { orderable: false, targets: [3, 4, 5] }
+            { orderable: false, targets: [3, 4] }
         ],
         language: {
             search:          '',

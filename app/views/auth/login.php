@@ -5,8 +5,9 @@
   <title>Acceso al panel</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-  <meta name="theme-color" content="#C9A84C">
-  <link rel="stylesheet" href="<?= BASE_URL ?>/public/css/login.css">
+  <meta name="theme-color" content="#0E4B39">
+  <?php include __DIR__ . '/../admin/partials/_head_fonts.php'; ?>
+  <link rel="stylesheet" href="<?= asset_url('public/css/login.css') ?>">
   <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>
 </head>
 
@@ -40,7 +41,7 @@ $old     = $old     ?? [];
       <div class="admin-form-group">
         <label for="email">Correo electrónico</label>
         <div class="input-wrap">
-          <span class="input-icon" aria-hidden="true">✉️</span>
+          <span class="input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
           <input
             type="email"
             id="email"
@@ -56,7 +57,7 @@ $old     = $old     ?? [];
       <div class="admin-form-group">
         <label for="password">Contraseña</label>
         <div class="input-wrap">
-          <span class="input-icon" aria-hidden="true">🔒</span>
+          <span class="input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
           <input
             type="password"
             id="password"

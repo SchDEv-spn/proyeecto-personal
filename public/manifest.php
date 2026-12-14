@@ -10,8 +10,8 @@ echo json_encode([
     'start_url'        => $base . '/AdminPedidos/index',
     'display'          => 'standalone',
     'orientation'      => 'portrait',
-    'background_color' => '#080A0E',
-    'theme_color'      => '#C9A84C',
+    'background_color' => '#EAF0E8',
+    'theme_color'      => '#0E4B39',
     'icons'            => [
         [
             'src'     => $base . '/public/icons/icon-192.png',

@@ -171,6 +171,10 @@
       '</div>' +
       '<p class="ux-progress-label" id="ux-prog-label">Calculando…</p>';
 
+    /* Con el mapa de la página, el avance vive en la barra de herramientas. */
+    var slot = qs('#landingProgressSlot');
+    if (slot) { slot.appendChild(wrap); return; }
+
     var cards = layout.querySelectorAll(':scope > .form-card');
     var target = cards.length >= 2 ? cards[1] : (cards[0] || null);
     if (target) {
@@ -197,6 +201,7 @@
   function initExpandCollapse() {
     var layout = qs('.landing-editor-main');
     if (!layout) return;
+    if (qs('.landing-map')) return;   // con el mapa se edita una sección a la vez
 
     var bar = document.createElement('div');
     bar.className = 'ux-expand-bar';
@@ -238,9 +243,10 @@
      - Hint verde con hora del último guardado (sessionStorage)
   ───────────────────────────────────────────────────────── */
   function initUnsavedChanges() {
-    var form    = qs('.admin-form');
+    var form    = qs('#formLanding') || qs('.admin-form');
     var saveBtn = qs('.btn-estado');
     if (!form || !saveBtn) return;
+    var saveBtns = qsa('.btn-estado');   // hay uno en el mapa y otro al pie del formulario (celular)
 
     var actionsRow = saveBtn.parentNode;
 
@@ -268,7 +274,7 @@
       if (!dirty) {
         dirty = true;
         pill.classList.add('ux-dirty-pill--show');
-        saveBtn.classList.add('btn-estado--unsaved');
+        saveBtns.forEach(function (b) { b.classList.add('btn-estado--unsaved'); });
         hint.textContent = '';
       }
       updateAllStatuses();
@@ -303,6 +309,8 @@
     var dot = link.querySelector('.toc-dot');
     if (!dot) return;
     dot.className = 'toc-dot toc-dot--' + status;
+    var fila = link.closest('.map-row');
+    if (fila) fila.setAttribute('data-status', status);
   }
 
 
@@ -398,6 +406,7 @@
      Solo si la sección no tiene ningún campo relleno ni media.
   ───────────────────────────────────────────────────────── */
   function autoCollapseEmpty() {
+    if (qs('.landing-map')) return;
     qsa('.section-block').forEach(function (s) {
       if (getSectionStatus(s) === 'empty') {
         s._uxToggle && s._uxToggle(false);
