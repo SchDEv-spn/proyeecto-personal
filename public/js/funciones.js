@@ -1662,16 +1662,17 @@
     ? 'Tienes hasta ' + data.fechaLimite + ' para recogerlo; después la transportadora lo devuelve.'
     : 'Te recomendamos pasar cuanto antes: pasados 5 días hábiles la transportadora lo devuelve.';
 
-  // Qué esperar cuando va en camino: a la oficina no se va antes de que avisemos; en domicilio
-  // hay que contestar el teléfono.
+  // Qué esperar cuando va en camino. Que el mensajero va a llamar se dice solo el día del
+  // reparto (mensaje "Hoy llega"): decirlo antes hace que el cliente espere una llamada que no llega.
   const getAvisoLlegada = (tipoEntrega) =>
     (tipoEntrega || '').toLowerCase() === 'domicilio'
-      ? 'Estate pendiente del teléfono: el mensajero te llamará para la entrega.'
+      ? 'Te escribimos por aquí el día que salga a entregarse.'
       : 'Te escribimos por aquí apenas llegue a la oficina; no hace falta que vayas antes.';
 
   // Las órdenes de una descarga de Dropi sin productos no traen el nombre del producto: sin él, "tu pedido de
   // *X*" pasa a "tu pedido" y "tu *X* haya llegado" a "tu pedido haya llegado", en vez de salir con asteriscos vacíos.
   const sinProducto = (template) => template
+    .replace(/^\S \*\{producto\}\*\n/gmu, '')      // la línea "📦 *{producto}*" entera
     .replace(/ de \*{producto}\*/g, '')
     .replace(/\*{producto}\*/g, 'pedido');
 
@@ -1704,7 +1705,15 @@
 
   // Únicos emojis con render garantizado en cualquier versión de WhatsApp
   // (ver app/models/PlantillaWa.php) — se ofrecen como atajo al escribir a mano.
-  const EMOJIS_SEGUROS = ['📦', '✅', '🙏', '😊'];
+  const EMOJIS_SEGUROS = ['📦', '✅', '🙏', '😊', '🎉', '🚚', '📍', '💵', '⏰', '📞', '👇'];
+
+  // La guía va dentro del mensaje entre dos marcas invisibles (WORD JOINER): al escribirla
+  // en su campo se cambia solo lo que está entre las marcas. Antes se buscaba el valor
+  // anterior en todo el texto y, al teclear "1", "11"…, se reemplazaban también los dígitos
+  // del precio ($129.900 → $11401556555729.900). Las marcas se quitan antes de enviar.
+  const MARCA_GUIA = '⁠';
+  const RE_GUIA    = /⁠[^⁠]*⁠/g;
+  const ponerGuia  = (texto, guia) => texto.replace(/{guia}/g, MARCA_GUIA + (guia || '{guia}') + MARCA_GUIA);
 
   let pickerEl = null;
 
@@ -1753,8 +1762,7 @@
     // registrarEnvioWa), viene puesta desde el arranque — no hay que
     // volver a escribirla en cada mensaje.
     const guiaGuardada = (data.numeroGuia || '').trim();
-    let   initialMsg   = resolveMsg(getTemplate(estadoInicial), data);
-    if (guiaGuardada) initialMsg = initialMsg.replace(/{guia}/g, guiaGuardada);
+    const initialMsg   = ponerGuia(resolveMsg(getTemplate(estadoInicial), data), guiaGuardada);
 
     // Novedad: las órdenes que entran por el MCP no traen el motivo, así que se elige aquí cuál fue
     // (dirección, se rehusó…) y el mensaje cambia a ese. data.novedadOpciones solo viene en órdenes con novedad.
@@ -1808,16 +1816,14 @@
     // Última red de seguridad: si por lo que sea queda alguna llave suelta
     // en el texto (nunca deberían quedar, pero por si acaso), se quita solo
     // de lo que de verdad se envía — el textarea visible no se toca.
-    const mensajeParaEnviar = () => ta.value.replace(/[{}]/g, '');
+    const mensajeParaEnviar = () => ta.value.replace(/⁠/g, '').replace(/[{}]/g, '');
 
-    // El campo de guía reemplaza {guia} en vivo dentro del mensaje, en vez
-    // de obligar al admin a encontrar y reescribir el placeholder a mano
-    // (eso era lo que dejaba llaves sueltas cuando escribía adentro).
+    // El campo de guía cambia en vivo lo que está entre las marcas (ver MARCA_GUIA), en vez
+    // de obligar al admin a encontrar y reescribir el placeholder a mano. Lo que haya
+    // editado en el resto del mensaje se respeta.
     guiaInput.addEventListener('input', () => {
-      const anterior = guiaActual || '{guia}';
-      const nueva    = guiaInput.value.trim() || '{guia}';
-      ta.value    = ta.value.split(anterior).join(nueva);
-      guiaActual  = guiaInput.value.trim();
+      guiaActual = guiaInput.value.trim();
+      ta.value   = ta.value.replace(RE_GUIA, MARCA_GUIA + (guiaActual || '{guia}') + MARCA_GUIA);
       updateSendUrl();
     });
 
@@ -1831,8 +1837,7 @@
     // Vuelve a armar el mensaje de la pestaña activa con los datos de ahora (motivo, valor del
     // envío) y la guía ya escrita. Lo usan las pestañas y el campo "Valor del envío".
     const rearmar = () => {
-      ta.value = resolveMsg(getTemplate(estadoActivo), datos);
-      if (guiaActual) ta.value = ta.value.replace(/{guia}/g, guiaActual);
+      ta.value = ponerGuia(resolveMsg(getTemplate(estadoActivo), datos), guiaActual);
       updateSendUrl();
     };
 
@@ -1916,9 +1921,7 @@
         overlay.querySelectorAll('.wa-motivo-chip').forEach(c => c.classList.toggle('is-active', c === chip));
         tipoNovedad = op.tipo;
         datos = { ...datos, novedadMotivo: op.motivo, novedadPeticion: op.peticion };
-        ta.value = resolveMsg(getTemplate('novedad'), datos);
-        if (guiaActual) ta.value = ta.value.replace(/{guia}/g, guiaActual);
-        updateSendUrl();
+        rearmar();
       });
     });
 

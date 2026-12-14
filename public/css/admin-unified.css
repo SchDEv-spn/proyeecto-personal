@@ -1625,6 +1625,7 @@ body.sidebar-open .material-sidebar { transform: translateX(0); box-shadow: var(
 
 .wa-emoji-strip {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-2);
 }
 .wa-emoji-chip {

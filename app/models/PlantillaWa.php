@@ -43,8 +43,11 @@ class PlantillaWa extends Model
      *   (al dueño le enfriaba al cliente) y se agrega "pago_anticipado": para un cliente con
      *   devoluciones anteriores, pedirle el valor del envío por adelantado ({valor_envio}, lo
      *   escribe el admin en el selector, como la guía).
+     *   2026-12-14-2: íconos como guía visual (todos de Emoji 1.0 y sin selector de variante, ver
+     *   textos()), la guía sola en su línea sin "#" ni asteriscos para que el cliente la pueda
+     *   tocar y copiar, y solo "en_reparto" dice que el mensajero va a llamar.
      */
-    private const TEMPLATES_VERSION = '2026-12-14';
+    private const TEMPLATES_VERSION = '2026-12-14-2';
 
     /** Plantillas que existieron y ya no se ofrecen: se borran de la tabla al refrescar. */
     private const RETIRADAS = ['contactado'];
@@ -128,44 +131,45 @@ class PlantillaWa extends Model
 
     private static function textos(): array
     {
-        // Sólo se usan 4 emojis, todos de Emoji 1.0 (2015) y con render garantizado
-        // en cualquier versión de WhatsApp: 📦 ✅ 🙏 😊
+        // Íconos: solo emojis de Emoji 1.0 (2015) que no necesitan selector de variante
+        // (FE0F), así se ven igual en cualquier WhatsApp: 📦 ✅ 🙏 😊 🎉 🚚 📍 💵 ⏰ 📞 👇 🔎 📸.
+        // Nada de ☎️ ⚠️ ✔️ 🛡️: dependen del FE0F y en teléfonos viejos salen como símbolo plano.
+        // Cada ícono abre una línea con un dato (destino, pago, plazo) para leer de un vistazo.
         //
-        // El copy recuerda en cada etapa que el envío es gratis y que se paga
-        // contraentrega (los dos argumentos que ya usa la landing para generar
-        // confianza), y muestra el monto exacto a pagar en los estados donde
-        // el cliente está por recibir el pedido — para que nadie se sorprenda
-        // con el cobro y rechace el paquete.
+        // La guía va SOLA en su línea, sin "#" ni asteriscos: así WhatsApp la reconoce como
+        // número y el cliente la toca para copiarla y mostrarla en la oficina o rastrearla.
+        //
+        // Solo "en_reparto" dice que el mensajero va a llamar: es el único día en que pasa.
         return [
             'nuevo' => [
                 'Recibimos tu pedido',
-                "Hola {nombre} 😊 Recibimos tu pedido de *{producto}*.\n\nEl envío es gratis y pagas solo cuando {momento_pago}, sin adelantos.\n\nApenas salga te mandamos por aquí el número de guía. ¡Gracias por tu compra! 🙏",
+                "Hola {nombre} 😊 ¡Recibimos tu pedido de *{producto}*!\n\n🚚 El envío es gratis\n💵 Pagas solo cuando {momento_pago}, sin adelantos\n\nApenas salga te mandamos por aquí el número de guía. ¡Gracias por tu compra! 🙏",
             ],
             // No es un estado del pedido: se ofrece a clientes con devoluciones anteriores.
             // {valor_envio} lo escribe el admin en el selector, igual que la guía.
             'pago_anticipado' => [
                 'Pago del envío por adelantado',
-                "Hola {nombre} 😊 Recibimos tu pedido de *{producto}* y con gusto te lo enviamos.\n\nComo un envío anterior se nos devolvió, esta vez te pedimos pagar por adelantado solo el valor del envío: *{valor_envio}*.\n\nEl producto lo sigues pagando contraentrega: *{precio}* cuando {momento_pago}.\n\nSi estás de acuerdo, responde *SÍ* y te mandamos los datos para el pago. Apenas lo recibamos, despachamos tu pedido. 🙏",
+                "Hola {nombre} 😊 Recibimos tu pedido de *{producto}* y con gusto te lo enviamos.\n\nComo un envío anterior se nos devolvió, esta vez te pedimos pagar por adelantado solo el valor del envío:\n\n💵 Envío, por adelantado: *{valor_envio}*\n📦 Producto, contraentrega: *{precio}* cuando {momento_pago}\n\nSi estás de acuerdo, responde *SÍ* y te mandamos los datos para el pago. Apenas lo recibamos, despachamos tu pedido. 🙏",
             ],
             'confirmado' => [
                 'Pedido confirmado',
-                "¡Listo, {nombre}! ✅ Tu pedido de *{producto}* quedó confirmado.\n\nVa para *{municipio}*. Total a pagar {receptor_pago}: *{precio}*, sin cobros adicionales.\n\nSi el municipio no es el correcto, avísanos ya para corregirlo antes del envío. Cuando salga te mandamos el número de guía. 📦",
+                "¡Listo, {nombre}! ✅ Tu pedido de *{producto}* quedó confirmado.\n\n📍 Destino: *{municipio}*\n💵 Pagas {receptor_pago}: *{precio}*, sin cobros adicionales\n\nSi el municipio no es el correcto, avísanos ya para corregirlo antes del envío. Cuando salga te mandamos el número de guía. 📦",
             ],
             'enviado' => [
                 'Pedido despachado',
-                "¡{nombre}, tu pedido ya va en camino! 📦\n*{producto}* → {municipio}\n\n*Transportadora:* {transportadora}\n*Guía:* #{guia}\n*Rastreo:* {rastreo}\n\n{aviso_llegada}\n\nTen listo *{precio}* en efectivo para cuando {momento_pago}. Bendiciones 🙏",
+                "🎉 ¡{nombre}, tu pedido ya va en camino!\n\n📦 *{producto}*\n📍 Destino: {municipio}\n🚚 Transportadora: {transportadora}\n\nTu número de guía 👇\n{guia}\n\n🔎 Rastréalo aquí: {rastreo}\n\n{aviso_llegada}\n\n💵 Ten listo *{precio}* en efectivo para cuando {momento_pago}.\n\nBendiciones 🙏",
             ],
             'en_reparto' => [
                 'Hoy te lo llevan',
-                "¡{nombre}, hoy te entregan tu pedido de *{producto}*! 📦\n\nContesta el teléfono: el mensajero te va a llamar. Ten listo *{precio}* en efectivo, mejor si es el valor exacto.\n\nSi hoy no vas a estar, escríbenos ya y te ayudamos. 🙏",
+                "🚚 ¡{nombre}, hoy te entregan tu pedido de *{producto}*!\n\n📞 Contesta el teléfono: el mensajero te va a llamar.\n💵 Ten listo *{precio}* en efectivo, mejor si es el valor exacto.\n\nSi hoy no vas a estar, escríbenos ya y te ayudamos. 🙏",
             ],
             'en_oficina' => [
                 'Listo para recoger',
-                "¡{nombre}, tu pedido ya llegó! 📦\nTu *{producto}* te espera en la oficina de *{transportadora}* en {municipio}.\n\n{plazo}\n\nLleva:\n• Tu cédula\n• Guía #{guia}\n• *{precio}* en efectivo\n\n¡Te esperamos! 🙏",
+                "🎉 ¡{nombre}, tu pedido ya llegó!\n📍 Tu *{producto}* te espera en la oficina de *{transportadora}* en {municipio}.\n\n⏰ {plazo}\n\nLleva:\n• Tu cédula\n• *{precio}* en efectivo\n• Tu número de guía 👇\n{guia}\n\n¡Te esperamos! 🙏",
             ],
             'entregado' => [
                 '¿Cómo llegó todo?',
-                "Hola {nombre} 😊 ¿Cómo te fue con tu *{producto}*?\n\nSi todo llegó bien, nos alegraría mucho que nos mandes una foto. Y si algo no está bien, dinos: tienes *garantía de 1 año* por defectos de fabricación.\n\n¡Gracias por confiar en nosotros! 🙏",
+                "Hola {nombre} 😊 ¿Cómo te fue con tu *{producto}*?\n\n📸 Si todo llegó bien, nos alegraría mucho que nos mandes una foto.\n✅ Y si algo no está bien, dinos: tienes *garantía de 1 año* por defectos de fabricación.\n\n¡Gracias por confiar en nosotros! 🙏",
             ],
             'cancelado' => [
                 'Pedido cancelado',
@@ -173,11 +177,11 @@ class PlantillaWa extends Model
             ],
             'recordatorio_oficina' => [
                 'Recordatorio de recogida',
-                "Hola {nombre} 😊 Tu pedido de *{producto}* todavía está en la oficina de *{transportadora}* en {municipio}.\n\n{plazo} Si se devuelve, en tus próximos pedidos ya no tendrías envío gratis.\n\nLleva tu cédula, la guía #{guia} y *{precio}* en efectivo.\n\n¿Puedes pasar hoy o mañana? Respóndenos para saber. 🙏",
+                "Hola {nombre} 😊 Tu pedido de *{producto}* todavía está en la oficina de *{transportadora}* en {municipio}. 📍\n\n⏰ {plazo} Si se devuelve, en tus próximos pedidos ya no tendrías envío gratis.\n\nLleva tu cédula y *{precio}* en efectivo. Tu número de guía 👇\n{guia}\n\n¿Puedes pasar hoy o mañana? Respóndenos para saber. 🙏",
             ],
             'ultimo_aviso_oficina' => [
                 'Última oportunidad',
-                "{nombre}, este es el último aviso de tu pedido de *{producto}* 📦\n\n{plazo}\n\nNosotros ya pagamos el envío hasta {municipio}. Si se devuelve, perdemos los dos: tú tu pedido y nosotros el flete.\n\nLleva tu cédula, la guía #{guia} y *{precio}* en efectivo.\n\n¿Tuviste algún problema para ir? Cuéntanos y buscamos cómo ayudarte. 🙏",
+                "⏰ {nombre}, este es el último aviso de tu pedido de *{producto}*\n\n{plazo}\n\nNosotros ya pagamos el envío hasta {municipio}. Si se devuelve, perdemos los dos: tú tu pedido y nosotros el flete.\n\nLleva tu cédula y *{precio}* en efectivo. Tu número de guía 👇\n{guia}\n\n¿Tuviste algún problema para ir? Cuéntanos y buscamos cómo ayudarte. 🙏",
             ],
             'novedad' => [
                 'Novedad con la entrega',
