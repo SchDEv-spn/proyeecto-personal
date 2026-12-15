@@ -281,6 +281,57 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
     </div>
     <?php endif; ?>
 
+    <!-- ENVÍO EN DROPI: transportadora y oficina elegidas a mano -->
+    <?php
+      $_prodDropi = (int)((new Producto())->obtenerPorId((int)($pedido['producto_id'] ?? 0))['dropi_product_id'] ?? 0);
+      $_esOficina = ($pedido['tipo_entrega'] ?? '') === 'oficina';
+      $_transElegida = trim((string)($pedido['dropi_transportadora'] ?? ''));
+      $_ofiElegida = trim((string)($pedido['dropi_oficina'] ?? ''));
+    ?>
+    <?php if ($_prodDropi > 0 && empty($pedido['dropi_order_id'])): ?>
+    <div class="modal-section">
+      <p class="modal-section__head">Envío en Dropi</p>
+      <form class="js-envio-dropi envio-dropi" data-id="<?= (int)$pedido['id'] ?>" data-oficina="<?= $_esOficina ? '1' : '0' ?>">
+        <div class="envio-dropi__fila">
+          <label class="envio-dropi__label" for="envTrans<?= (int)$pedido['id'] ?>">Transportadora</label>
+          <div class="envio-dropi__control">
+            <select id="envTrans<?= (int)$pedido['id'] ?>" name="transportadora_id" class="form-input js-env-trans" data-actual="<?= (int)($pedido['dropi_transportadora_id'] ?? 0) ?>">
+              <option value="0"><?= $_esOficina ? 'Automática (Interrapidísimo, por ser a oficina)' : 'Automática (la escoge Dropi)' ?></option>
+              <?php if ($_transElegida !== ''): ?>
+                <option value="<?= (int)$pedido['dropi_transportadora_id'] ?>" selected><?= htmlspecialchars($_transElegida) ?></option>
+              <?php endif; ?>
+            </select>
+            <button type="button" class="btn-primary btn-primary--sm btn-primary--soft js-env-cotizar"><i class="fas fa-calculator" aria-hidden="true"></i> Cotizar precios</button>
+          </div>
+          <div class="envio-dropi__cotizacion js-env-cotizacion" hidden></div>
+        </div>
+        <?php if ($_esOficina): ?>
+        <div class="envio-dropi__fila">
+          <label class="envio-dropi__label" for="envOfi<?= (int)$pedido['id'] ?>">Oficina en <?= htmlspecialchars((string)($pedido['municipio'] ?? '')) ?></label>
+          <input id="envOfi<?= (int)$pedido['id'] ?>" type="text" name="oficina" class="form-input js-env-oficina" maxlength="150"
+                 value="<?= htmlspecialchars($_ofiElegida) ?>" placeholder="Pega la oficina tal como sale en Dropi" list="envOfiLista<?= (int)$pedido['id'] ?>" autocomplete="off">
+          <datalist id="envOfiLista<?= (int)$pedido['id'] ?>" class="js-env-oficinas-lista"></datalist>
+          <div class="envio-dropi__chips js-env-chips"></div>
+          <small class="envio-dropi__ayuda">Cópiala de la lista de Dropi (orden manual → dirección «RECLAMA EN OFICINA»), p. ej. <code>PTO/BARRANQUILLA/ATLA/COL/CL 110 25 07 R O</code>. Se recuerda para este municipio: si tiene 2 o más, los pedidos a oficina de aquí esperan a que elijas cuál antes de ir a Dropi.</small>
+        </div>
+        <?php endif; ?>
+        <div class="envio-dropi__acciones">
+          <button type="submit" class="btn-primary btn-primary--sm">Guardar envío</button>
+          <small class="envio-dropi__msg js-env-msg" role="status"></small>
+        </div>
+        <div class="js-env-enviar" data-dropi-badge></div>
+      </form>
+    </div>
+    <?php elseif (!empty($pedido['dropi_order_id']) && ($_transElegida !== '' || $_ofiElegida !== '')): ?>
+    <div class="modal-section">
+      <p class="modal-section__head">Envío en Dropi</p>
+      <p class="envio-dropi__resumen">
+        <?= $_transElegida !== '' ? 'Va por ' . htmlspecialchars($_transElegida) : 'Transportadora automática' ?>
+        <?= $_ofiElegida !== '' ? ' · oficina ' . htmlspecialchars($_ofiElegida) : '' ?>
+      </p>
+    </div>
+    <?php endif; ?>
+
     <!-- FINANCIERO -->
     <div class="modal-finance-strip">
       <div class="modal-finance-kpi">

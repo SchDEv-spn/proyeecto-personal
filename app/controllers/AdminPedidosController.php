@@ -797,34 +797,12 @@ class AdminPedidosController extends Controller
                     return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
                 }
 
-                // Mapa color => variation_id (solo tiene valores si el producto
-                // es VARIABLE en Dropi; se llena al importarlo o al editarlo).
-                $variacionesPorColor = [];
-                foreach ($productoModel->obtenerColoresConVariacionDropi((int)$pedido['producto_id']) as $c) {
-                    $variacionesPorColor[$c['color']] = $c['dropi_variation_id'] !== null ? (int)$c['dropi_variation_id'] : null;
+                $armado = $this->lineasDropi($pedido, $productoModel);
+                if (!$armado['ok']) {
+                    $pedidoModel->guardarDropiResultado($pedidoId, null, $armado['error']);
+                    return ['ok' => false, 'error' => $armado['error'], 'dropi_order_id' => null];
                 }
-                $esVariable = (bool)array_filter($variacionesPorColor, fn($v) => $v !== null);
-                $coloresPedido = (new PedidoColor())->obtenerPorPedido($pedidoId);
-
-                $lineas = [];
-                if ($esVariable) {
-                    if (empty($coloresPedido)) {
-                        $error = 'El producto tiene colores en Dropi pero el pedido no tiene colores registrados.';
-                        $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
-                        return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
-                    }
-                    foreach ($coloresPedido as $item) {
-                        $variationId = $variacionesPorColor[$item['color']] ?? null;
-                        if (empty($variationId)) {
-                            $error = "El color '{$item['color']}' no está unido a su variante de Dropi (edítalo en el producto).";
-                            $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
-                            return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
-                        }
-                        $lineas[] = ['variation_id' => $variationId, 'quantity' => (int)$item['cantidad']];
-                    }
-                } else {
-                    $lineas[] = ['variation_id' => null, 'quantity' => max(1, (int)($pedido['cantidad_total'] ?? 1))];
-                }
+                $lineas = $armado['lineas'];
 
                 $resultado = (new EnvioDropi())->enviar($pedido, $dropiProductId, $lineas, $forzar);
                 $pedidoModel->guardarDropiResultado($pedidoId, $resultado['dropi_order_id'], $resultado['error']);
@@ -845,5 +823,146 @@ class AdminPedidosController extends Controller
             }
             return ['ok' => false, 'error' => 'Error interno al sincronizar con Dropi.', 'dropi_order_id' => null];
         }
+    }
+
+    /**
+     * Una línea por color con su variante de Dropi (o una sola si el producto es
+     * SIMPLE en Dropi). @return array{ok: bool, lineas?: array, error?: string}
+     */
+    private function lineasDropi(array $pedido, Producto $productoModel): array
+    {
+        // Mapa color => variation_id (solo tiene valores si el producto es
+        // VARIABLE en Dropi; se llena al importarlo o al editarlo).
+        $variacionesPorColor = [];
+        foreach ($productoModel->obtenerColoresConVariacionDropi((int)$pedido['producto_id']) as $c) {
+            $variacionesPorColor[$c['color']] = $c['dropi_variation_id'] !== null ? (int)$c['dropi_variation_id'] : null;
+        }
+        $esVariable = (bool)array_filter($variacionesPorColor, fn($v) => $v !== null);
+        if (!$esVariable) {
+            return ['ok' => true, 'lineas' => [['variation_id' => null, 'quantity' => max(1, (int)($pedido['cantidad_total'] ?? 1))]]];
+        }
+        $coloresPedido = (new PedidoColor())->obtenerPorPedido((int)$pedido['id']);
+        if (empty($coloresPedido)) {
+            return ['ok' => false, 'error' => 'El producto tiene colores en Dropi pero el pedido no tiene colores registrados.'];
+        }
+        $lineas = [];
+        foreach ($coloresPedido as $item) {
+            $variationId = $variacionesPorColor[$item['color']] ?? null;
+            if (empty($variationId)) {
+                return ['ok' => false, 'error' => "El color '{$item['color']}' no está unido a su variante de Dropi (edítalo en el producto)."];
+            }
+            $lineas[] = ['variation_id' => $variationId, 'quantity' => (int)$item['cantidad']];
+        }
+        return ['ok' => true, 'lineas' => $lineas];
+    }
+
+    /** Pedido + su producto de Dropi, para las acciones de «Envío en Dropi». */
+    private function pedidoParaEnvio(int $id): array
+    {
+        $pedido = $id > 0 ? (new Pedido())->obtenerPorId($id) : null;
+        if (!$pedido) return ['error' => 'Pedido no encontrado.'];
+        $producto = (new Producto())->obtenerPorId((int)$pedido['producto_id']);
+        $dropiProductId = (int)($producto['dropi_product_id'] ?? 0);
+        if ($dropiProductId <= 0) return ['error' => 'El producto de este pedido no viene de Dropi.'];
+        return ['pedido' => $pedido, 'dropi_product_id' => $dropiProductId];
+    }
+
+    private function json(array $datos): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($datos, JSON_UNESCAPED_UNICODE);
+    }
+
+    /** GET: transportadoras de Dropi y oficinas conocidas del municipio del pedido. */
+    public function opcionesEnvio()
+    {
+        $this->requireLogin();
+        $p = $this->pedidoParaEnvio((int)($_GET['id'] ?? 0));
+        if (isset($p['error'])) { $this->json(['ok' => false, 'error' => $p['error']]); return; }
+        $pedido = $p['pedido'];
+        $envio = new EnvioDropi();
+        $this->json([
+            'ok'              => true,
+            'conectado'       => EnvioDropi::conectado(),
+            'transportadoras' => EnvioDropi::conectado() ? $envio->transportadoras(!empty($_GET['refrescar'])) : [],
+            'oficinas'        => EnvioDropi::oficinasDe((string)$pedido['municipio']),
+            'elegida'         => [
+                'transportadora_id' => (int)($pedido['dropi_transportadora_id'] ?? 0),
+                'transportadora'    => (string)($pedido['dropi_transportadora'] ?? ''),
+                'oficina'           => (string)($pedido['dropi_oficina'] ?? ''),
+            ],
+        ]);
+    }
+
+    /** POST: precio del envío por transportadora (quote_shipping). */
+    public function cotizarEnvio()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        $p = $this->pedidoParaEnvio((int)($_POST['id'] ?? 0));
+        if (isset($p['error'])) { $this->json(['ok' => false, 'error' => $p['error']]); return; }
+        $armado = $this->lineasDropi($p['pedido'], new Producto());
+        if (!$armado['ok']) { $this->json(['ok' => false, 'error' => $armado['error']]); return; }
+        try {
+            $this->json((new EnvioDropi())->cotizar($p['pedido'], $p['dropi_product_id'], $armado['lineas']));
+        } catch (Throwable $e) {
+            error_log('[Dropi] cotizar pedido: ' . $e->getMessage());
+            $this->json(['ok' => false, 'error' => 'No se pudo cotizar con Dropi.']);
+        }
+    }
+
+    /** POST: guarda la transportadora y la oficina elegidas (antes de crear la orden). */
+    public function guardarEnvio()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        $p = $this->pedidoParaEnvio((int)($_POST['id'] ?? 0));
+        if (isset($p['error'])) { $this->json(['ok' => false, 'error' => $p['error']]); return; }
+        $pedido = $p['pedido'];
+        if (!empty($pedido['dropi_order_id'])) {
+            $this->json(['ok' => false, 'error' => 'La orden ya está creada en Dropi: cámbiala allá.']);
+            return;
+        }
+        $transId = max(0, (int)($_POST['transportadora_id'] ?? 0));
+        $transNombre = trim((string)($_POST['transportadora'] ?? ''));
+        $oficina = trim(preg_replace('/\s+/', ' ', (string)($_POST['oficina'] ?? '')));
+        if ($transId > 0) {
+            // Solo una transportadora que Dropi de verdad tiene.
+            $valida = null;
+            foreach ((new EnvioDropi())->transportadoras() as $c) if ($c['id'] === $transId) $valida = $c;
+            if (!$valida) { $this->json(['ok' => false, 'error' => 'Esa transportadora no está en la lista de Dropi.']); return; }
+            $transNombre = $valida['nombre'];
+        }
+        $esOficina = ($pedido['tipo_entrega'] ?? '') === 'oficina';
+        (new Pedido())->guardarEnvioDropi((int)$pedido['id'], $transId ?: null, $transNombre, $esOficina ? $oficina : null);
+        if ($esOficina && $oficina !== '') EnvioDropi::recordarOficina((string)$pedido['municipio'], $oficina);
+
+        // Ya confirmado y esperando (p. ej. por la oficina): se ofrece mandarlo ya.
+        // Los retenidos por riesgo siguen con su propio botón «Ya pagó».
+        $err = (string)($pedido['dropi_sync_error'] ?? '');
+        $enviar = null;
+        if (($pedido['estado'] ?? '') === 'confirmado' && $err !== ''
+            && !str_starts_with($err, EnvioDropi::PREFIJO_RETENIDO) && !str_starts_with($err, EnvioDropi::PREFIJO_DUDA)) {
+            $enviar = ['forzar' => str_ends_with($err, EnvioDropi::MARCA_AUTORIZADO) ? 1 : 0];
+        }
+
+        $this->json([
+            'ok'       => true,
+            'enviar'   => $enviar,
+            'oficinas' => EnvioDropi::oficinasDe((string)$pedido['municipio']),
+            'mensaje'  => 'Guardado. ' . ($transId ? 'Irá por ' . $transNombre : 'Transportadora automática')
+                . ($esOficina && $oficina !== '' ? ' · oficina ' . $oficina : '') . '.',
+        ]);
+    }
+
+    /** POST: quita una oficina mal escrita de la lista del municipio. */
+    public function olvidarOficina()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        $p = $this->pedidoParaEnvio((int)($_POST['id'] ?? 0));
+        if (isset($p['error'])) { $this->json(['ok' => false, 'error' => $p['error']]); return; }
+        EnvioDropi::olvidarOficina((string)$p['pedido']['municipio'], (string)($_POST['oficina'] ?? ''));
+        $this->json(['ok' => true, 'oficinas' => EnvioDropi::oficinasDe((string)$p['pedido']['municipio'])]);
     }
 }

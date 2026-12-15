@@ -6859,3 +6859,26 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .mii-colores__fila .form-input { width: 80px; padding: 6px 10px; }
 .mii-colores__ayuda, .mii-colores__msg { font-size: var(--text-xs); color: var(--tx-muted); }
 .mii-colores__form .btn-primary { align-self: flex-start; }
+
+/* «Envío en Dropi» en el detalle del pedido: transportadora y oficina (2026-12-14) */
+.envio-dropi { display: flex; flex-direction: column; gap: var(--sp-3); }
+.envio-dropi__fila { display: flex; flex-direction: column; gap: var(--sp-1); }
+.envio-dropi__label { font-size: var(--text-xs); font-weight: 700; color: var(--tx-muted); text-transform: uppercase; letter-spacing: .03em; }
+.envio-dropi__control { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.envio-dropi__control select { flex: 1 1 220px; min-width: 0; }
+.envio-dropi__cotizacion { display: flex; flex-direction: column; gap: 6px; margin-top: var(--sp-1); }
+.envio-dropi__opcion { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); width: 100%; text-align: left;
+  padding: 8px var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface, #fff); font-size: var(--text-sm); cursor: pointer; }
+.envio-dropi__opcion:hover, .envio-dropi__opcion.is-elegida { border-color: var(--green-mid); background: var(--green-soft); }
+.envio-dropi__opcion small { color: var(--tx-muted); font-size: var(--text-xs); }
+.envio-dropi__opcion strong { white-space: nowrap; }
+.envio-dropi__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.envio-dropi__chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--surface, #fff); font-size: var(--text-xs); }
+.envio-dropi__chip button { border: 0; background: none; cursor: pointer; padding: 0 4px; font-size: var(--text-xs); color: inherit; }
+.envio-dropi__chip-usar { font-weight: 600; }
+.envio-dropi__chip-quitar { color: var(--tx-muted) !important; }
+.envio-dropi__ayuda, .envio-dropi__msg { font-size: var(--text-xs); color: var(--tx-muted); }
+.envio-dropi__acciones { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.envio-dropi__resumen { font-size: var(--text-sm); margin: 0; }
+.envio-dropi .dropi-badge__btn { margin-top: 0; }

@@ -351,6 +351,14 @@ function dropi_badge_html(int $pedidoId, $orderId, ?string $error): string
             . '<small class="dropi-badge__hint">Pídele el pago del envío (plantilla «Pago del envío por adelantado»).</small>'
             . $boton('Ya pagó: enviar a Dropi', 1, '¿Crear la orden en Dropi para este pedido? El cliente tiene pocas entregas.');
     }
+    if (str_starts_with($error, EnvioDropi::PREFIJO_OFICINA)) {
+        $autorizado = str_ends_with($error, EnvioDropi::MARCA_AUTORIZADO);
+        $dato = substr($error, strlen(EnvioDropi::PREFIJO_OFICINA));
+        if ($autorizado) $dato = substr($dato, 0, -strlen(EnvioDropi::MARCA_AUTORIZADO));
+        return '<small class="dropi-badge--retenido" title="' . $h($dato) . '"><i class="fas fa-building"></i> Falta elegir la oficina</small>'
+            . '<small class="dropi-badge__hint">' . $h($dato) . '</small>'
+            . $boton('Enviar a Dropi', $autorizado ? 1 : 0, '');
+    }
     if (str_starts_with($error, EnvioDropi::PREFIJO_DUDA)) {
         return '<small class="dropi-badge--error" title="' . $h($error) . '"><i class="fas fa-circle-question"></i> Dropi: revisar</small>'
             . $boton('Revisar y reintentar', 1, '');

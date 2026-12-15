@@ -1412,6 +1412,7 @@
         let texto = `${nombreDe(fila)}: ahora ${etiqueta(form, estado)}`;
         if (dropi?.dropi_order_id) texto += `. Orden Dropi #${dropi.dropi_order_id}`;
         else if (dropi?.retenido) texto += '. No se envió a Dropi: el cliente tiene pocas entregas';
+        else if (dropi?.falta_oficina) texto += '. Falta elegir la oficina para mandarlo a Dropi';
         else if (dropi?.error) texto += '. Dropi dio error: mira el aviso bajo el estado';
         // Desde «Confirmado» no se ofrece deshacer: la orden de Dropi ya no se echa para atrás aquí
         const sePuede = antes && antes !== estado && estado !== 'confirmado';
@@ -2321,6 +2322,9 @@ document.addEventListener('click', async (e) => {
     const d = await r.json();
     if (badge && typeof d.badge === 'string') badge.innerHTML = d.badge;
     else if (d.dropi?.error) { btn.disabled = false; btn.textContent = txt; window.alert(d.dropi.error); }
+    // Si se mandó desde el detalle, la fila de la tabla también se entera.
+    const fila = document.querySelector('tr[data-pedido-id="' + btn.dataset.dropiEnviar + '"] [data-dropi-badge]');
+    if (fila && fila !== badge && typeof d.badge === 'string') fila.innerHTML = d.badge;
   } catch (err) {
     btn.disabled = false;
     btn.textContent = txt;
@@ -2355,3 +2359,158 @@ document.addEventListener('submit', async (e) => {
     msg.textContent = 'Error de red. Intenta de nuevo.';
   }
 });
+
+// ── «Envío en Dropi» en el detalle: transportadora, cotización y oficina ──
+
+(function () {
+  const baseUrl = () => (window.__BASE_URL__ || document.querySelector('form.status-form')?.action.replace(/\/AdminPedidos\/cambiarEstado.*$/, '') || '');
+  const fmt = (n) => '$' + Number(n).toLocaleString('es-CO');
+  const post = async (accion, datos) => {
+    datos.csrf_token = window.__CSRF__ || '';
+    const r = await fetch(baseUrl() + '/AdminPedidos/' + accion, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(datos),
+    });
+    return r.json();
+  };
+
+  function pintarOficinas(form, oficinas) {
+    const lista = form.querySelector('.js-env-oficinas-lista');
+    const chips = form.querySelector('.js-env-chips');
+    if (!lista || !chips) return;
+    lista.innerHTML = '';
+    chips.innerHTML = '';
+    oficinas.forEach((o) => {
+      const opt = document.createElement('option');
+      opt.value = o;
+      lista.appendChild(opt);
+      const chip = document.createElement('span');
+      chip.className = 'envio-dropi__chip';
+      const usar = document.createElement('button');
+      usar.type = 'button'; usar.className = 'envio-dropi__chip-usar'; usar.textContent = o; usar.title = 'Usar esta oficina';
+      usar.addEventListener('click', () => { form.querySelector('.js-env-oficina').value = o; });
+      const quitar = document.createElement('button');
+      quitar.type = 'button'; quitar.className = 'envio-dropi__chip-quitar'; quitar.textContent = '×'; quitar.title = 'Quitar de la lista';
+      quitar.setAttribute('aria-label', 'Quitar ' + o + ' de la lista');
+      quitar.addEventListener('click', async () => {
+        if (!window.confirm('¿Quitar «' + o + '» de las oficinas guardadas?')) return;
+        const d = await post('olvidarOficina', { id: form.dataset.id, oficina: o });
+        if (d.ok) pintarOficinas(form, d.oficinas || []);
+      });
+      chip.append(usar, quitar);
+      chips.appendChild(chip);
+    });
+  }
+
+  async function cargar(form) {
+    if (form.dataset.cargado) return;
+    form.dataset.cargado = '1';
+    try {
+      const r = await fetch(baseUrl() + '/AdminPedidos/opcionesEnvio?id=' + encodeURIComponent(form.dataset.id));
+      const d = await r.json();
+      if (!d.ok) { form.querySelector('.js-env-msg').textContent = d.error || ''; return; }
+      const sel = form.querySelector('.js-env-trans');
+      const actual = String(d.elegida?.transportadora_id || 0);
+      [...sel.options].forEach((o) => { if (o.value !== '0') o.remove(); });
+      (d.transportadoras || []).forEach((t) => {
+        const o = document.createElement('option');
+        o.value = t.id; o.textContent = t.nombre;
+        sel.appendChild(o);
+      });
+      if (actual !== '0' && ![...sel.options].some((o) => o.value === actual)) {
+        const o = document.createElement('option');
+        o.value = actual; o.textContent = d.elegida.transportadora || ('Transportadora ' + actual);
+        sel.appendChild(o);
+      }
+      sel.value = actual;
+      if (!d.conectado) form.querySelector('.js-env-msg').textContent = 'Dropi no está conectado: conéctalo en Seguimiento para ver las transportadoras.';
+      pintarOficinas(form, d.oficinas || []);
+    } catch (e) {
+      delete form.dataset.cargado;
+    }
+  }
+
+  // El detalle llega por Ajax: se carga cuando aparece el formulario.
+  new MutationObserver(() => {
+    document.querySelectorAll('.js-envio-dropi:not([data-cargado])').forEach(cargar);
+  }).observe(document.body, { childList: true, subtree: true });
+  document.querySelectorAll('.js-envio-dropi').forEach(cargar);
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.js-env-cotizar');
+    if (!btn) return;
+    const form = btn.closest('.js-envio-dropi');
+    const caja = form.querySelector('.js-env-cotizacion');
+    const sel = form.querySelector('.js-env-trans');
+    caja.hidden = false;
+    caja.textContent = 'Preguntando precios a Dropi…';
+    btn.disabled = true;
+    try {
+      const d = await post('cotizarEnvio', { id: form.dataset.id });
+      caja.innerHTML = '';
+      if (!d.ok) { caja.textContent = d.error || 'No se pudo cotizar.'; return; }
+      d.opciones.forEach((op) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'envio-dropi__opcion' + (String(op.id) === sel.value ? ' is-elegida' : '');
+        const izq = document.createElement('span');
+        izq.textContent = op.nombre;
+        const extra = [op.servicio, op.trayecto].filter(Boolean).join(' · ');
+        if (extra) { const s = document.createElement('small'); s.textContent = ' ' + extra; izq.appendChild(s); }
+        const der = document.createElement('strong');
+        der.textContent = op.costo != null ? fmt(op.costo) : '—';
+        b.append(izq, der);
+        b.addEventListener('click', () => {
+          if (!op.id) return;
+          if (![...sel.options].some((o) => o.value === String(op.id))) {
+            const o = document.createElement('option'); o.value = op.id; o.textContent = op.nombre; sel.appendChild(o);
+          }
+          sel.value = String(op.id);
+          caja.querySelectorAll('.envio-dropi__opcion').forEach((x) => x.classList.toggle('is-elegida', x === b));
+        });
+        caja.appendChild(b);
+      });
+      const nota = document.createElement('small');
+      nota.className = 'envio-dropi__ayuda';
+      nota.textContent = 'Toca una para elegirla y luego «Guardar envío».';
+      caja.appendChild(nota);
+    } catch (err) {
+      caja.textContent = 'Error de red. Intenta de nuevo.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest('.js-envio-dropi');
+    if (!form) return;
+    e.preventDefault();
+    const msg = form.querySelector('.js-env-msg');
+    const sel = form.querySelector('.js-env-trans');
+    const ofi = form.querySelector('.js-env-oficina');
+    msg.textContent = 'Guardando…';
+    try {
+      const d = await post('guardarEnvio', {
+        id: form.dataset.id,
+        transportadora_id: sel.value,
+        transportadora: sel.options[sel.selectedIndex]?.textContent || '',
+        oficina: ofi ? ofi.value : '',
+      });
+      if (!d.ok) { msg.textContent = d.error || 'No se pudo guardar.'; return; }
+      msg.textContent = d.mensaje || 'Guardado.';
+      if (ofi) pintarOficinas(form, d.oficinas || []);
+      const zona = form.querySelector('.js-env-enviar');
+      zona.innerHTML = '';
+      if (d.enviar) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dropi-badge__btn';
+        b.dataset.dropiEnviar = form.dataset.id;
+        b.dataset.forzar = String(d.enviar.forzar || 0);
+        b.textContent = 'Enviar a Dropi ahora';
+        zona.appendChild(b);
+      }
+    } catch (err) {
+      msg.textContent = 'Error de red. Intenta de nuevo.';
+    }
+  });
+})();

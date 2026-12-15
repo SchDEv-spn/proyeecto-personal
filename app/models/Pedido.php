@@ -25,6 +25,10 @@ class Pedido extends Model
         $cols = [
             'numero_guia'           => 'VARCHAR(50) NULL',
             'notificado_oficina_at' => 'TIMESTAMP NULL',
+            // Envío en Dropi elegido a mano (null = automático).
+            'dropi_transportadora_id' => 'INT NULL',
+            'dropi_transportadora'    => 'VARCHAR(80) NULL',
+            'dropi_oficina'           => 'VARCHAR(150) NULL',
         ];
         foreach ($cols as $col => $def) {
             try {
@@ -362,6 +366,22 @@ class Pedido extends Model
     {
         $stmt = $this->db->prepare("UPDATE pedidos SET dropi_syncing = 0 WHERE id = :id");
         $stmt->execute([':id' => $id]);
+    }
+
+    /** Transportadora y oficina elegidas para la orden de Dropi (solo si aún no se creó). */
+    public function guardarEnvioDropi(int $id, ?int $transportadoraId, ?string $transportadora, ?string $oficina): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE pedidos SET dropi_transportadora_id = :tid, dropi_transportadora = :tn, dropi_oficina = :of
+             WHERE id = :id AND dropi_order_id IS NULL"
+        );
+        $stmt->execute([
+            ':tid' => $transportadoraId ?: null,
+            ':tn'  => $transportadoraId ? mb_substr((string)$transportadora, 0, 80) : null,
+            ':of'  => ($oficina !== null && trim($oficina) !== '') ? mb_substr(trim($oficina), 0, 150) : null,
+            ':id'  => $id,
+        ]);
+        return true;
     }
 
     public function guardarDropiResultado(int $id, ?int $dropiOrderId, ?string $error): bool

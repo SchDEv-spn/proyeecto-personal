@@ -28,6 +28,16 @@ class EnvioDropi
     /** Prefijo de un error en que no se sabe si la orden quedó creada. */
     public const PREFIJO_DUDA = 'VERIFICAR: ';
 
+    /** Prefijo de un pedido a oficina que espera a que se elija cuál oficina. */
+    public const PREFIJO_OFICINA = 'OFICINA: ';
+
+    /** Marca, al final del error de oficina, que el admin ya había autorizado el envío. */
+    public const MARCA_AUTORIZADO = ' (ya autorizado)';
+
+    /** app_settings: oficinas conocidas por municipio y caché de transportadoras. */
+    private const CLAVE_OFICINAS = 'dropi_oficinas';
+    private const CLAVE_TRANSPORTADORAS = 'dropi_transportadoras_cache';
+
     private DropiMcpCliente $mcp;
 
     public static function conectado(): bool
@@ -46,9 +56,21 @@ class EnvioDropi
      */
     public function enviar(array $pedido, int $dropiProductId, array $lineas, bool $forzar = false): array
     {
-        $t = (new DropiMcpAuth())->tokenVigente();
-        if (empty($t['ok'])) return $this->fallo($t['error'] ?? 'Dropi no está conectado: conéctalo en Seguimiento.');
-        $this->mcp = new DropiMcpCliente($t['token']);
+        // 0) A oficina en un municipio con varias oficinas: no se adivina cuál.
+        $esOficina = ($pedido['tipo_entrega'] ?? '') === 'oficina';
+        $oficina = trim((string)($pedido['dropi_oficina'] ?? ''));
+        if ($esOficina && $oficina === '') {
+            $conocidas = self::oficinasDe((string)($pedido['municipio'] ?? ''));
+            if (count($conocidas) >= 2) {
+                return [
+                    'ok' => false, 'dropi_order_id' => null, 'falta_oficina' => true,
+                    'error' => self::PREFIJO_OFICINA . ($pedido['municipio'] ?? '') . ' tiene ' . count($conocidas)
+                        . ' oficinas: elige a cuál va en «Envío en Dropi» del pedido.' . ($forzar ? self::MARCA_AUTORIZADO : ''),
+                ];
+            }
+        }
+
+        if (!$this->conectar()) return $this->fallo('Dropi no está conectado: conéctalo en Seguimiento.');
 
         $telefono = preg_replace('/\D+/', '', (string)($pedido['telefono'] ?? ''));
         if (strlen($telefono) === 12 && str_starts_with($telefono, '57')) $telefono = substr($telefono, 2);
@@ -102,13 +124,27 @@ class EnvioDropi
         ];
         if (!empty($destino['zip'])) $args['zip_code'] = $destino['zip'];
 
-        $nota = trim((string)($pedido['nota_entrega'] ?? ''));
-        if (($pedido['tipo_entrega'] ?? '') === 'oficina') {
-            $args['dir'] = 'Recoge en oficina de Interrapidísimo - ' . $destino['ciudad'];
+        // Transportadora: la que el admin eligió en el pedido; si no, a oficina va
+        // por Interrapidísimo y a domicilio la escoge Dropi.
+        $transId = (int)($pedido['dropi_transportadora_id'] ?? 0);
+        $transNombre = trim((string)($pedido['dropi_transportadora'] ?? ''));
+        if ($transId > 0) {
+            $args['distribution_company_id'] = $transId;
+        } elseif ($esOficina) {
             $inter = $this->transportadora('INTER');
             if ($inter) $args['distribution_company_id'] = $inter;
+            $transNombre = '';
+        }
+
+        $nota = trim((string)($pedido['nota_entrega'] ?? ''));
+        if ($esOficina) {
+            $empresa = $transNombre !== '' ? self::nombreBonito($transNombre) : 'Interrapidísimo';
+            // Igual que en la orden manual de Dropi: la dirección es «RECLAMA EN OFICINA»
+            // y la oficina va con el texto exacto de su lista (p. ej.
+            // «PTO/BARRANQUILLA/ATLA/COL/CL 110 25 07 R O»), que el admin copia de Dropi.
+            $args['dir'] = mb_substr('RECLAMA EN OFICINA' . ($oficina !== '' ? ' - ' . $oficina : ''), 0, 250);
             // Las notas de Dropi las lee el proveedor, no el mensajero.
-            $notaProveedor = 'Entrega en oficina de Interrapidísimo.';
+            $notaProveedor = 'Entrega en oficina de ' . $empresa . ($oficina !== '' ? ' (' . $oficina . ')' : '') . '.';
         } else {
             $args['dir'] = trim((string)($pedido['direccion'] ?? '')) ?: ('Centro - ' . $destino['ciudad']);
             // La «nota al mensajero» (p. ej. «frente a la iglesia») va pegada a la dirección:
@@ -240,18 +276,143 @@ class EnvioDropi
             'ciudad'       => (string)$elegida['name'],
             'departamento' => $depDropi !== '' ? $depDropi : $departamento,
             'zip'          => trim((string)($elegida['zip_code'] ?? '')),
+            'id'           => (int)($elegida['id'] ?? 0),
+            'dane'         => trim((string)($elegida['cod_dane'] ?? ($elegida['dane_code'] ?? ''))),
         ];
+    }
+
+    private function conectar(): bool
+    {
+        if (isset($this->mcp)) return true;
+        $t = (new DropiMcpAuth())->tokenVigente();
+        if (empty($t['ok'])) return false;
+        $this->mcp = new DropiMcpCliente($t['token']);
+        return true;
     }
 
     /** Id de la transportadora cuyo nombre contiene $texto (p. ej. INTER → Interrapidísimo). */
     private function transportadora(string $texto): ?int
     {
-        $r = $this->mcp->llamar('list_carriers', []);
-        if (!$r['ok']) return null;
-        foreach (self::lista((array)($r['datos'] ?? [])) as $c) {
-            if (isset($c['id']) && stripos(self::norm((string)($c['name'] ?? '')), strtolower($texto)) !== false) return (int)$c['id'];
+        foreach ($this->transportadoras() as $c) {
+            if (stripos(self::norm($c['nombre']), strtolower($texto)) !== false) return $c['id'];
         }
         return null;
+    }
+
+    /**
+     * Transportadoras de Dropi [['id' => int, 'nombre' => string], …], guardadas un día
+     * en app_settings para no preguntar cada vez.
+     */
+    public function transportadoras(bool $refrescar = false): array
+    {
+        $ajustes = new AppSettings();
+        $cache = json_decode((string)$ajustes->get(self::CLAVE_TRANSPORTADORAS, ''), true);
+        if (!$refrescar && is_array($cache) && !empty($cache['lista']) && (time() - (int)($cache['at'] ?? 0)) < 86400) {
+            return $cache['lista'];
+        }
+        if (!$this->conectar()) return is_array($cache) ? (array)($cache['lista'] ?? []) : [];
+        $r = $this->mcp->llamar('list_carriers', []);
+        if (!$r['ok']) return is_array($cache) ? (array)($cache['lista'] ?? []) : [];
+        $lista = [];
+        foreach (self::lista((array)($r['datos'] ?? [])) as $c) {
+            $nombre = trim((string)($c['name'] ?? ($c['nombre'] ?? '')));
+            if (!isset($c['id']) || $nombre === '') continue;
+            $lista[] = ['id' => (int)$c['id'], 'nombre' => self::nombreBonito($nombre)];
+        }
+        if ($lista) $ajustes->set(self::CLAVE_TRANSPORTADORAS, json_encode(['at' => time(), 'lista' => $lista], JSON_UNESCAPED_UNICODE));
+        return $lista;
+    }
+
+    /**
+     * Precio del envío por transportadora (quote_shipping) para este pedido.
+     * @return array{ok: bool, opciones?: array, error?: string, crudo?: mixed}
+     */
+    public function cotizar(array $pedido, int $dropiProductId, array $lineas): array
+    {
+        if (!$this->conectar()) return ['ok' => false, 'error' => 'Dropi no está conectado: conéctalo en Seguimiento.'];
+        $destino = $this->destino((string)($pedido['departamento'] ?? ''), (string)($pedido['municipio'] ?? ''));
+        if (!$destino['ok']) return ['ok' => false, 'error' => $destino['error']];
+        if ($destino['id'] <= 0 || $destino['dane'] === '') {
+            return ['ok' => false, 'error' => 'Dropi no dio el código del municipio para cotizar.'];
+        }
+
+        $cantidad = max(1, (int)($pedido['cantidad_total'] ?? 1));
+        $precioUnidad = (int)round((float)($pedido['precio_total'] ?? 0) / $cantidad);
+        $productos = [];
+        foreach ($lineas as $l) {
+            $item = ['id' => $dropiProductId, 'type' => !empty($l['variation_id']) ? 'VARIABLE' : 'SIMPLE',
+                     'quantity' => max(1, (int)$l['quantity']), 'price' => $precioUnidad];
+            if (!empty($l['variation_id'])) $item['variation_id'] = (int)$l['variation_id'];
+            $productos[] = $item;
+        }
+
+        $r = $this->mcp->llamar('quote_shipping', [
+            'destination_city' => ['id' => $destino['id'], 'dane_code' => $destino['dane'], 'zip_code' => $destino['zip'] !== '' ? $destino['zip'] : null],
+            'products'         => $productos,
+            'cash_on_delivery' => true,
+        ]);
+        if (!$r['ok']) return ['ok' => false, 'error' => 'Dropi no pudo cotizar: ' . mb_substr((string)$r['error'], 0, 160)];
+
+        $nombres = [];
+        foreach ($this->transportadoras() as $c) $nombres[$c['id']] = $c['nombre'];
+
+        $opciones = [];
+        foreach (self::lista((array)($r['datos'] ?? [])) as $o) {
+            $id = (int)self::buscar($o, ['distribution_company_id', 'carrier_id', 'company_id', 'transportadora_id', 'distribution_company', 'carrier', 'id'], 'id');
+            $nombre = trim((string)self::buscar($o, ['distribution_company_name', 'carrier_name', 'carrier', 'company', 'transportadora', 'name', 'nombre']));
+            if ($nombre === '' && $id > 0) $nombre = $nombres[$id] ?? '';
+            if ($id <= 0 && $nombre !== '') {
+                foreach ($nombres as $cid => $cn) if (self::norm($cn) === self::norm($nombre)) { $id = $cid; break; }
+            }
+            $costo = self::buscar($o, ['shipping_cost', 'total_shipping_cost', 'cost', 'price', 'total', 'valor']);
+            if ($nombre === '' && $costo === null) continue;
+            $opciones[] = [
+                'id'       => $id,
+                'nombre'   => $nombre !== '' ? self::nombreBonito($nombre) : 'Transportadora ' . $id,
+                'costo'    => $costo !== null ? (int)round((float)preg_replace('/[^\d.]/', '', (string)$costo)) : null,
+                'servicio' => trim((string)self::buscar($o, ['service', 'servicio'])),
+                'trayecto' => trim((string)self::buscar($o, ['trajectory', 'trayecto'])),
+            ];
+        }
+        usort($opciones, fn($a, $b) => ($a['costo'] ?? PHP_INT_MAX) <=> ($b['costo'] ?? PHP_INT_MAX));
+        if (!$opciones) return ['ok' => false, 'error' => 'Dropi respondió pero no se entendieron las opciones.', 'crudo' => $r['datos'] ?? null];
+        return ['ok' => true, 'opciones' => $opciones, 'ciudad' => $destino['ciudad']];
+    }
+
+    // ── oficinas conocidas por municipio ─────────────────────────────────────
+
+    /** Oficinas que el admin ya escribió para este municipio. */
+    public static function oficinasDe(string $municipio): array
+    {
+        $todas = json_decode((string)(new AppSettings())->get(self::CLAVE_OFICINAS, ''), true);
+        $clave = self::norm($municipio);
+        return ($clave !== '' && is_array($todas) && isset($todas[$clave])) ? array_values((array)$todas[$clave]) : [];
+    }
+
+    public static function recordarOficina(string $municipio, string $oficina): void
+    {
+        self::cambiarOficinas($municipio, function (array $l) use ($oficina) {
+            foreach ($l as $o) if (self::norm($o) === self::norm($oficina)) return $l;
+            $l[] = $oficina;
+            return $l;
+        });
+    }
+
+    public static function olvidarOficina(string $municipio, string $oficina): void
+    {
+        self::cambiarOficinas($municipio, fn(array $l) => array_values(array_filter($l, fn($o) => self::norm($o) !== self::norm($oficina))));
+    }
+
+    private static function cambiarOficinas(string $municipio, callable $cambio): void
+    {
+        $clave = self::norm($municipio);
+        if ($clave === '') return;
+        $ajustes = new AppSettings();
+        $todas = json_decode((string)$ajustes->get(self::CLAVE_OFICINAS, ''), true);
+        if (!is_array($todas)) $todas = [];
+        $lista = array_slice($cambio((array)($todas[$clave] ?? [])), 0, 30);
+        if ($lista) $todas[$clave] = $lista; else unset($todas[$clave]);
+        $ajustes->set(self::CLAVE_OFICINAS, json_encode($todas, JSON_UNESCAPED_UNICODE));
     }
 
     /** Orden ya creada para este pedido (por shop_order_id o por teléfono), últimos 3 días. */
@@ -322,6 +483,33 @@ class EnvioDropi
     private static function fmt(float $n): string
     {
         return rtrim(rtrim(number_format($n, 1, ',', ''), '0'), ',');
+    }
+
+    /**
+     * Primer valor escalar bajo alguna de esas claves. Si la clave trae un objeto
+     * (p. ej. carrier: {id, name}), se toma su campo $sub. También mira un nivel adentro.
+     */
+    private static function buscar(array $o, array $claves, string $sub = 'name')
+    {
+        foreach ($claves as $k) {
+            if (!isset($o[$k])) continue;
+            if (is_scalar($o[$k]) && $o[$k] !== '') return $o[$k];
+            if (is_array($o[$k]) && isset($o[$k][$sub]) && is_scalar($o[$k][$sub])) return $o[$k][$sub];
+        }
+        foreach ($o as $v) {
+            if (is_array($v) && $v && array_keys($v) !== range(0, count($v) - 1)) {
+                foreach ($claves as $k) {
+                    if (isset($v[$k]) && is_scalar($v[$k]) && $v[$k] !== '') return $v[$k];
+                }
+            }
+        }
+        return null;
+    }
+
+    /** «INTERRAPIDISIMO» → «Interrapidisimo». */
+    private static function nombreBonito(string $s): string
+    {
+        return mb_strtoupper($s) === $s ? mb_convert_case(mb_strtolower($s), MB_CASE_TITLE) : $s;
     }
 
     private static function sinTildes(string $s): string
