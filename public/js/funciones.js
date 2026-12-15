@@ -2424,6 +2424,8 @@ document.addEventListener('submit', async (e) => {
       sel.value = actual;
       if (!d.conectado) form.querySelector('.js-env-msg').textContent = 'Dropi no está conectado: conéctalo en Seguimiento para ver las transportadoras.';
       pintarOficinas(form, d.oficinas || []);
+      // Pedidos que aún no salen: los precios se piden solos al abrir el detalle.
+      if (d.conectado && form.dataset.cotizar === '1') cotizar(form);
     } catch (e) {
       delete form.dataset.cargado;
     }
@@ -2435,10 +2437,14 @@ document.addEventListener('submit', async (e) => {
   }).observe(document.body, { childList: true, subtree: true });
   document.querySelectorAll('.js-envio-dropi').forEach(cargar);
 
-  document.addEventListener('click', async (e) => {
+  document.addEventListener('click', (e) => {
     const btn = e.target.closest('.js-env-cotizar');
-    if (!btn) return;
-    const form = btn.closest('.js-envio-dropi');
+    if (btn) cotizar(btn.closest('.js-envio-dropi'));
+  });
+
+  async function cotizar(form) {
+    const btn = form.querySelector('.js-env-cotizar');
+    if (btn.disabled) return;
     const caja = form.querySelector('.js-env-cotizacion');
     const sel = form.querySelector('.js-env-trans');
     caja.hidden = false;
@@ -2466,24 +2472,29 @@ document.addEventListener('submit', async (e) => {
           }
           sel.value = String(op.id);
           caja.querySelectorAll('.envio-dropi__opcion').forEach((x) => x.classList.toggle('is-elegida', x === b));
+          guardar(form); // se guarda sola: no hace falta «Guardar envío»
         });
         caja.appendChild(b);
       });
       const nota = document.createElement('small');
       nota.className = 'envio-dropi__ayuda';
-      nota.textContent = 'Toca una para elegirla y luego «Guardar envío».';
+      nota.textContent = 'Toca una para elegirla: queda guardada. Luego confirma el pedido y sale por esa.';
       caja.appendChild(nota);
     } catch (err) {
       caja.textContent = 'Error de red. Intenta de nuevo.';
     } finally {
       btn.disabled = false;
     }
-  });
+  }
 
-  document.addEventListener('submit', async (e) => {
+  document.addEventListener('submit', (e) => {
     const form = e.target.closest('.js-envio-dropi');
     if (!form) return;
     e.preventDefault();
+    guardar(form);
+  });
+
+  async function guardar(form) {
     const msg = form.querySelector('.js-env-msg');
     const sel = form.querySelector('.js-env-trans');
     const ofi = form.querySelector('.js-env-oficina');
@@ -2512,5 +2523,5 @@ document.addEventListener('submit', async (e) => {
     } catch (err) {
       msg.textContent = 'Error de red. Intenta de nuevo.';
     }
-  });
+  }
 })();

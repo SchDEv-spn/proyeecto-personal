@@ -291,7 +291,8 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
     <?php if ($_prodDropi > 0 && empty($pedido['dropi_order_id'])): ?>
     <div class="modal-section">
       <p class="modal-section__head">Envío en Dropi</p>
-      <form class="js-envio-dropi envio-dropi" data-id="<?= (int)$pedido['id'] ?>" data-oficina="<?= $_esOficina ? '1' : '0' ?>">
+      <form class="js-envio-dropi envio-dropi" data-id="<?= (int)$pedido['id'] ?>" data-oficina="<?= $_esOficina ? '1' : '0' ?>"
+            data-cotizar="<?= in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true) ? '1' : '0' ?>">
         <div class="envio-dropi__fila">
           <label class="envio-dropi__label" for="envTrans<?= (int)$pedido['id'] ?>">Transportadora</label>
           <div class="envio-dropi__control">
