@@ -676,12 +676,29 @@ class AdminPedidosController extends Controller
                 'id'     => $id,
                 'estado' => $estado,
                 'dropi'  => $dropiResultado,
+                'badge'  => $dropiResultado !== null ? dropi_badge_html($id, $dropiResultado['dropi_order_id'] ?? null, $dropiResultado['error'] ?? null) : null,
             ]);
             return;
         }
 
         header("Location: " . BASE_URL . "/AdminPedidos/index");
         exit;
+    }
+
+    /** Botones del pedido: «Enviar a Dropi igual» (forzar=1) y «Reintentar». */
+    public function enviarDropi()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        $id = (int)($_POST['id'] ?? 0);
+        $res = $id > 0 ? $this->sincronizarDropi($id, !empty($_POST['forzar'])) : null;
+        $badge = $res !== null ? dropi_badge_html($id, $res['dropi_order_id'] ?? null, $res['error'] ?? null) : null;
+        echo json_encode(['ok' => true, 'id' => $id, 'badge' => $badge, 'dropi' => $res ?? ['ok' => false, 'error' => 'Este pedido no se puede enviar (ya tiene orden, está en proceso o su producto no viene de Dropi).', 'dropi_order_id' => null]], JSON_UNESCAPED_UNICODE);
     }
 
     public function contadores()
@@ -715,7 +732,11 @@ class AdminPedidosController extends Controller
      * Dropi). Devuelve ['ok' => bool, 'error' => ?string, 'dropi_order_id' => ?int]
      * cuando sí se intentó, para que la respuesta AJAX lo muestre.
      */
-    private function sincronizarDropi(int $pedidoId): ?array
+    /**
+     * Crea la orden en Dropi por el MCP (ver EnvioDropi). $forzar = el admin ya decidió
+     * enviarlo aunque el cliente tenga pocas entregas (p. ej. ya pagó el envío).
+     */
+    private function sincronizarDropi(int $pedidoId, bool $forzar = false): ?array
     {
         // Igual que la Conversions API: un pedido de prueba en local jamás
         // debe convertirse en un envío real a un proveedor.
@@ -744,113 +765,42 @@ class AdminPedidosController extends Controller
             if (!$pedidoModel->reclamarSincronizacionDropi($pedidoId)) return null;
 
             try {
-                $dropi = new Dropi();
-                if (!$dropi->configurado()) {
-                    $error = 'Falta configurar el token de Dropi (Productos → Importar de Dropi).';
-                    $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
-                    return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
-                }
-
-                $infoProducto = $dropi->obtenerProducto($dropiProductId);
-                if (!$infoProducto['ok']) {
-                    $pedidoModel->guardarDropiResultado($pedidoId, null, $infoProducto['error']);
-                    return ['ok' => false, 'error' => $infoProducto['error'], 'dropi_order_id' => null];
-                }
-                $dp = $infoProducto['producto'];
-
-                $supplierId = $dp['user_id'] ?? null;
-                if (empty($supplierId)) {
-                    $error = 'Dropi no devolvió el proveedor (user_id) del producto ' . $dropiProductId . '.';
+                if (!EnvioDropi::conectado()) {
+                    $error = 'Dropi no está conectado: conéctalo en Seguimiento («Conectar actualización automática»).';
                     $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
                     return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
                 }
 
                 // Mapa color => variation_id (solo tiene valores si el producto
-                // es VARIABLE en Dropi y el admin ya lo configuró en el editor).
+                // es VARIABLE en Dropi; se llena al importarlo o al editarlo).
                 $variacionesPorColor = [];
                 foreach ($productoModel->obtenerColoresConVariacionDropi((int)$pedido['producto_id']) as $c) {
                     $variacionesPorColor[$c['color']] = $c['dropi_variation_id'] !== null ? (int)$c['dropi_variation_id'] : null;
                 }
                 $esVariable = (bool)array_filter($variacionesPorColor, fn($v) => $v !== null);
+                $coloresPedido = (new PedidoColor())->obtenerPorPedido($pedidoId);
 
-                $pedidoColorModel = new PedidoColor();
-                $coloresPedido = $pedidoColorModel->obtenerPorPedido($pedidoId);
-
-                $cantidadTotal = max(1, (int)($pedido['cantidad_total'] ?? 1));
-                $precioTotal   = (float)($pedido['precio_total'] ?? 0);
-                $precioPorUnidad = $cantidadTotal > 0 ? round($precioTotal / $cantidadTotal, 2) : $precioTotal;
-
-                $baseItem = [
-                    'id'      => $dp['id'] ?? $dropiProductId,
-                    'name'    => $dp['name'] ?? ($producto['nombre'] ?? ''),
-                    'stock'   => (int)($dp['stock'] ?? 0),
-                    'type'    => $dp['type'] ?? ($esVariable ? 'VARIABLE' : 'SIMPLE'),
-                    'user_id' => $supplierId,
-                    'token'   => $dropi->token(), // el token ya resuelto (panel o .env), no getenv() directo
-                ];
-
-                $products = [];
-
+                $lineas = [];
                 if ($esVariable) {
                     if (empty($coloresPedido)) {
-                        $error = 'El producto es variable en Dropi pero el pedido no tiene colores registrados.';
+                        $error = 'El producto tiene colores en Dropi pero el pedido no tiene colores registrados.';
                         $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
                         return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
                     }
-
                     foreach ($coloresPedido as $item) {
-                        $color = $item['color'];
-                        $variationId = $variacionesPorColor[$color] ?? null;
+                        $variationId = $variacionesPorColor[$item['color']] ?? null;
                         if (empty($variationId)) {
-                            $error = "El color '{$color}' no tiene variation_id de Dropi configurado (edítalo en el producto).";
+                            $error = "El color '{$item['color']}' no está unido a su variante de Dropi (edítalo en el producto).";
                             $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
                             return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
                         }
-
-                        $products[] = array_merge($baseItem, [
-                            'variation_id' => $variationId,
-                            'quantity'     => (int)$item['cantidad'],
-                            'price'        => $precioPorUnidad,
-                        ]);
+                        $lineas[] = ['variation_id' => $variationId, 'quantity' => (int)$item['cantidad']];
                     }
                 } else {
-                    $products[] = array_merge($baseItem, [
-                        'quantity' => $cantidadTotal,
-                        'price'    => $precioPorUnidad,
-                    ]);
+                    $lineas[] = ['variation_id' => null, 'quantity' => max(1, (int)($pedido['cantidad_total'] ?? 1))];
                 }
 
-                $tipoEntrega = $pedido['tipo_entrega'] ?? '';
-                $direccion   = trim((string)($pedido['direccion'] ?? ''));
-                $notaEntrega = trim((string)($pedido['nota_entrega'] ?? ''));
-
-                $dir = $tipoEntrega === 'domicilio' && $direccion !== ''
-                    ? $direccion
-                    : 'Recoge en punto/oficina — ' . ($pedido['municipio'] ?? '');
-
-                $payload = [
-                    'total_order'                  => $precioTotal,
-                    'notes'                        => $notaEntrega,
-                    'name'                         => $pedido['nombre'] ?? '',
-                    'surname'                      => $pedido['apellidos'] ?? '',
-                    'dir'                          => $dir,
-                    'country'                      => 'Colombia',
-                    'state'                        => $pedido['departamento'] ?? '',
-                    'city'                         => $pedido['municipio'] ?? '',
-                    'phone'                        => $pedido['telefono'] ?? '',
-                    'client_email'                 => '',
-                    'payment_method_id'            => 1,
-                    'status'                       => 'PENDIENTE CONFIRMACION',
-                    'type'                         => 'FINAL_ORDER',
-                    'rate_type'                    => 'CON RECAUDO',
-                    'products'                     => $products,
-                    'calculate_costs_and_shiping'  => true,
-                    'supplier_id'                  => $supplierId,
-                    'shop_order_id'                => (string)$pedidoId,
-                    'create_product_if_not_exist'  => false,
-                ];
-
-                $resultado = $dropi->crearOrden($payload);
+                $resultado = (new EnvioDropi())->enviar($pedido, $dropiProductId, $lineas, $forzar);
                 $pedidoModel->guardarDropiResultado($pedidoId, $resultado['dropi_order_id'], $resultado['error']);
 
                 return $resultado;

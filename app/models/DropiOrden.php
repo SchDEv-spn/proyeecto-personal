@@ -920,6 +920,39 @@ class DropiOrden extends Model
      *               en_camino: int, entregados: int, devoluciones: int, costo_devoluciones: float,
      *               todas: int, primera_orden: ?string}
      */
+    /**
+     * Flete promedio real que cobra Dropi por pedido (últimos 120 días, solo órdenes
+     * con flete > 0), para sugerir el «Costo de envío (interno)» del producto.
+     * Primero el de ese producto (desde 5 pedidos); si no alcanza, el de todos.
+     *
+     * @return array{valor: int, pedidos: int, de_producto: bool}|null  null si no hay datos
+     */
+    public function fletePromedio(int $productoId = 0): ?array
+    {
+        try {
+            if ($productoId > 0) {
+                $st = $this->db->prepare("
+                    SELECT AVG(o.flete) AS prom, COUNT(*) AS n FROM dropi_ordenes o
+                    WHERE o.flete > 0 AND o.fecha_pedido >= NOW() - INTERVAL 120 DAY
+                      AND EXISTS (SELECT 1 FROM dropi_orden_lineas l WHERE l.orden_id = o.id AND l.producto_id = :pid)");
+                $st->execute([':pid' => $productoId]);
+                $r = $st->fetch(PDO::FETCH_ASSOC);
+                if ((int)($r['n'] ?? 0) >= 5) {
+                    return ['valor' => (int)(round((float)$r['prom'] / 100) * 100), 'pedidos' => (int)$r['n'], 'de_producto' => true];
+                }
+            }
+            $r = $this->db->query("
+                SELECT AVG(flete) AS prom, COUNT(*) AS n FROM dropi_ordenes
+                WHERE flete > 0 AND fecha_pedido >= NOW() - INTERVAL 120 DAY")->fetch(PDO::FETCH_ASSOC);
+            if ((int)($r['n'] ?? 0) >= 5) {
+                return ['valor' => (int)(round((float)$r['prom'] / 100) * 100), 'pedidos' => (int)$r['n'], 'de_producto' => false];
+            }
+        } catch (\Throwable $e) {
+            // Sin tablas de Dropi todavía: no hay sugerencia.
+        }
+        return null;
+    }
+
     public function contadores(): array
     {
         $corte = $this->corteVigente();

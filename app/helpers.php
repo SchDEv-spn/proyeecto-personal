@@ -328,3 +328,33 @@ function riesgo_cliente_chip(?array $riesgo): string
         . '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i> '
         . htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo), ENT_QUOTES, 'UTF-8') . '</small>';
 }
+
+/**
+ * Aviso de Dropi bajo el estado del pedido: orden creada, retenido por pocas
+ * entregas (con «Ya pagó: enviar a Dropi»), en duda o con error (con «Reintentar»).
+ * Lo pintan la tabla y las respuestas Ajax, para que se vea igual en los dos.
+ */
+function dropi_badge_html(int $pedidoId, $orderId, ?string $error): string
+{
+    $h = fn($t) => htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8');
+    if (!empty($orderId)) {
+        return '<small class="dropi-badge--ok" title="Orden creada en Dropi"><i class="fas fa-check-circle"></i> Dropi #' . $h($orderId) . '</small>';
+    }
+    $error = trim((string)$error);
+    if ($error === '') return '';
+    $boton = fn($txt, $forzar, $confirmar) => '<button type="button" class="dropi-badge__btn" data-dropi-enviar="' . $pedidoId . '" data-forzar="' . $forzar . '"'
+        . ($confirmar !== '' ? ' data-confirmar="' . $h($confirmar) . '"' : '') . '>' . $h($txt) . '</button>';
+
+    if (str_starts_with($error, EnvioDropi::PREFIJO_RETENIDO)) {
+        $dato = substr($error, strlen(EnvioDropi::PREFIJO_RETENIDO));
+        return '<small class="dropi-badge--retenido" title="' . $h($dato) . '"><i class="fas fa-hand"></i> No enviado: ' . $h($dato) . '</small>'
+            . '<small class="dropi-badge__hint">Pídele el pago del envío (plantilla «Pago del envío por adelantado»).</small>'
+            . $boton('Ya pagó: enviar a Dropi', 1, '¿Crear la orden en Dropi para este pedido? El cliente tiene pocas entregas.');
+    }
+    if (str_starts_with($error, EnvioDropi::PREFIJO_DUDA)) {
+        return '<small class="dropi-badge--error" title="' . $h($error) . '"><i class="fas fa-circle-question"></i> Dropi: revisar</small>'
+            . $boton('Revisar y reintentar', 1, '');
+    }
+    return '<small class="dropi-badge--error" title="' . $h($error) . '"><i class="fas fa-triangle-exclamation"></i> Dropi: ' . $h(mb_strimwidth($error, 0, 70, '…')) . '</small>'
+        . $boton('Reintentar', 0, '');
+}

@@ -84,17 +84,7 @@ $_tzBogota = new DateTimeZone('America/Bogota');
                 </select>
                 <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado"><i class="fas fa-check"></i></button>
             </form>
-            <div class="dropi-badge" data-dropi-badge>
-                <?php if (!empty($dropiOrderId)): ?>
-                    <small class="dropi-badge--ok" title="Orden creada en Dropi">
-                        <i class="fas fa-check-circle"></i> Dropi #<?= htmlspecialchars((string)$dropiOrderId) ?>
-                    </small>
-                <?php elseif (!empty($dropiError)): ?>
-                    <small class="dropi-badge--error" title="<?= htmlspecialchars($dropiError) ?>">
-                        <i class="fas fa-triangle-exclamation"></i> Dropi: error
-                    </small>
-                <?php endif; ?>
-            </div>
+            <div class="dropi-badge" data-dropi-badge><?= dropi_badge_html((int)($p['id'] ?? 0), $dropiOrderId, $dropiError) ?></div>
         </td>
 
         <td>

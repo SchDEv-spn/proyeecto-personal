@@ -179,6 +179,15 @@
                                        value="<?= htmlspecialchars((string)($old['costo_envio'] ?? 0)) ?>"
                                        step="100" min="0">
                                 <small class="help">No visible al cliente. Descuenta de la utilidad.</small>
+                                <?php $fleteSug = (new DropiOrden(false))->fletePromedio(0); ?>
+                                <?php if ($fleteSug): ?>
+                                <small class="help flete-sug">
+                                    Tu flete real promedio<?= $fleteSug['de_producto'] ? ' de este producto' : '' ?>:
+                                    <b>$<?= number_format($fleteSug['valor'], 0, ',', '.') ?></b>
+                                    (de <?= (int)$fleteSug['pedidos'] ?> pedidos de Dropi, últimos 4 meses).
+                                    <button type="button" class="flete-sug__btn" data-flete="<?= (int)$fleteSug['valor'] ?>">Usar este valor</button>
+                                </small>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <!-- Preview utilidad en tiempo real -->
@@ -439,6 +448,14 @@ document.addEventListener('DOMContentLoaded', () => {
             bar.style.display = 'none';
         }
     }
+    // «Usar este valor»: pone el flete promedio real en el costo de envío.
+    document.querySelectorAll('.flete-sug__btn').forEach((b) => b.addEventListener('click', () => {
+        const el = document.getElementById('costo_envio');
+        if (!el) return;
+        el.value = b.dataset.flete;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
+
     ['precio_venta','precio_proveedor','costo_envio'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('input', recalc);

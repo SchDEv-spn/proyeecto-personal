@@ -1309,7 +1309,9 @@
 
     // Badge de sincronización con Dropi (solo se intenta al confirmar)
     const badge = fila?.querySelector('[data-dropi-badge]');
-    if (badge && json?.dropi) {
+    if (badge && typeof json?.badge === 'string') {
+      badge.innerHTML = json.badge;
+    } else if (badge && json?.dropi) {
       if (json.dropi.dropi_order_id) {
         badge.innerHTML = `<small class="dropi-badge--ok" title="Orden creada en Dropi"><i class="fas fa-check-circle"></i> Dropi #${json.dropi.dropi_order_id}</small>`;
       } else if (json.dropi.error) {
@@ -1409,7 +1411,8 @@
         const { estado, dropi } = await guardarEstado(form, fila, datos);
         let texto = `${nombreDe(fila)}: ahora ${etiqueta(form, estado)}`;
         if (dropi?.dropi_order_id) texto += `. Orden Dropi #${dropi.dropi_order_id}`;
-        else if (dropi?.error) texto += '. Dropi dio error: mira el detalle del pedido';
+        else if (dropi?.retenido) texto += '. No se envió a Dropi: el cliente tiene pocas entregas';
+        else if (dropi?.error) texto += '. Dropi dio error: mira el aviso bajo el estado';
         // Desde «Confirmado» no se ofrece deshacer: la orden de Dropi ya no se echa para atrás aquí
         const sePuede = antes && antes !== estado && estado !== 'confirmado';
         avisar(texto, sePuede ? () => deshacer(form, fila, antes) : null);
@@ -2298,3 +2301,29 @@
     if (abierto && window.Chart && Chart.instances) Object.values(Chart.instances).forEach(c => c.resize());
   });
 })();
+
+// ── Botones del aviso de Dropi: «Ya pagó: enviar a Dropi» y «Reintentar» ──
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-dropi-enviar]');
+  if (!btn) return;
+  if (btn.dataset.confirmar && !window.confirm(btn.dataset.confirmar)) return;
+  const badge = btn.closest('[data-dropi-badge]');
+  btn.disabled = true;
+  const txt = btn.textContent;
+  btn.textContent = 'Enviando a Dropi…';
+  try {
+    const base = (window.__BASE_URL__ || document.querySelector('form.status-form')?.action.replace(/\/AdminPedidos\/cambiarEstado.*$/, '') || '');
+    const r = await fetch(base + '/AdminPedidos/enviarDropi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ id: btn.dataset.dropiEnviar, forzar: btn.dataset.forzar || '0', csrf_token: window.__CSRF__ || '' }),
+    });
+    const d = await r.json();
+    if (badge && typeof d.badge === 'string') badge.innerHTML = d.badge;
+    else if (d.dropi?.error) { btn.disabled = false; btn.textContent = txt; window.alert(d.dropi.error); }
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = txt;
+    window.alert('Error de red. Revisa en Dropi antes de volver a intentar.');
+  }
+});
