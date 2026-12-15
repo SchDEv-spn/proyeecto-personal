@@ -170,15 +170,42 @@ class EnvioDropi
     {
         if ($municipio === '') return ['ok' => false, 'error' => 'El pedido no tiene municipio.'];
 
-        $r = $this->mcp->llamar('search_cities', ['name' => $municipio]);
-        if (!$r['ok']) return ['ok' => false, 'error' => 'No se pudo buscar el municipio en Dropi: ' . $r['error']];
+        // Dropi guarda los nombres sin tilde (MEDELLIN) y su búsqueda es literal:
+        // se busca con el nombre tal cual y sin tildes, y se juntan los resultados.
+        $candidatos = [];
+        $vistos = [];
+        $errorBusqueda = '';
+        foreach (array_unique([$municipio, self::sinTildes($municipio)]) as $q) {
+            $r = $this->mcp->llamar('search_cities', ['name' => $q]);
+            if (!$r['ok']) { $errorBusqueda = (string)$r['error']; continue; }
+            foreach (self::lista((array)($r['datos'] ?? [])) as $c) {
+                $c['name'] = (string)($c['name'] ?? ($c['nombre'] ?? ($c['city_name'] ?? ($c['city'] ?? ''))));
+                $c['department_id'] = $c['department_id'] ?? ($c['state_id'] ?? ($c['departamento_id'] ?? 0));
+                $clave = ($c['id'] ?? '') . '|' . $c['name'];
+                if ($c['name'] === '' || isset($vistos[$clave])) continue;
+                $vistos[$clave] = true;
+                $candidatos[] = $c;
+            }
+        }
+        if (!$candidatos && $errorBusqueda !== '') return ['ok' => false, 'error' => 'No se pudo buscar el municipio en Dropi: ' . $errorBusqueda];
 
         $buscado = self::norm($municipio);
         $iguales = [];
-        foreach (self::lista((array)($r['datos'] ?? [])) as $c) {
-            if (self::norm((string)($c['name'] ?? '')) === $buscado) $iguales[] = $c;
+        foreach ($candidatos as $c) {
+            if (self::norm($c['name']) === $buscado) $iguales[] = $c;
         }
-        if (!$iguales) return ['ok' => false, 'error' => "Dropi no tiene el municipio «{$municipio}» con ese nombre: créalo a mano en Dropi."];
+        // Sin coincidencia exacta: «Medellín» vs «MEDELLIN (ANT)» y parecidos.
+        if (!$iguales) {
+            foreach ($candidatos as $c) {
+                $n = self::norm($c['name']);
+                if ($n !== '' && (str_starts_with($n, $buscado . ' ') || str_starts_with($buscado, $n . ' '))) $iguales[] = $c;
+            }
+        }
+        if (!$iguales) {
+            $vio = array_slice(array_column($candidatos, 'name'), 0, 4);
+            return ['ok' => false, 'error' => "Dropi no tiene el municipio «{$municipio}» con ese nombre. Dropi devolvió: "
+                . ($vio ? implode(', ', $vio) : 'nada') . '.'];
+        }
 
         // Departamentos de Dropi: para elegir entre municipios con el mismo nombre
         // y para mandar el departamento con el nombre que Dropi usa.
@@ -289,6 +316,11 @@ class EnvioDropi
     private static function fmt(float $n): string
     {
         return rtrim(rtrim(number_format($n, 1, ',', ''), '0'), ',');
+    }
+
+    private static function sinTildes(string $s): string
+    {
+        return strtr($s, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U']);
     }
 
     private static function norm(string $s): string

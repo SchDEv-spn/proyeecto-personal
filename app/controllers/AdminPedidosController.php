@@ -685,6 +685,32 @@ class AdminPedidosController extends Controller
         exit;
     }
 
+    /** «Cambiar color» del detalle del pedido: misma cantidad, otros colores. */
+    public function actualizarColores()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        $id = (int)($_POST['id'] ?? 0);
+        $pedido = $id > 0 ? (new Pedido())->obtenerPorId($id) : null;
+        if (!$pedido) {
+            echo json_encode(['ok' => false, 'error' => 'El pedido no existe.']);
+            return;
+        }
+        // Solo colores activos del producto del pedido.
+        $validos = (new ProductoColor())->obtenerActivosPorProducto((int)$pedido['producto_id']);
+        $items = [];
+        foreach ((array)($_POST['colores'] ?? []) as $color => $cant) {
+            $color = (string)$color;
+            if (in_array($color, $validos, true) && (int)$cant > 0) $items[$color] = (int)$cant;
+        }
+        echo json_encode((new Pedido())->cambiarColores($id, $items), JSON_UNESCAPED_UNICODE);
+    }
+
     /** Botones del pedido: «Enviar a Dropi igual» (forzar=1) y «Reintentar». */
     public function enviarDropi()
     {

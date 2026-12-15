@@ -256,6 +256,39 @@ class Pedido extends Model
         ]);
     }
 
+    /**
+     * Cambia los colores de un pedido (p. ej. la clienta pide negro en vez de café)
+     * sin tocar la cantidad ni el precio. Solo mientras no tenga orden en Dropi:
+     * una orden ya creada allá no se cambia desde aquí.
+     * @param array<string,int> $items  color => cantidad
+     */
+    public function cambiarColores(int $pedidoId, array $items): array
+    {
+        $p = $this->obtenerPorId($pedidoId);
+        if (!$p) return ['ok' => false, 'error' => 'El pedido no existe.'];
+        if (!empty($p['dropi_order_id'])) return ['ok' => false, 'error' => 'Este pedido ya tiene orden en Dropi: cámbialo allá.'];
+
+        $items = array_filter(array_map('intval', $items), fn($q) => $q > 0);
+        $total = array_sum($items);
+        if ($total !== (int)$p['cantidad_total']) {
+            return ['ok' => false, 'error' => 'Las unidades deben sumar ' . (int)$p['cantidad_total'] . ' (van ' . $total . ').'];
+        }
+        $partes = [];
+        foreach ($items as $c => $q) $partes[] = $c . ' x' . $q;
+        $resumen = mb_substr(implode(', ', $partes), 0, 50);
+
+        $this->db->beginTransaction();
+        try {
+            $this->syncColoresPedido($pedidoId, $items);
+            $this->db->prepare('UPDATE pedidos SET color = :c WHERE id = :id')->execute([':c' => $resumen, ':id' => $pedidoId]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            return ['ok' => false, 'error' => 'No se pudo guardar el cambio.'];
+        }
+        return ['ok' => true, 'color' => $resumen];
+    }
+
     public function syncColoresPedido(int $pedidoId, array $items): void
     {
         if ($pedidoId <= 0) return;

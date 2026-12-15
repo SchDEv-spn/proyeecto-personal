@@ -2327,3 +2327,31 @@ document.addEventListener('click', async (e) => {
     window.alert('Error de red. Revisa en Dropi antes de volver a intentar.');
   }
 });
+
+// ── «Cambiar color» en el detalle del pedido ──
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('.js-colores-form');
+  if (!form) return;
+  e.preventDefault();
+  const msg = form.querySelector('.mii-colores__msg');
+  const total = [...form.querySelectorAll('input[type=number]')].reduce((a, i) => a + (parseInt(i.value, 10) || 0), 0);
+  if (total !== parseInt(form.dataset.total, 10)) { msg.textContent = 'Las unidades deben sumar ' + form.dataset.total + ' (van ' + total + ').'; return; }
+  const datos = new URLSearchParams(new FormData(form));
+  datos.set('csrf_token', window.__CSRF__ || '');
+  const base = document.querySelector('form.status-form')?.action.replace(/\/AdminPedidos\/cambiarEstado.*$/, '') || '';
+  msg.textContent = 'Guardando…';
+  try {
+    const r = await fetch(base + '/AdminPedidos/actualizarColores', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: datos });
+    const d = await r.json();
+    if (!d.ok) { msg.textContent = d.error || 'No se pudo guardar.'; return; }
+    msg.textContent = 'Listo: ' + d.color;
+    // Refleja el cambio en la fila de la tabla y en el detalle.
+    const id = form.querySelector('[name=id]').value;
+    const sub = document.querySelector('tr[data-pedido-id="' + id + '"] .ped-producto + .dt-cell-sub');
+    if (sub) sub.textContent = sub.textContent.replace(/·.*$/, '· ' + d.color);
+    form.closest('.pedido-modal-wrap')?.querySelectorAll('.js-color-valor').forEach((el) => { el.textContent = d.color; });
+    form.closest('.pedido-modal-wrap')?.querySelectorAll('.mii__extra').forEach((el) => { el.textContent = el.textContent.replace(/· [^·]*$/, '· ' + d.color); });
+  } catch (err) {
+    msg.textContent = 'Error de red. Intenta de nuevo.';
+  }
+});

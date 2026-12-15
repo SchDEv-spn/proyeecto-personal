@@ -6850,3 +6850,12 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 }
 .dropi-badge__btn:hover { border-color: var(--green-mid); }
 .dropi-badge__btn:disabled { opacity: .6; cursor: progress; }
+
+/* «Cambiar color» en el detalle del pedido (2026-12-14) */
+.mii-colores { grid-column: 1 / -1; border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
+.mii-colores > summary { cursor: pointer; font-size: var(--text-sm); font-weight: 700; color: var(--green-mid); }
+.mii-colores__form { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.mii-colores__fila { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: var(--text-sm); }
+.mii-colores__fila .form-input { width: 80px; padding: 6px 10px; }
+.mii-colores__ayuda, .mii-colores__msg { font-size: var(--text-xs); color: var(--tx-muted); }
+.mii-colores__form .btn-primary { align-self: flex-start; }

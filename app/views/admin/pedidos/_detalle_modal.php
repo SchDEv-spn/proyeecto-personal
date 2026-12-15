@@ -145,9 +145,34 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
           <div class="mii__icon"><i class="fas fa-palette"></i></div>
           <div class="mii__body">
             <span class="mii__label">Color</span>
-            <span class="mii__value"><?= htmlspecialchars($pedido['color']) ?></span>
+            <span class="mii__value js-color-valor"><?= htmlspecialchars($pedido['color']) ?></span>
           </div>
         </div>
+        <?php endif; ?>
+
+        <?php
+          // «Cambiar color»: misma cantidad, otros colores; solo sin orden en Dropi.
+          $coloresProd = (new ProductoColor())->obtenerActivosPorProducto((int)($pedido['producto_id'] ?? 0));
+          $coloresPed  = [];
+          foreach ((new PedidoColor())->obtenerPorPedido((int)($pedido['id'] ?? 0)) as $_c) $coloresPed[$_c['color']] = (int)$_c['cantidad'];
+        ?>
+        <?php if (count($coloresProd) > 1 && empty($pedido['dropi_order_id'])): ?>
+        <details class="mii-colores">
+          <summary><i class="fas fa-palette" aria-hidden="true"></i> Cambiar color</summary>
+          <form class="js-colores-form mii-colores__form" data-total="<?= (int)$cantidadTotal ?>">
+            <input type="hidden" name="id" value="<?= (int)$pedido['id'] ?>">
+            <?php foreach ($coloresProd as $_col): ?>
+              <label class="mii-colores__fila">
+                <span><?= htmlspecialchars($_col) ?></span>
+                <input type="number" name="colores[<?= htmlspecialchars($_col) ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
+                       value="<?= (int)($coloresPed[$_col] ?? 0) ?>" class="form-input">
+              </label>
+            <?php endforeach; ?>
+            <small class="mii-colores__ayuda">Las unidades deben sumar <?= (int)$cantidadTotal ?>. El precio no cambia.</small>
+            <button type="submit" class="btn-primary btn-primary--sm">Guardar colores</button>
+            <small class="mii-colores__msg" role="status"></small>
+          </form>
+        </details>
         <?php endif; ?>
 
       </div>
