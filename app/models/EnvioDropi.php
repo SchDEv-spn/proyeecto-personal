@@ -107,11 +107,17 @@ class EnvioDropi
             $args['dir'] = 'Recoge en oficina de Interrapidísimo - ' . $destino['ciudad'];
             $inter = $this->transportadora('INTER');
             if ($inter) $args['distribution_company_id'] = $inter;
-            $nota = trim('Entrega en oficina de Interrapidísimo. ' . $nota);
+            // Las notas de Dropi las lee el proveedor, no el mensajero.
+            $notaProveedor = 'Entrega en oficina de Interrapidísimo.';
         } else {
             $args['dir'] = trim((string)($pedido['direccion'] ?? '')) ?: ('Centro - ' . $destino['ciudad']);
+            // La «nota al mensajero» (p. ej. «frente a la iglesia») va pegada a la dirección:
+            // las notas de la orden de Dropi son para el proveedor y no salen en la guía.
+            if ($nota !== '' && mb_stripos($args['dir'], $nota) === false) {
+                $args['dir'] = mb_substr($args['dir'] . ' (Ref: ' . $nota . ')', 0, 250);
+            }
         }
-        if ($nota !== '') $args['notes'] = mb_substr($nota, 0, 250);
+        if (!empty($notaProveedor)) $args['notes'] = $notaProveedor;
 
         $r = $this->mcp->llamar('create_order', $args);
         if (!$r['ok']) {
