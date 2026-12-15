@@ -126,6 +126,28 @@ class Producto extends Model
         }
     }
 
+    /**
+     * Descripción del producto: la lee la IA de textos de la landing.
+     * La columna se crea sola la primera vez (mismo patrón que ContactoManual).
+     */
+    public function guardarDescripcion(int $id, string $texto): bool
+    {
+        $this->asegurarDescripcion();
+        $stmt = $this->db->prepare('UPDATE productos SET descripcion = :d WHERE id = :id');
+        return $stmt->execute([':d' => mb_substr(trim($texto), 0, 4000), ':id' => $id]);
+    }
+
+    private function asegurarDescripcion(): void
+    {
+        static $lista = false;
+        if ($lista) return;
+        $cols = array_column($this->db->query('SHOW COLUMNS FROM productos')->fetchAll(PDO::FETCH_ASSOC), 'Field');
+        if (!in_array('descripcion', $cols, true)) {
+            $this->db->exec('ALTER TABLE productos ADD COLUMN descripcion TEXT NULL');
+        }
+        $lista = true;
+    }
+
     public function actualizar(int $id, array $data): bool
     {
         $sql = "UPDATE productos

@@ -1,0 +1,189 @@
+<?php
+
+/**
+ * Catálogo de Dropi a través de su conector MCP (list_products), para
+ * "Importar de Dropi" en Productos. Reemplaza la API de integración, que
+ * nunca se tuvo: usa la misma conexión OAuth de Seguimiento (DropiMcpAuth).
+ *
+ * El MCP no tiene "traer un producto por id": se busca por nombre y se
+ * elige de la lista. La forma exacta de cada producto no está documentada,
+ * así que normalizar() prueba los nombres de campo más comunes y guarda el
+ * producto tal cual llegó en 'crudo' para poder revisarlo en pantalla.
+ */
+class DropiCatalogo
+{
+    /** CDN donde Dropi guarda las fotos cuando llegan como ruta relativa. */
+    private const CDN_FOTOS = 'https://d39ru7awumhhs2.cloudfront.net/';
+
+    public function conectado(): bool
+    {
+        return (new DropiMcpAuth())->conectado();
+    }
+
+    /**
+     * Busca productos por nombre (texto literal dentro del nombre).
+     * @return array{ok:bool, productos?:array, error?:string}
+     */
+    public function buscar(string $texto, int $cuantos = 24): array
+    {
+        $args = ['page_size' => max(1, min(100, $cuantos)), 'start_data' => 0, 'get_stock' => true];
+        if (trim($texto) !== '') $args['search'] = trim($texto);
+
+        $r = $this->llamar($args);
+        if (!$r['ok']) return $r;
+
+        $productos = [];
+        foreach ($r['lista'] as $raw) {
+            $n = self::normalizar($raw);
+            if ($n['id'] > 0 && $n['nombre'] !== '') $productos[] = $n;
+        }
+        return ['ok' => true, 'productos' => $productos];
+    }
+
+    /**
+     * Un producto por su id: se busca con el mismo texto con que se encontró
+     * y, si no aparece, se recorre el catálogo por páginas.
+     * @return array{ok:bool, producto?:array, error?:string}
+     */
+    public function porId(int $id, string $texto = ''): array
+    {
+        if ($id <= 0) return ['ok' => false, 'error' => 'Producto de Dropi no válido.'];
+
+        if (trim($texto) !== '') {
+            $r = $this->buscar($texto, 100);
+            if (!$r['ok']) return $r;
+            foreach ($r['productos'] as $p) if ($p['id'] === $id) return ['ok' => true, 'producto' => $p];
+        }
+
+        // El MCP no busca por id: se recorre el catálogo por páginas de 100,
+        // con tope de 40 páginas o 25 segundos, lo que llegue primero.
+        $inicio = microtime(true);
+        for ($pag = 0; $pag < 40 && microtime(true) - $inicio < 25; $pag++) {
+            $r = $this->llamar(['page_size' => 100, 'start_data' => $pag * 100, 'get_stock' => true]);
+            if (!$r['ok']) return $r;
+            if (!$r['lista']) break;
+            foreach ($r['lista'] as $raw) {
+                $p = self::normalizar($raw);
+                if ($p['id'] === $id) return ['ok' => true, 'producto' => $p];
+            }
+        }
+        return ['ok' => false, 'error' => 'No encontré el producto ' . $id . ' en el catálogo que entrega Dropi. Búscalo por una palabra de su nombre.'];
+    }
+
+    /** @return array{ok:bool, lista?:array, error?:string} */
+    private function llamar(array $args): array
+    {
+        $t = (new DropiMcpAuth())->tokenVigente();
+        if (empty($t['ok'])) return ['ok' => false, 'error' => $t['error'] ?? 'Dropi no está conectado.'];
+
+        $r = (new DropiMcpCliente($t['token']))->llamar('list_products', $args);
+        if (!$r['ok']) return $r;
+        return ['ok' => true, 'lista' => self::buscarLista((array)($r['datos'] ?? []))];
+    }
+
+    /** La primera lista de productos dentro de la respuesta, esté donde esté. */
+    private static function buscarLista(array $datos): array
+    {
+        if ($datos && array_keys($datos) === range(0, count($datos) - 1)) {
+            $primero = $datos[0] ?? null;
+            if (is_array($primero) && (isset($primero['name']) || isset($primero['id']))) return $datos;
+        }
+        foreach (['products', 'productos', 'items', 'data', 'objects', 'results'] as $k) {
+            if (isset($datos[$k]) && is_array($datos[$k])) {
+                $l = self::buscarLista($datos[$k]);
+                if ($l) return $l;
+            }
+        }
+        foreach ($datos as $v) {
+            if (is_array($v)) {
+                $l = self::buscarLista($v);
+                if ($l) return $l;
+            }
+        }
+        return [];
+    }
+
+    /**
+     * Lleva un producto de Dropi (del MCP o de la API vieja) a una forma fija.
+     * @return array{id:int, nombre:string, costo:float, sugerido:float, descripcion:string,
+     *               foto:string, stock:?int, variaciones:array, crudo:array}
+     */
+    public static function normalizar(array $p): array
+    {
+        $num = function (...$claves) use ($p): float {
+            foreach ($claves as $k) if (isset($p[$k]) && is_numeric($p[$k])) return (float)$p[$k];
+            return 0.0;
+        };
+
+        // Stock: un número directo o la suma de las bodegas.
+        $stock = null;
+        foreach (['stock', 'total_stock', 'stock_total', 'quantity'] as $k) {
+            if (isset($p[$k]) && is_numeric($p[$k])) { $stock = (int)$p[$k]; break; }
+        }
+        if ($stock === null) {
+            foreach (['warehouse_product', 'warehouses', 'stocks'] as $k) {
+                if (!empty($p[$k]) && is_array($p[$k])) {
+                    $stock = 0;
+                    foreach ($p[$k] as $w) $stock += (int)($w['stock'] ?? ($w['quantity'] ?? 0));
+                    break;
+                }
+            }
+        }
+
+        $variaciones = [];
+        foreach ((array)($p['variations'] ?? ($p['variaciones'] ?? [])) as $v) {
+            if (!is_array($v) || !isset($v['id'])) continue;
+            $partes = [];
+            $attrs = $v['attribute_values'] ?? ($v['attributes'] ?? []);
+            if (is_array($attrs)) {
+                foreach ($attrs as $a) {
+                    $valor = is_array($a) ? ($a['value'] ?? ($a['name'] ?? '')) : $a;
+                    $valor = trim((string)$valor);
+                    if ($valor !== '') $partes[] = $valor;
+                }
+            } elseif (is_string($attrs) && trim($attrs) !== '') {
+                $partes[] = trim($attrs);
+            }
+            if (!$partes && !empty($v['name'])) $partes[] = trim((string)$v['name']);
+            $variaciones[] = [
+                'id'       => (int)$v['id'],
+                'etiqueta' => trim(implode(' / ', $partes)),
+                'stock'    => isset($v['stock']) && is_numeric($v['stock']) ? (int)$v['stock'] : null,
+            ];
+        }
+
+        $desc = (string)($p['description'] ?? ($p['descripcion'] ?? ($p['short_description'] ?? '')));
+        $desc = trim(preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>', '</li>'], "\n", $desc)), ENT_QUOTES, 'UTF-8')));
+
+        return [
+            'id'          => (int)($p['id'] ?? ($p['product_id'] ?? 0)),
+            'nombre'      => trim((string)($p['name'] ?? ($p['title'] ?? ($p['nombre'] ?? '')))),
+            'costo'       => $num('sale_price', 'price', 'cost', 'precio'),
+            'sugerido'    => $num('suggested_price', 'precio_sugerido'),
+            'descripcion' => mb_substr($desc, 0, 4000),
+            'foto'        => self::foto($p),
+            'stock'       => $stock,
+            'variaciones' => $variaciones,
+            'crudo'       => $p,
+        ];
+    }
+
+    private static function foto(array $p): string
+    {
+        $candidatos = [];
+        foreach (['photos', 'gallery', 'images', 'fotos'] as $k) {
+            if (!empty($p[$k]) && is_array($p[$k])) { $candidatos[] = reset($p[$k]); break; }
+        }
+        foreach (['image', 'photo', 'main_image', 'image_url', 'url_image', 'thumbnail', 'foto'] as $k) {
+            if (!empty($p[$k])) $candidatos[] = $p[$k];
+        }
+        foreach ($candidatos as $c) {
+            if (is_array($c)) $c = $c['urlS3'] ?? ($c['url'] ?? ($c['image'] ?? ($c['path'] ?? '')));
+            $c = trim((string)$c);
+            if ($c === '') continue;
+            if (preg_match('#^https?://#i', $c)) return $c;
+            if (preg_match('#^[\w./-]+\.(jpe?g|png|webp|gif)$#i', $c)) return self::CDN_FOTOS . ltrim($c, '/');
+        }
+        return '';
+    }
+}

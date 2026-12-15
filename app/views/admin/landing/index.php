@@ -2644,11 +2644,11 @@
         <button type="button" class="ia-modal__close" id="iaModalClose" aria-label="Cerrar">✕</button>
       </div>
 
-      <!-- Paso 1: Datos del producto -->
+      <!-- Paso 1: Datos reales (IA de textos unificada, 2026-12-14) -->
       <div class="ia-modal__body" id="iaStep1">
         <p class="ia-modal__hint">
-          Describe tu producto y Claude genera <strong>todos los textos</strong> optimizados para convertir en Colombia.
-          El proceso toma ~20 segundos.
+          Claude lee los datos de tu producto y de tu tienda, te propone <strong>a quién venderle y desde qué dolor</strong>,
+          y con el ángulo que elijas escribe <strong>toda la landing de una vez</strong>. Solo usa datos ciertos: lo que no esté aquí, no lo promete.
         </p>
 
         <div class="ia-modal__field">
@@ -2658,85 +2658,67 @@
         </div>
 
         <div class="ia-modal__field">
-          <label for="ia_descripcion">¿Qué hace o qué problema resuelve? <span class="ia-req">*</span></label>
-          <textarea id="ia_descripcion" rows="3"
-                    placeholder="Ej: Bolso espacioso para mujer con múltiples compartimentos, correa ajustable, cierre magnético y diseño elegante que combina con cualquier outfit. Perfecto para uso diario."></textarea>
+          <label for="ia_descripcion">Descripción del producto <span class="ia-req">*</span></label>
+          <textarea id="ia_descripcion" rows="4" maxlength="4000"
+                    placeholder="Qué es, de qué está hecho, medidas, qué incluye y qué problema le resuelve al cliente."><?= htmlspecialchars($producto['descripcion'] ?? '') ?></textarea>
+          <small>Es la misma del producto: si la cambias aquí, se guarda allá también.</small>
         </div>
 
-        <div class="ia-modal__row">
+        <?php $colIA = array_filter(array_map('strval', $colores_producto ?? [])); ?>
+        <?php if ($colIA): ?>
+        <p class="ia-modal__hint">Colores: <strong><?= htmlspecialchars(implode(', ', $colIA)) ?></strong> (salen del producto).</p>
+        <?php endif; ?>
+
+        <?php
+          $negIA = $copy_negocio ?? [];
+          $matIA = $copy_material ?? ['resenas' => '', 'chats' => '', 'regalo' => ''];
+          $negLbl = [
+            'publico' => 'Quién te compra', 'pago' => 'Forma de pago', 'envio' => 'Envío',
+            'entrega' => 'Dónde se entrega', 'transportadoras' => 'Transportadoras',
+            'confirmacion' => 'Confirmación del pedido', 'tiempos' => 'Tiempos de entrega',
+            'cambios' => 'Cambios y devoluciones', 'garantia' => 'Garantía', 'otros' => 'Otros datos ciertos',
+          ];
+        ?>
+        <details class="ia-brief__notas">
+          <summary>Datos de tu tienda · sirven para todas las landings</summary>
+          <?php foreach ($negLbl as $k => $lbl): ?>
           <div class="ia-modal__field">
-            <label for="ia_publico">Público objetivo</label>
-            <input type="text" id="ia_publico" placeholder="Ej: Mujeres colombianas de 25-45 años">
+            <label for="ia_neg_<?= $k ?>"><?= $lbl ?></label>
+            <textarea id="ia_neg_<?= $k ?>" data-negocio="<?= $k ?>" rows="2" maxlength="600"
+                      placeholder="Vacío = Claude no lo menciona"><?= htmlspecialchars($negIA[$k] ?? '') ?></textarea>
+          </div>
+          <?php endforeach; ?>
+        </details>
+
+        <details class="ia-brief__notas"<?= (trim($matIA['resenas'] . $matIA['chats'] . $matIA['regalo']) !== '') ? ' open' : '' ?>>
+          <summary>Material real de este producto (opcional)</summary>
+          <div class="ia-modal__field">
+            <label for="ia_mat_resenas">Reseñas de clientes, tal como las escribieron</label>
+            <textarea id="ia_mat_resenas" rows="3" maxlength="6000"
+                      placeholder="Una por línea, con nombre y municipio si los tienes."><?= htmlspecialchars($matIA['resenas']) ?></textarea>
           </div>
           <div class="ia-modal__field">
-            <label for="ia_precio">Precio (COP)</label>
-            <input type="text" id="ia_precio" placeholder="Ej: 89.900">
+            <label for="ia_mat_chats">Mensajes de WhatsApp de clientes</label>
+            <textarea id="ia_mat_chats" rows="3" maxlength="6000"
+                      placeholder="Copia el texto de los chats reales."><?= htmlspecialchars($matIA['chats']) ?></textarea>
           </div>
-        </div>
-
-        <?php $brief = $brief ?? []; $notasMarca = $notas_marca ?? ''; ?>
-        <div class="ia-brief">
-          <div class="ia-brief__head">
-            <p class="ia-brief__lead">Entre más concreto seas aquí, menos genérico sale el copy.</p>
-            <button type="button" class="ia-brief__suggest" id="iaBtnSugerirBrief">✨ Ayúdame con el brief</button>
-          </div>
-          <p class="ia-brief__dolor" id="iaBriefDolor" hidden></p>
-
           <div class="ia-modal__field">
-            <label for="ia_avatar">¿Quién es exactamente tu cliente?</label>
-            <textarea id="ia_avatar" rows="2"
-              placeholder="Ej: Mamá de 30-40 en Bogotá, trabaja, carga bolso lleno; le da rabia no encontrar nada rápido"><?= htmlspecialchars($brief['avatar'] ?? '') ?></textarea>
+            <label for="ia_mat_regalo">Regalo que va con el pedido</label>
+            <input type="text" id="ia_mat_regalo" maxlength="200" placeholder="Vacío = no hay regalo"
+                   value="<?= htmlspecialchars($matIA['regalo']) ?>">
           </div>
+          <small>Si dejas vacías las reseñas o los chats, Claude no toca esas secciones: quedan como tú las subas.</small>
+        </details>
 
+        <?php $notasMarca = $notas_marca ?? ''; ?>
+        <details class="ia-brief__notas"<?= trim($notasMarca) !== '' ? ' open' : '' ?>>
+          <summary>Notas de marca · copys que sí venden (opcional)</summary>
           <div class="ia-modal__field">
-            <label for="ia_escena">¿En qué momento vive el dolor?</label>
-            <input type="text" id="ia_escena"
-              placeholder="Ej: en la fila del banco buscando las llaves con el niño llorando"
-              value="<?= htmlspecialchars($brief['escena'] ?? '') ?>">
+            <textarea id="ia_notas_marca" rows="4"
+              placeholder="Pega 2-3 frases o textos tuyos que SÍ conectan y venden — Claude imita ese tono. También puedes anotar palabras que nunca quieres ver."><?= htmlspecialchars($notasMarca) ?></textarea>
+            <small>Se guarda para todas tus landings, no solo esta.</small>
           </div>
-
-          <div class="ia-modal__row">
-            <div class="ia-modal__field">
-              <label for="ia_objecion">¿Qué lo frena para comprar?</label>
-              <input type="text" id="ia_objecion" placeholder="Ej: miedo a que la calidad sea mala"
-                value="<?= htmlspecialchars($brief['objecion'] ?? '') ?>">
-            </div>
-            <div class="ia-modal__field">
-              <label for="ia_alternativa">¿Qué usa hoy en su lugar?</label>
-              <input type="text" id="ia_alternativa" placeholder="Ej: un bolso viejo que ya no cierra"
-                value="<?= htmlspecialchars($brief['alternativa'] ?? '') ?>">
-            </div>
-          </div>
-
-          <div class="ia-modal__row">
-            <div class="ia-modal__field">
-              <label for="ia_voz">Voz de marca</label>
-              <?php $vozSel = $brief['voz'] ?? 'cercana'; ?>
-              <select id="ia_voz" class="ia-brief__select">
-                <option value="cercana" <?= $vozSel === 'cercana' ? 'selected' : '' ?>>Cercana y cálida</option>
-                <option value="experta" <?= $vozSel === 'experta' ? 'selected' : '' ?>>Experta y segura</option>
-                <option value="picara"  <?= $vozSel === 'picara'  ? 'selected' : '' ?>>Pícara / con humor</option>
-                <option value="premium" <?= $vozSel === 'premium' ? 'selected' : '' ?>>Premium y sobria</option>
-              </select>
-            </div>
-            <div class="ia-modal__field">
-              <?php $agr = (int)($brief['agresividad'] ?? 3); ?>
-              <label for="ia_agresividad">Agresividad del copy: <b id="ia_agresividad_val"><?= $agr ?></b>/5</label>
-              <input type="range" id="ia_agresividad" class="ia-brief__range"
-                min="1" max="5" step="1" value="<?= $agr ?>">
-              <small class="ia-brief__range-hint">1 = informativo · 5 = confronta desde el dolor</small>
-            </div>
-          </div>
-
-          <details class="ia-brief__notas"<?= trim($notasMarca) !== '' ? ' open' : '' ?>>
-            <summary>Notas de marca · copys que sí venden (opcional)</summary>
-            <div class="ia-modal__field">
-              <textarea id="ia_notas_marca" rows="4"
-                placeholder="Pega 2-3 frases o textos tuyos que SÍ conectan y venden — Claude imita ese tono. También puedes anotar palabras que nunca quieres ver."><?= htmlspecialchars($notasMarca) ?></textarea>
-              <small>Se guarda para todas tus landings, no solo esta.</small>
-            </div>
-          </details>
-        </div>
+        </details>
 
         <?php if (!$tieneApiKey): ?>
         <div class="ia-modal__key-section" id="iaKeySection">
@@ -2762,16 +2744,14 @@
         <div class="ia-modal__error" id="iaError" style="display:none;"></div>
 
         <button type="button" class="ia-modal__submit" id="iaBtnAngulos">
-          ✨ Proponer 3 ángulos de venta →
-        </button>
-        <button type="button" class="ia-modal__linkbtn" id="iaBtnDirecto">
-          o generar la landing directo, sin elegir ángulo
+          ✨ Proponer estrategia →
         </button>
       </div>
 
       <!-- Paso 1b: Elegir ángulo -->
       <div class="ia-modal__body" id="iaStepAngulos" style="display:none;">
-        <p class="ia-modal__hint">Elige el ángulo con el que Claude va a escribir <strong>toda</strong> la landing. Puedes ajustar el que elijas antes de generar.</p>
+        <div class="ia-ang-resumen" id="iaEstrategiaResumen" hidden></div>
+        <p class="ia-modal__hint">Elige el ángulo con el que Claude va a escribir <strong>toda</strong> la landing. Puedes ajustarlo antes de escribir.</p>
         <div class="ia-angulos" id="iaAngulosList"></div>
 
         <details class="ia-brief__notas" id="iaAnguloAjuste">
@@ -2796,9 +2776,9 @@
 
         <div class="ia-modal__error" id="iaAngulosError" style="display:none;"></div>
         <button type="button" class="ia-modal__submit" id="iaBtnGenerarConAngulo">
-          ✨ Generar landing con este ángulo
+          ✨ Escribir landing con este ángulo
         </button>
-        <button type="button" class="ia-modal__linkbtn" id="iaBtnVolverBrief">← volver al brief</button>
+        <button type="button" class="ia-modal__linkbtn" id="iaBtnVolverBrief">← volver a los datos</button>
       </div>
 
       <!-- Paso 2: Cargando -->
@@ -2861,7 +2841,6 @@
     const btnCerrar = document.getElementById('iaModalClose');
     const btnCerrarOk = document.getElementById('iaBtnCerrarOk');
     const btnAngulos  = document.getElementById('iaBtnAngulos');
-    const btnDirecto  = document.getElementById('iaBtnDirecto');
     const btnGenAng   = document.getElementById('iaBtnGenerarConAngulo');
     const btnVolver   = document.getElementById('iaBtnVolverBrief');
     const step1     = document.getElementById('iaStep1');
@@ -2872,7 +2851,6 @@
     const errAng    = document.getElementById('iaAngulosError');
     const btnCambiarKey = document.getElementById('btnCambiarKey');
     const keySection    = document.getElementById('iaKeySection');
-    const btnSugerir    = document.getElementById('iaBtnSugerirBrief');
 
     let _angulos = [];   // ángulos propuestos por la IA en este ciclo
 
@@ -2910,34 +2888,31 @@
       });
     }
 
-    const agrRange = document.getElementById('ia_agresividad');
-    const agrVal   = document.getElementById('ia_agresividad_val');
-    if (agrRange && agrVal) {
-      agrRange.addEventListener('input', () => { agrVal.textContent = agrRange.value; });
-    }
-
     const setError    = (msg) => { errEl.textContent = msg;  errEl.style.display  = msg ? 'block' : 'none'; };
     const setAngError = (msg) => { errAng.textContent = msg; errAng.style.display = msg ? 'block' : 'none'; };
 
     const val = (id) => (document.getElementById(id)?.value || '').trim();
 
+    // Datos que viajan en las dos llamadas: producto + notas de marca.
     const baseFields = () => ({
       producto_id: PRODUCTO_ID,
       nombre:      val('ia_nombre'),
       descripcion: val('ia_descripcion'),
-      publico:     val('ia_publico'),
-      precio:      val('ia_precio'),
+      notas_marca: val('ia_notas_marca'),
     });
 
-    const briefFields = () => ({
-      brief_avatar:      val('ia_avatar'),
-      brief_escena:      val('ia_escena'),
-      brief_objecion:    val('ia_objecion'),
-      brief_alternativa: val('ia_alternativa'),
-      brief_voz:         document.getElementById('ia_voz')?.value || 'cercana',
-      brief_agresividad: document.getElementById('ia_agresividad')?.value || '3',
-      notas_marca:       val('ia_notas_marca'),
-    });
+    // Ficha del negocio + material real: se guardan antes de pedirle nada a Claude.
+    const guardarFicha = async () => {
+      const obj = { producto_id: PRODUCTO_ID };
+      document.querySelectorAll('[data-negocio]').forEach((el) => {
+        obj['negocio[' + el.getAttribute('data-negocio') + ']'] = el.value.trim();
+      });
+      obj['material[resenas]'] = val('ia_mat_resenas');
+      obj['material[chats]']   = val('ia_mat_chats');
+      obj['material[regalo]']  = val('ia_mat_regalo');
+      const d = await post('fichaCopyIA', obj);
+      if (!d || !d.ok) throw new Error('no se pudieron guardar los datos de la tienda');
+    };
 
     // Guarda la API key si el usuario escribió una nueva. Devuelve true si todo ok.
     const guardarKeyEscrita = async () => {
@@ -2971,7 +2946,8 @@
 
     const marcarOrig = (el, v) => { if (window.__iaMarcarOriginal) window.__iaMarcarOriginal(el, v); };
 
-    // Rellena el formulario con la respuesta de Claude. Ignora las claves _*.
+    // Rellena el formulario con la respuesta de Claude. Ignora las claves _*
+    // y los valores vacíos: nunca borra lo que el dueño ya escribió o subió.
     const rellenar = (fields) => {
       let filled = 0;
       Object.keys(fields || {}).forEach((key) => {
@@ -3014,84 +2990,37 @@
     const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    // ── Validación común ────────────────────────────────────────────────────
-    const validarBase = () => {
-      if (!val('ia_nombre') || !val('ia_descripcion')) {
-        setError('El nombre y la descripción del producto son obligatorios.');
-        return false;
-      }
-      return true;
-    };
+    const errorIA = (d) => d && d.error === 'no_key'
+      ? 'Primero ingresa tu API key de Claude.'
+      : ((d && d.error) || 'Error. Intenta de nuevo.');
 
-    // ── "Ayúdame con el brief": Claude propone público + dolor real ────────
-    const setBriefVal = (id, v) => {
-      const el = document.getElementById(id);
-      if (el && v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
-    };
-    if (btnSugerir) {
-      btnSugerir.addEventListener('click', async () => {
+    // ── Botón 1: proponer estrategia (público, dolor y 3 ángulos) ─────────
+    let _estrategia = null;
+    if (btnAngulos) {
+      btnAngulos.addEventListener('click', async () => {
         setError('');
-        if (!val('ia_nombre') && !val('ia_descripcion')) {
-          setError('Escribe al menos el nombre o una frase de qué es el producto.');
+        if (!val('ia_nombre') || !val('ia_descripcion')) {
+          setError('El nombre y la descripción del producto son obligatorios.');
           return;
         }
         if (!(await guardarKeyEscrita())) return;
 
-        const txtOrig = btnSugerir.textContent;
-        btnSugerir.disabled = true;
-        btnSugerir.textContent = '✨ Pensando el brief…';
-        try {
-          const data = await post('sugerirBriefIA', {
-            nombre: val('ia_nombre'), descripcion: val('ia_descripcion'), precio: val('ia_precio'),
-          });
-          if (!data.ok) {
-            setError(data.error === 'no_key' ? 'Primero ingresa tu API key de Claude.' : (data.error || 'No se pudo. Intenta de nuevo.'));
-            return;
-          }
-          const b = data.brief || {};
-          setBriefVal('ia_publico',     b.publico);
-          setBriefVal('ia_avatar',      b.avatar);
-          setBriefVal('ia_escena',      b.escena);
-          setBriefVal('ia_objecion',    b.objecion);
-          setBriefVal('ia_alternativa', b.alternativa);
-          if (b.voz) { const s = document.getElementById('ia_voz'); if (s) s.value = b.voz; }
-          if (b.agresividad) {
-            const r = document.getElementById('ia_agresividad');
-            if (r) { r.value = b.agresividad; if (agrVal) agrVal.textContent = b.agresividad; }
-          }
-          const dolorEl = document.getElementById('iaBriefDolor');
-          if (dolorEl && b.dolor_principal) {
-            dolorEl.textContent = '🎯 Dolor detectado: ' + b.dolor_principal;
-            dolorEl.hidden = false;
-          }
-        } catch (err) {
-          setError('Error de red: ' + err.message);
-        } finally {
-          btnSugerir.disabled = false;
-          btnSugerir.textContent = txtOrig;
-        }
-      });
-    }
-
-    // ── Paso 1 → proponer ángulos ──────────────────────────────────────────
-    if (btnAngulos) {
-      btnAngulos.addEventListener('click', async () => {
-        setError('');
-        if (!validarBase()) return;
-        if (!(await guardarKeyEscrita())) return;
-
-        document.getElementById('iaStep2Msg').textContent = 'Claude está pensando los ángulos...';
-        document.getElementById('iaStep2Sub').textContent = 'Unos 10 segundos.';
+        document.getElementById('iaStep2Msg').textContent = 'Claude está pensando a quién venderle...';
+        document.getElementById('iaStep2Sub').textContent = 'Menos de un minuto.';
         showStep(2);
-
         try {
-          const data = await post('generarAngulosIA', Object.assign(baseFields(), briefFields()));
-          if (!data.ok) {
-            showStep(1);
-            setError(data.error === 'no_key' ? 'Primero ingresa tu API key de Claude.' : (data.error || 'Error. Intenta de nuevo.'));
-            return;
-          }
-          _angulos = data.angulos || [];
+          await guardarFicha();
+          const data = await post('estrategiaIA', baseFields());
+          if (!data.ok) { showStep(1); setError(errorIA(data)); return; }
+          _estrategia = data.estrategia || {};
+          _angulos = _estrategia.angulos || [];
+          const e = _estrategia;
+          const box = document.getElementById('iaEstrategiaResumen');
+          box.innerHTML =
+            (e.publico ? '<b>Público:</b> ' + escapeHtml(e.publico) + '<br>' : '') +
+            (e.dolor_principal ? '<b>Dolor principal:</b> ' + escapeHtml(e.dolor_principal) + '<br>' : '') +
+            (e.objecion ? '<b>Lo que lo frena:</b> ' + escapeHtml(e.objecion) : '');
+          box.hidden = !box.innerHTML;
           renderAngulos();
           showStep('A');
         } catch (err) {
@@ -3136,81 +3065,39 @@
 
     if (btnVolver) btnVolver.addEventListener('click', () => { setAngError(''); showStep(1); });
 
-    // ── Genera la landing en 3 lotes cortos, rellenando a medida ───────────
-    const LOTES = [
-      { id: 'gancho', label: 'gancho (hero, beneficios, por qué)' },
-      { id: 'prueba', label: 'prueba social (comparativa, testimonios, WhatsApp)' },
-      { id: 'cierre', label: 'cierre (FAQ, autoridad, botones)' },
-    ];
-
-    const generarPorLotes = async (extra, backStep, showErr) => {
-      document.getElementById('iaStep2Msg').textContent = 'Claude está escribiendo tu landing...';
-      showStep(2);
-
-      const merged = {};
-      let filledTotal = 0;
-      let ancla = Object.assign({}, extra); // tras el 1er lote, fija el dolor/ángulo
-
-      for (let i = 0; i < LOTES.length; i++) {
-        document.getElementById('iaStep2Sub').textContent =
-          'Lote ' + (i + 1) + ' de ' + LOTES.length + ': ' + LOTES[i].label + '…';
-        let data;
-        try {
-          data = await post('generarConIA', Object.assign({}, baseFields(), briefFields(), ancla, { lote: LOTES[i].id }));
-        } catch (err) {
-          showStep(backStep);
-          showErr('Error de red en el lote "' + LOTES[i].id + '": ' + err.message +
-                  (filledTotal ? ' (se alcanzaron a llenar ' + filledTotal + ' campos)' : ''));
-          return;
-        }
-        if (!data.ok) {
-          showStep(backStep);
-          showErr(data.error === 'no_key'
-            ? 'Primero ingresa tu API key de Claude.'
-            : ('Falló el lote "' + LOTES[i].id + '": ' + (data.error || 'error') +
-               (filledTotal ? '. Los lotes anteriores sí se llenaron.' : '')));
-          return;
-        }
-        Object.assign(merged, data.fields || {});
-        filledTotal += rellenar(data.fields || {});
-
-        // Coherencia entre lotes: si no había ángulo fijado, el 1er lote lo fija.
-        const f = data.fields || {};
-        if (!ancla.angulo_dolor && (f._dolor || f._angulo)) {
-          ancla = Object.assign({}, ancla, {
-            angulo_dolor:     f._dolor  || '',
-            angulo_gran_idea: f._angulo || '',
-          });
-        }
-      }
-
-      irAExito(merged, filledTotal);
-    };
-
-    // ── Generar landing con el ángulo elegido ──────────────────────────────
+    // ── Botón 2: escribir toda la landing con el ángulo elegido ───────────
     if (btnGenAng) {
-      btnGenAng.addEventListener('click', () => {
+      btnGenAng.addEventListener('click', async () => {
         setAngError('');
-        if (!val('iaAngDolor') && !val('iaAngHeadline')) {
-          setAngError('Elige o escribe un ángulo antes de generar.');
+        if (!val('iaAngDolor')) {
+          setAngError('Elige o escribe el dolor del ángulo antes de escribir.');
           return;
         }
-        generarPorLotes({
-          angulo_dolor:     val('iaAngDolor'),
-          angulo_gran_idea: val('iaAngIdea'),
-          angulo_headline:  val('iaAngHeadline'),
-          angulo_a_quien:   val('iaAngQuien'),
-        }, 'A', setAngError);
-      });
-    }
+        const estrategia = Object.assign({}, _estrategia || {}, {
+          angulo: {
+            dolor:     val('iaAngDolor'),
+            gran_idea: val('iaAngIdea'),
+            headline:  val('iaAngHeadline'),
+            a_quien:   val('iaAngQuien'),
+          },
+        });
+        delete estrategia.angulos;
 
-    // ── Generar directo, sin elegir ángulo ─────────────────────────────────
-    if (btnDirecto) {
-      btnDirecto.addEventListener('click', async () => {
-        setError('');
-        if (!validarBase()) return;
-        if (!(await guardarKeyEscrita())) return;
-        generarPorLotes({}, 1, setError);
+        document.getElementById('iaStep2Msg').textContent = 'Claude está escribiendo toda tu landing...';
+        document.getElementById('iaStep2Sub').textContent = 'Puede tardar de 1 a 3 minutos. No cierres esta ventana.';
+        showStep(2);
+        try {
+          const data = await post('escribirLandingIA', Object.assign(baseFields(), { estrategia: JSON.stringify(estrategia) }));
+          if (!data.ok) { showStep('A'); setAngError(errorIA(data)); return; }
+          const campos = Object.assign({}, data.campos || {}, {
+            _dolor:  (data.notas && data.notas.dolor)  || '',
+            _angulo: (data.notas && data.notas.angulo) || '',
+          });
+          irAExito(campos, rellenar(campos));
+        } catch (err) {
+          showStep('A');
+          setAngError('Error de red: ' + err.message);
+        }
       });
     }
   })();

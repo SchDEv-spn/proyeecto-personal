@@ -6806,3 +6806,29 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
   }
   .mii .js-estado-form .btn-save-status--sm .btn-save-status__txt { display: inline; }
 }
+
+/* ── Importar de Dropi por el MCP (2026-12-14) ─────────────── */
+.dropi-buscar { display: flex; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.dropi-buscar .form-input { flex: 1; min-width: 0; }
+.dropi-res { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-4); }
+.dropi-res__item { display: flex; gap: var(--sp-4); padding: var(--sp-4); align-items: flex-start; }
+.dropi-res__foto {
+  flex: 0 0 96px; height: 96px; border-radius: var(--r-md); overflow: hidden;
+  background: var(--surface-2); display: grid; place-items: center; color: var(--tx-dim); font-size: 1.5rem;
+}
+.dropi-res__foto img { width: 100%; height: 100%; object-fit: cover; }
+.dropi-res__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.dropi-res__nombre { font-size: var(--text-sm); font-weight: 700; margin: 0; color: var(--tx); }
+.dropi-res__datos { font-size: var(--text-xs); color: var(--tx-muted); margin: 0; line-height: 1.5; }
+.dropi-res__desc { font-size: var(--text-xs); color: var(--tx-dim); margin: 0; line-height: 1.5; }
+.dropi-res__body form { margin-top: var(--sp-1); }
+.dropi-res__crudo summary { cursor: pointer; font-size: var(--text-xs); color: var(--tx-dim); }
+.dropi-res__crudo pre {
+  max-height: 260px; overflow: auto; font-size: 11px; background: var(--surface-2);
+  border-radius: var(--r-md); padding: var(--sp-3); white-space: pre-wrap; word-break: break-word;
+}
+@media (max-width: 640px) {
+  .dropi-res { grid-template-columns: 1fr; }
+  .dropi-res__foto { flex-basis: 72px; height: 72px; }
+}
+.dropi-buscar--id { margin-top: var(--sp-4); }

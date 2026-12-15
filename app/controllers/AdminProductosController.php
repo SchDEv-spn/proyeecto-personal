@@ -237,6 +237,7 @@ class AdminProductosController extends Controller
             'costo_envio'      => 0,
             'activo'           => 1,
             'colores'          => [''],
+            'descripcion'      => '',
 
             // ✅ Descuentos multicantidad (defaults)
             'descuento_2da' => 15,
@@ -251,13 +252,29 @@ class AdminProductosController extends Controller
     }
 
     /** Formulario para pegar el ID del producto en Dropi */
+    /**
+     * Importar de Dropi: busca por nombre en el catálogo a través del MCP de
+     * Dropi (la misma conexión de Seguimiento). Buscar solo lee: va por GET.
+     */
     public function importarDropi()
     {
         $this->requireLogin();
+        $cat = new DropiCatalogo();
+        $q   = trim((string)($_GET['q'] ?? ''));
+        $errores = [];
+        $resultados = null;
+
+        if ($q !== '' && $cat->conectado()) {
+            $r = $cat->buscar($q);
+            if ($r['ok']) $resultados = $r['productos'];
+            else $errores[] = $r['error'];
+        }
+
         $this->view('admin/productos/importar_dropi', [
-            'errores'        => [],
-            'dropiId'        => '',
-            'tieneDropiToken'=> (new AppSettings())->hasKey('dropi_api_token'),
+            'errores'    => $errores,
+            'q'          => $q,
+            'resultados' => $resultados,
+            'conectado'  => $cat->conectado(),
         ]);
     }
 
@@ -284,9 +301,9 @@ class AdminProductosController extends Controller
     }
 
     /**
-     * Trae el producto desde Dropi y abre "Crear producto" ya lleno con su
-     * nombre, foto, costo y colores/variantes. El admin revisa y ajusta el
-     * precio de venta antes de guardar — nada se crea todavía acá.
+     * Trae el producto elegido y abre "Crear producto" ya lleno con su nombre,
+     * descripción, foto, costo y colores/variantes. Nada se crea todavía: el
+     * admin revisa y pone el precio de venta antes de guardar.
      */
     public function buscarDropi()
     {
@@ -298,92 +315,61 @@ class AdminProductosController extends Controller
             exit;
         }
 
-        $dropiIdRaw = trim((string)($_POST['dropi_product_id'] ?? ''));
-        $dropiId = (int)$dropiIdRaw;
-        $tieneDropiToken = (new AppSettings())->hasKey('dropi_api_token');
+        // Acepta el número solo o el enlace de Dropi pegado entero (…/detail/48213).
+        $dropiId = preg_match_all('/\\d+/', (string)($_POST['dropi_product_id'] ?? ''), $m) ? (int)end($m[0]) : 0;
+        $q       = trim((string)($_POST['q'] ?? ''));
+        $cat     = new DropiCatalogo();
 
-        if ($dropiId <= 0) {
+        if ($cat->conectado()) {
+            $resp = $cat->porId($dropiId, $q);
+            $n = $resp['ok'] ? $resp['producto'] : null;
+        } else {
+            // Respaldo: la API de integración vieja, si alguien guardó su token.
+            $dropi = new Dropi();
+            if (!$dropi->configurado()) {
+                $resp = ['ok' => false, 'error' => 'Conecta Dropi primero (botón "Conectar Dropi" en esta página).'];
+            } else {
+                $resp = $dropi->obtenerProducto($dropiId);
+            }
+            $n = $resp['ok'] ? DropiCatalogo::normalizar((array)$resp['producto']) : null;
+        }
+
+        if (!$n) {
             $this->view('admin/productos/importar_dropi', [
-                'errores'         => ['Ingresa un ID de producto de Dropi válido.'],
-                'dropiId'         => $dropiIdRaw,
-                'tieneDropiToken' => $tieneDropiToken,
+                'errores'    => [$resp['error'] ?? 'No se pudo traer el producto.'],
+                'q'          => $q,
+                'resultados' => null,
+                'conectado'  => $cat->conectado(),
             ]);
             return;
         }
 
-        $dropi = new Dropi();
-        if (!$dropi->configurado()) {
-            $this->view('admin/productos/importar_dropi', [
-                'errores'         => ['Falta configurar el token de Dropi antes de poder importar (más abajo en esta página).'],
-                'dropiId'         => $dropiIdRaw,
-                'tieneDropiToken' => $tieneDropiToken,
-            ]);
-            return;
-        }
-
-        $resp = $dropi->obtenerProducto($dropiId);
-        if (!$resp['ok']) {
-            $this->view('admin/productos/importar_dropi', [
-                'errores'         => [$resp['error']],
-                'dropiId'         => $dropiIdRaw,
-                'tieneDropiToken' => $tieneDropiToken,
-            ]);
-            return;
-        }
-
-        $dp = $resp['producto'];
-
-        // Costo: lo que Dropi te cobra a vos, no el precio sugerido al público.
-        $costoProveedor = (float)($dp['price'] ?? ($dp['suggested_price'] ?? 0));
-
-        // Foto principal: la forma exacta de "photos" no está documentada
-        // públicamente, así que se prueban las variantes más comunes y si
-        // ninguna calza, se deja vacía para que el admin la suba a mano.
-        $fotoUrl = '';
-        $primeraFoto = $dp['photos'][0] ?? null;
-        if (is_string($primeraFoto)) {
-            $fotoUrl = $primeraFoto;
-        } elseif (is_array($primeraFoto)) {
-            $fotoUrl = $primeraFoto['image'] ?? ($primeraFoto['url'] ?? ($primeraFoto['path'] ?? ''));
-        }
-
-        // Colores/variantes: cada variación puede tener varios atributos
-        // (color, talla...) — se juntan en una sola etiqueta legible.
+        // Colores/variantes: dos variaciones con la misma etiqueta no pueden
+        // compartir clave, o se perdería el mapeo de una en silencio.
         $colores = [];
         $variacionesDropi = [];
-        foreach ((array)($dp['variations'] ?? []) as $variacion) {
-            $partes = [];
-            foreach ((array)($variacion['attribute_values'] ?? []) as $attr) {
-                $valor = trim((string)($attr['value'] ?? ''));
-                if ($valor !== '') $partes[] = $valor;
-            }
-            $etiqueta = trim(implode(' / ', $partes));
-            if ($etiqueta === '' || !isset($variacion['id'])) continue;
-
-            // Dos variaciones con la misma etiqueta (atributos que no
-            // alcanzamos a distinguir) no pueden compartir la misma clave:
-            // se perdería el mapeo de una de las dos en silencio.
-            if (isset($variacionesDropi[$etiqueta])) {
-                $etiqueta .= ' (' . $variacion['id'] . ')';
-            }
-
+        foreach ($n['variaciones'] as $v) {
+            $etiqueta = $v['etiqueta'] !== '' ? $v['etiqueta'] : 'Variante ' . $v['id'];
+            if (isset($variacionesDropi[$etiqueta])) $etiqueta .= ' (' . $v['id'] . ')';
             $colores[] = $etiqueta;
-            $variacionesDropi[$etiqueta] = (int)$variacion['id'];
+            $variacionesDropi[$etiqueta] = $v['id'];
         }
         if (empty($colores)) $colores = [''];
 
         $old = [
-            'nombre'                 => $dp['name'] ?? '',
+            'nombre'                 => $n['nombre'],
+            'descripcion'            => $n['descripcion'],
             'slug'                   => '',
             'precio_venta'           => '',
             'precio_regular'         => '',
-            'precio_proveedor'       => $costoProveedor > 0 ? $costoProveedor : '',
+            // Costo: lo que Dropi te cobra a ti, no el precio sugerido al público.
+            'precio_proveedor'       => $n['costo'] > 0 ? $n['costo'] : '',
             'costo_envio'            => 0,
             'activo'                 => 1,
             'colores'                => $colores,
-            'dropi_product_id'       => (string)$dropiId,
+            'dropi_product_id'       => (string)$n['id'],
             'dropi_variation'        => $variacionesDropi,
-            'imagen_principal_actual'=> $fotoUrl,
+            'imagen_principal_actual'=> $n['foto'],
 
             'descuento_2da' => 15,
             'descuento_3ra' => 20,
@@ -394,7 +380,7 @@ class AdminProductosController extends Controller
             'errores'          => [],
             'old'              => $old,
             'importadoDeDropi' => true,
-            'dropiSuggested'   => (float)($dp['suggested_price'] ?? 0),
+            'dropiSuggested'   => $n['sugerido'],
         ]);
     }
 
@@ -472,6 +458,7 @@ class AdminProductosController extends Controller
 
         $old = [
             'nombre'           => $nombre,
+            'descripcion'      => trim($_POST['descripcion'] ?? ''),
             'slug'             => $slugInput,
             'precio_venta'     => $precioVenta,
             'precio_regular'   => $precioRegular,
@@ -558,6 +545,7 @@ class AdminProductosController extends Controller
         }
 
         $productoModel->syncColoresProducto((int)$productoId, $colores);
+        if (isset($_POST['descripcion'])) $productoModel->guardarDescripcion((int)$productoId, (string)$_POST['descripcion']);
         $productoModel->guardarDropiProductId((int)$productoId, $dropiProductId);
 
         if (!empty($variacionesDropi)) {
@@ -594,6 +582,7 @@ class AdminProductosController extends Controller
         $old = [
             'id'               => $producto['id'],
             'nombre'           => $producto['nombre'],
+            'descripcion'      => $producto['descripcion'] ?? '',
             'slug'             => $producto['slug'] ?? '',
             'precio_venta'     => $producto['precio_venta'],
             'precio_regular'   => $producto['precio_regular'] ?? 0,
@@ -708,6 +697,7 @@ class AdminProductosController extends Controller
         $old = [
             'id'               => $id,
             'nombre'           => $nombre,
+            'descripcion'      => trim($_POST['descripcion'] ?? ''),
             'slug'             => $slugInput,
             'precio_venta'     => $precioVenta,
             'precio_regular'   => $precioRegular,
@@ -797,6 +787,7 @@ class AdminProductosController extends Controller
         }
 
         $productoModel->syncColoresProducto($id, $colores);
+        if (isset($_POST['descripcion'])) $productoModel->guardarDescripcion($id, (string)$_POST['descripcion']);
         $productoModel->guardarDropiProductId($id, $dropiProductId);
 
         if (!empty($variacionesDropi)) {

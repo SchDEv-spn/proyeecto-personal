@@ -343,6 +343,8 @@ class AdminLandingController extends Controller
             'tiene_replicate_key'=> $settings->hasKey('replicate_api_key'),
             'brief'              => $this->leerBrief($productoId),
             'notas_marca'        => $this->notasMarca(),
+            'copy_negocio'       => (new CopyLanding())->negocio(),
+            'copy_material'      => (new CopyLanding())->material((int)$productoId),
             // Backlog de recomendaciones de IA para el panel del editor:
             // pendientes + resueltas (con conversión antes/después) + el
             // último análisis para la fecha del pie.
@@ -1457,6 +1459,121 @@ PROMPT;
         }
 
         echo json_encode(['ok' => true, 'angulos' => array_values($angulos)]);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    //  IA DE TEXTOS UNIFICADA (2026-12-14) — ver app/models/CopyLanding.php
+    //  Dos llamadas (estrategia → landing) en lugar de brief + ángulos + 3 lotes.
+    //  Las rutas viejas siguen vivas hasta que el editor pase a estas.
+    // ══════════════════════════════════════════════════════════════════════════
+
+    /** Producto con lo que la IA necesita: precios y colores de la BD, descripción del editor. */
+    private function productoParaCopy(int $productoId): ?array
+    {
+        $m = new Producto();
+        $p = $productoId > 0 ? $m->obtenerPorId($productoId) : null;
+        if (!$p) return null;
+        // Una sola descripción: la del producto. Si se corrige en el editor,
+        // se guarda en el producto para que la vean todas las pantallas.
+        $p['descripcion'] = trim((string)($p['descripcion'] ?? ''));
+        if (isset($_POST['descripcion'])) {
+            $nueva = trim((string)$_POST['descripcion']);
+            if ($nueva !== $p['descripcion']) {
+                try { $m->guardarDescripcion($productoId, $nueva); $p['descripcion'] = $nueva; } catch (\Throwable $e) { $p['descripcion'] = $nueva; }
+            }
+        }
+        if (trim((string)($_POST['nombre'] ?? '')) !== '') $p['nombre'] = trim((string)$_POST['nombre']);
+        try { $p['colores'] = $m->getColoresByProducto($productoId); } catch (\Throwable $e) { $p['colores'] = []; }
+        return $p;
+    }
+
+    /** Respuesta JSON común a las rutas nuevas: login, POST y clave de la API. */
+    private function prepararRutaCopy(): ?string
+    {
+        $this->requireLogin();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return null;
+        }
+        // Gasta dinero de la clave del dueño: solo desde el editor.
+        $this->requireCsrf();
+        $apiKey = (string)(new AppSettings())->get('claude_api_key');
+        if ($apiKey === '') {
+            echo json_encode(['ok' => false, 'error' => 'no_key']);
+            return null;
+        }
+        return $apiKey;
+    }
+
+    // ── Paso 1: público, dolor y 3 ángulos en una sola respuesta ─────────────
+    public function estrategiaIA()
+    {
+        $apiKey = $this->prepararRutaCopy();
+        if ($apiKey === null) return;
+
+        $this->guardarNotasMarcaDesdePost();
+        $p = $this->productoParaCopy((int)($_POST['producto_id'] ?? 0));
+        if (!$p || $p['descripcion'] === '') {
+            echo json_encode(['ok' => false, 'error' => 'Escribe la descripción del producto primero.']);
+            return;
+        }
+        echo json_encode((new CopyLanding())->estrategia($apiKey, $p), JSON_UNESCAPED_UNICODE);
+    }
+
+    // ── Paso 2: la landing completa en una sola llamada ──────────────────────
+    public function escribirLandingIA()
+    {
+        $apiKey = $this->prepararRutaCopy();
+        if ($apiKey === null) return;
+
+        $this->guardarNotasMarcaDesdePost();
+        $pid = (int)($_POST['producto_id'] ?? 0);
+        $p   = $this->productoParaCopy($pid);
+        if (!$p || $p['descripcion'] === '') {
+            echo json_encode(['ok' => false, 'error' => 'Escribe la descripción del producto primero.']);
+            return;
+        }
+
+        $estrategia = json_decode((string)($_POST['estrategia'] ?? ''), true);
+        if (!is_array($estrategia) || empty($estrategia['angulo']['dolor'])) {
+            echo json_encode(['ok' => false, 'error' => 'Elige un ángulo antes de escribir la landing.']);
+            return;
+        }
+
+        // Se guarda en el brief de siempre: el "✨ IA" por sección lo sigue leyendo.
+        $brief = $this->leerBrief($pid);
+        foreach (['avatar', 'escena', 'objecion', 'alternativa'] as $k) {
+            if (isset($estrategia[$k])) $brief[$k] = trim((string)$estrategia[$k]);
+        }
+        $brief['angulo'] = array_replace($brief['angulo'], array_intersect_key(
+            array_map('strval', (array)$estrategia['angulo']), $brief['angulo']
+        ));
+        $this->guardarBrief($pid, $brief);
+
+        $res = (new CopyLanding())->landing($apiKey, $p, $estrategia, $this->notasMarca(), $this->edicionesMarca());
+        echo json_encode($res, JSON_UNESCAPED_UNICODE);
+    }
+
+    // ── Ficha del negocio (global) y material real del producto ──────────────
+    public function fichaCopyIA()
+    {
+        $this->requireLogin();
+        header('Content-Type: application/json; charset=utf-8');
+        $copy = new CopyLanding();
+        $pid  = (int)($_REQUEST['producto_id'] ?? 0);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->requireCsrf();
+            $copy->guardarNegocio((array)($_POST['negocio'] ?? []));
+            $copy->guardarMaterial($pid, (array)($_POST['material'] ?? []));
+        }
+        echo json_encode([
+            'ok'       => true,
+            'negocio'  => $copy->negocio(),
+            'material' => $copy->material($pid),
+            'entregas' => $copy->entregasReales(),
+        ], JSON_UNESCAPED_UNICODE);
     }
 
     // ── Genera el contenido de la landing con Claude ──────────────────────────

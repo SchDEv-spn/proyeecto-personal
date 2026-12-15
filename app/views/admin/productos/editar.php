@@ -138,6 +138,12 @@
                                        value="<?= $v('nombre') ?>" required>
                             </div>
                             <div class="form-group form-group--full">
+                                <label for="descripcion">Descripción del producto</label>
+                                <textarea id="descripcion" name="descripcion" rows="4" maxlength="4000" class="form-textarea"
+                                          placeholder="Qué es, de qué está hecho, medidas, qué incluye y qué problema le resuelve al cliente."><?= $v('descripcion') ?></textarea>
+                                <small class="help">Con esto Claude escribe los textos de la landing. Pon solo datos ciertos.</small>
+                            </div>
+                            <div class="form-group form-group--full">
                                 <label class="check-row">
                                     <input type="checkbox" name="activo" value="1"
                                            <?= ((int)$activoVal === 1) ? 'checked' : '' ?>>
