@@ -2068,13 +2068,21 @@ $colorBorder     = $cfg['color_border']     ?? null;
                         <?php /* Miniatura junto a la pregunta, no una foto grande encima: con la foto a
                                  200px el primer campo del formulario quedaba una pantalla más abajo, y el
                                  selector de abajo ya muestra cada color en foto. */ ?>
+                        <?php /* Si TODOS los colores tienen foto, la tarjeta elegida ya muestra
+                                 la foto, el nombre y el ✓: la miniatura de aquí repetía la misma
+                                 imagen y empujaba el formulario hacia abajo. Se queda solo cuando
+                                 hay colores de solo texto, donde es la única foto que cambia al
+                                 elegir (decisión del dueño, 2026-12-14). El JS ya tolera que no
+                                 exista #colorFotoImg. */ ?>
                         <div class="color-cabecera">
+                        <?php if ($coloresConFoto !== count($colores)): ?>
                         <figure class="color-foto" id="colorFoto">
                             <img id="colorFotoImg" class="color-foto__img"
                                  src="<?= htmlspecialchars($fotoProducto) ?>"
                                  alt="<?= htmlspecialchars($producto['nombre'] ?? 'Producto') ?>"
                                  width="280" height="280" loading="lazy" decoding="async">
                         </figure>
+                        <?php endif; ?>
 
                         <?php /* Sin subtítulo: el título ya pregunta, y debajo venía
                                  además "Elige el color:" — tres veces la misma
@@ -2176,10 +2184,9 @@ $colorBorder     = $cfg['color_border']     ?? null;
                         </div>
 
                         <?php /* Sin la franja "Tu selección": la foto grande y la tarjeta marcada ya
-                                 muestran lo elegido, y el resumen final lista cada color. */ ?>
-                        <button type="button" id="addColorRowBtn" class="btn-add-color-row" style="display:none;">
-                            + Quiero otro color diferente
-                        </button>
+                                 muestran lo elegido, y el resumen final lista cada color.
+                                 "Quiero otro color diferente" se dibuja DESPUÉS del precio: así
+                                 las unidades y el precio quedan pegados en una sola tarjeta. */ ?>
 
                         <?php else: ?>
                         <!-- Sin colores: selector grande de cantidad -->
@@ -2191,6 +2198,9 @@ $colorBorder     = $cfg['color_border']     ?? null;
                         <input type="hidden" name="pricing_mode" id="pricingMode" value="individual">
 
                         <div class="qty-hero-wrap">
+                            <?php /* Misma fila que la cantidad por color: "Unidades" a la
+                                     izquierda y el selector a la derecha, pegada al precio. */ ?>
+                            <p class="color-row__qty-lbl qty-hero-lbl">Unidades</p>
                             <div class="qty-stepper qty-stepper--hero">
                                 <button type="button" class="qty-btn qty-btn--hero" id="qtyMinus" aria-label="Menos">−</button>
                                 <span class="qty-disp-hero" id="qtyDisplay">1</span>
@@ -2212,6 +2222,12 @@ $colorBorder     = $cfg['color_border']     ?? null;
                                 $<?= number_format($precioVenta, 0, ',', '.') ?>
                             </span>
                         </div>
+
+                        <?php if ($hasColors): ?>
+                        <button type="button" id="addColorRowBtn" class="btn-add-color-row" style="display:none;">
+                            + Quiero otro color diferente
+                        </button>
+                        <?php endif; ?>
 
                         <div class="form-step__nav form-step__nav--end">
                             <button type="button" class="btn-step-next btn-next-lg" data-next="2">

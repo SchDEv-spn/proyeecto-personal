@@ -1175,3 +1175,247 @@ body.form-en-vista .wa-float-btn {
 .pedido-section .btn-add-color-row {
     min-height: 44px;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   FORMULARIO MÁS CORTO (2026-12-14)
+   Revisión con UX Pro Max sobre la landing real a 360px: al tocar
+   "Pedir" no se veía ningún campo que llenar (Departamento quedaba
+   fuera de la primera pantalla), las tarjetas de entrega medían 269px
+   y el resumen 335px. Se aprieta sin quitar información.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 1. Encabezado: un solo titular ────────────────────────────
+   El kicker iba al tamaño de un título de sección y competía con el
+   título del formulario justo debajo: dos titulares seguidos. Ahora es
+   una línea corta de apoyo y el título manda. */
+.pedido-section .pedido-kicker {
+    font-family: var(--font-body, inherit);
+    font-size: var(--fs-text);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+    margin: 0 0 6px;
+}
+
+.pedido-section .pedido-kicker__punto {
+    width: 8px;
+    height: 8px;
+}
+
+.pedido-section .order-modal-form-title {
+    padding-top: 0;
+}
+
+.pedido-section .order-modal-intro-text {
+    padding-top: 2px;
+    padding-bottom: 0;
+    margin-bottom: 2px;
+}
+
+.pedido-section .order-modal-product-bar {
+    padding-bottom: 10px;
+}
+
+/* ── 2. Unidades y precio en una sola tarjeta ───────────────────
+   Eran tres piezas sueltas (unidades, "Quiero otro color", precio) con
+   su margen cada una. Ahora la fila de unidades y el precio forman una
+   tarjeta: arriba cuántos, abajo cuánto pagas. "Quiero otro color" va
+   debajo, como enlace. */
+.pedido-section .color-row__qty-wrap {
+    padding: 8px 12px 8px 14px;
+}
+
+.pedido-section #colorRowsWrap .color-row:last-child {
+    margin-bottom: 0;
+}
+
+.pedido-section .color-row:only-child .color-row__qty-wrap,
+.pedido-section .qty-hero-wrap {
+    border-top-left-radius: var(--card-radius);
+    border-top-right-radius: var(--card-radius);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.pedido-section #colorRowsWrap + .price-preview-strip,
+.pedido-section .qty-hero-wrap + .price-preview-strip {
+    margin-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-top-width: 0;
+}
+
+/* Con dos colores o más cada fila trae su "Quitar" debajo: el precio vuelve a
+   ir aparte. Sin :has (WebViews viejos) se queda pegado, solo se ve menos fino. */
+.pedido-section #colorRowsWrap:has(> .color-row + .color-row) + .price-preview-strip {
+    margin-top: 14px;
+    border-top-width: 1px;
+    border-radius: var(--card-radius);
+}
+
+.pedido-section .price-preview-strip {
+    border-width: 1px;
+    padding: 10px 14px;
+    margin-bottom: 0;
+}
+
+.pedido-section .price-preview-strip__lbl {
+    font-size: var(--fs-text);
+}
+
+.pedido-section .price-preview-strip__amt {
+    font-size: 22px;
+}
+
+.pedido-section .btn-add-color-row {
+    margin: 4px auto 0;
+    border: 0;
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Sin colores: el selector de 68px con el "1" a 56px ocupaba ~250px para
+   decir "una unidad". Pasa a la misma fila que la cantidad por color. */
+.pedido-section .qty-hero-wrap {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px 8px 14px;
+    margin-top: 4px;
+    background: var(--bg-base);
+    border: 1px solid var(--gold-border);
+}
+
+.pedido-section .qty-hero-wrap .qty-hero-lbl {
+    margin: 0;
+}
+
+.pedido-section .qty-stepper--hero {
+    gap: 10px;
+}
+
+.pedido-section .qty-btn--hero {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+    border-width: 2px;
+}
+
+.pedido-section .qty-disp-hero {
+    font-size: 26px;
+    min-width: 32px;
+}
+
+/* "unidad / unidades" lo sigue escribiendo el JS: se queda para los
+   lectores de pantalla, la fila ya dice "Unidades". */
+.pedido-section .qty-unit-lbl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ── 3. Tarjetas de entrega bajas ───────────────────────────────
+   Icono, texto y círculo en una sola fila. Las dos opciones siguen
+   igual de grandes entre sí: la oficina no pierde peso. */
+@media (max-width: 639px) {
+    .pedido-section .radio-group--cards-lg {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+}
+
+.pedido-section .radio-group--cards-lg .radio-card--lg {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: center;
+    min-height: 0;
+    padding: 12px 46px 12px 14px;
+}
+
+.pedido-section .radio-card--lg .radio-card__icon {
+    grid-row: 1 / 3;
+    margin: 0;
+}
+
+.pedido-section .radio-card--lg .radio-card__main,
+.pedido-section .radio-card--lg .radio-card__note {
+    grid-column: 2;
+}
+
+.pedido-section .radio-card--lg::after {
+    top: 50%;
+    right: 14px;
+    margin-top: -11px;
+}
+
+/* El 2% de zoom al elegir empujaba la tarjeta fuera de la columna. */
+.pedido-section .radio-group--cards-lg .radio-card--lg:has(input:checked),
+.pedido-section .radio-group--cards-lg .radio-card--lg.is-checked {
+    transform: none;
+}
+
+/* ── 4. Los avisos "X pidió…" no tapan el formulario ────────────
+   funcionesLandin.js ya no saca uno nuevo con el formulario a la vista,
+   pero el que estaba en pantalla al tocar "Pedir" se quedaba encima de
+   Departamento varios segundos. */
+body.form-en-vista .fomo-toast {
+    display: none;
+}
+
+/* ── 5. Resumen apretado, con la misma información ──────────────
+   Mismas filas (unidades, color, ahorro, envío, total); menos relleno
+   entre ellas y el total en una línea. */
+.pedido-section .order-summary {
+    padding: 14px 16px;
+    margin-block: 16px;
+}
+
+.pedido-section .order-summary__title {
+    margin-bottom: 6px;
+}
+
+.pedido-section .order-summary__rows {
+    gap: 0;
+}
+
+.pedido-section .order-summary__row {
+    padding: 7px 0;
+    gap: 12px;
+}
+
+.pedido-section .order-summary__row .sel-thumb {
+    width: 24px;
+    height: 24px;
+}
+
+.pedido-section .order-summary__row--total {
+    margin-top: 4px;
+    padding-top: 10px;
+    padding-bottom: 0;
+    font-size: var(--fs-text);
+    line-height: 1.25;
+}
+
+.pedido-section .order-summary__row--total strong {
+    font-size: clamp(1.5rem, 6.5vw, 1.75rem) !important;
+    white-space: nowrap;
+}
+
+/* Entre bloque y bloque había 52px (28 de margen + 24 de relleno sobre la
+   línea divisoria). Con 40 sigue habiendo aire y Departamento entra en la
+   primera pantalla aun con el kicker escrito. */
+@media (max-width: 639px) {
+    .pedido-section .order-modal-body:not(.js-pasos) .form-step + .form-step {
+        margin-top: 20px;
+        padding-top: 20px;
+    }
+}
