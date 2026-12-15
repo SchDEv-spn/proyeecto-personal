@@ -122,7 +122,7 @@
                                 </p>
                                 <?php if ($p['variaciones']): ?>
                                     <p class="dropi-res__datos"><?= count($p['variaciones']) ?> variante(s):
-                                        <?= htmlspecialchars(implode(', ', array_filter(array_column($p['variaciones'], 'etiqueta')))) ?></p>
+                                        <?= htmlspecialchars(implode(', ', array_map(fn($v) => $v['etiqueta'] . ($v['stock'] === 0 ? ' (sin stock)' : ''), $p['variaciones']))) ?></p>
                                 <?php endif; ?>
                                 <?php if ($p['descripcion'] !== ''): ?>
                                     <p class="dropi-res__desc"><?= htmlspecialchars(mb_strimwidth($p['descripcion'], 0, 180, '…')) ?></p>

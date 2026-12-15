@@ -130,6 +130,9 @@
                                 <label for="descripcion">Descripción del producto</label>
                                 <textarea id="descripcion" name="descripcion" rows="4" maxlength="4000" class="form-textarea"
                                           placeholder="Qué es, de qué está hecho, medidas, qué incluye y qué problema le resuelve al cliente."><?= htmlspecialchars($old['descripcion'] ?? '') ?></textarea>
+                                <?php if (!empty($importadoDeDropi) && trim((string)($old['descripcion'] ?? '')) === ''): ?>
+                                <small class="help" style="color:var(--warning, #b45309)">Dropi no envía la descripción: cópiala de la página del producto en Dropi y pégala aquí.</small>
+                                <?php endif; ?>
                                 <small class="help">Con esto Claude escribe los textos de la landing. Pon solo datos ciertos.</small>
                             </div>
                             <div class="form-group form-group--full">

@@ -139,6 +139,8 @@ class DropiCatalogo
                 foreach ($attrs as $a) {
                     $valor = is_array($a) ? ($a['value'] ?? ($a['name'] ?? '')) : $a;
                     $valor = trim((string)$valor);
+                    // Dropi manda los colores en mayúsculas (AZUL): en la landing van como «Azul».
+                    if ($valor !== '' && $valor === mb_strtoupper($valor)) $valor = mb_convert_case(mb_strtolower($valor), MB_CASE_TITLE);
                     if ($valor !== '') $partes[] = $valor;
                 }
             } elseif (is_string($attrs) && trim($attrs) !== '') {
@@ -149,23 +151,61 @@ class DropiCatalogo
                 'id'       => (int)$v['id'],
                 'etiqueta' => trim(implode(' / ', $partes)),
                 'stock'    => isset($v['stock']) && is_numeric($v['stock']) ? (int)$v['stock'] : null,
+                'sugerido' => isset($v['suggested_price']) && is_numeric($v['suggested_price']) ? (float)$v['suggested_price'] : 0.0,
             ];
         }
 
-        $desc = (string)($p['description'] ?? ($p['descripcion'] ?? ($p['short_description'] ?? '')));
+        // Con variantes, el stock del producto viene en 0 aunque las variantes
+        // tengan unidades, y el precio sugerido viene solo en cada variante.
+        $stockVar = array_filter(array_column($variaciones, 'stock'), 'is_int');
+        if ($stockVar && !$stock) $stock = array_sum($stockVar);
+        $sugerido = $num('suggested_price', 'precio_sugerido');
+        if ($sugerido <= 0 && $variaciones) $sugerido = max(array_column($variaciones, 'sugerido'));
+
+        $desc = self::textoDescripcion($p);
         $desc = trim(preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>', '</li>'], "\n", $desc)), ENT_QUOTES, 'UTF-8')));
+
+        // Nombre sin el SKU que los proveedores le pegan al final («… Z03-601»).
+        $nombre = trim((string)($p['name'] ?? ($p['title'] ?? ($p['nombre'] ?? ''))));
+        $sku = trim((string)($p['sku'] ?? ''));
+        if ($sku !== '') $nombre = trim(preg_replace('/[\s\-–]*' . preg_quote($sku, '/') . '$/iu', '', $nombre)) ?: $nombre;
+        $nombre = mb_strtoupper(mb_substr($nombre, 0, 1)) . mb_substr($nombre, 1);
 
         return [
             'id'          => (int)($p['id'] ?? ($p['product_id'] ?? 0)),
-            'nombre'      => trim((string)($p['name'] ?? ($p['title'] ?? ($p['nombre'] ?? '')))),
+            'nombre'      => $nombre,
             'costo'       => $num('sale_price', 'price', 'cost', 'precio'),
-            'sugerido'    => $num('suggested_price', 'precio_sugerido'),
+            'sugerido'    => $sugerido,
             'descripcion' => mb_substr($desc, 0, 4000),
             'foto'        => self::foto($p),
             'stock'       => $stock,
             'variaciones' => $variaciones,
             'crudo'       => $p,
         ];
+    }
+
+    /**
+     * La descripción con el nombre de campo que traiga: primero los conocidos y,
+     * si no, cualquier campo de texto cuyo nombre suene a descripción o detalle,
+     * aunque venga anidado (p. ej. product.details.description).
+     */
+    private static function textoDescripcion(array $p, int $nivel = 0): string
+    {
+        foreach (['description', 'descripcion', 'long_description', 'short_description', 'details', 'detail'] as $k) {
+            if (isset($p[$k]) && is_string($p[$k]) && trim($p[$k]) !== '') return $p[$k];
+        }
+        foreach ($p as $k => $v) {
+            if (is_string($v) && is_string($k) && preg_match('/descrip|detal|detail|caracter|about/i', $k) && mb_strlen(trim(strip_tags($v))) >= 15) return $v;
+        }
+        if ($nivel < 2) {
+            foreach ($p as $k => $v) {
+                if (is_array($v) && !in_array($k, ['variations', 'variaciones', 'photos', 'gallery', 'images'], true)) {
+                    $t = self::textoDescripcion($v, $nivel + 1);
+                    if ($t !== '') return $t;
+                }
+            }
+        }
+        return '';
     }
 
     private static function foto(array $p): string
