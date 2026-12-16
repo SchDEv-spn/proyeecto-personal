@@ -7431,3 +7431,59 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 }
 .dropi-tarjeta__menu { min-width: 260px; }
 .dropi-tarjeta__menu button { white-space: nowrap; }
+
+/* ============================================================
+   Productos en el celular (2026-12-16): 4 tarjetas como «Para hoy»,
+   pestañas Todos/Activos/Inactivos del mismo ancho y ficha corta:
+   foto, nombre y tres botones (Página, Editar, Copiar link).
+   ============================================================ */
+.hoy-card--sky { --hoy-bg: var(--sky); --hoy-tx: var(--sky-tx); }
+.prod-kpis-cel { display: none; }
+button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
+@media (max-width: 991px) {
+  .prod-kpis-pc { display: none !important; }
+  .prod-kpis-cel { display: grid; margin-bottom: var(--sp-4); }
+  .prod-kpis-cel .hoy-card { min-height: 84px; justify-content: space-between; }
+  .prod-kpis-cel .hoy-card__num { font-size: 2rem; }
+
+  #filtroEstadoProductos {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+    width: 100%; padding: 4px; border-radius: 14px; background: var(--bg);
+  }
+  #filtroEstadoProductos .range-btn {
+    height: 40px; justify-content: center; border-radius: 10px; border: 0;
+    background: transparent; color: var(--tx-muted); font-weight: 700; box-shadow: none;
+  }
+  #filtroEstadoProductos .range-btn.is-active { background: var(--surface); color: var(--green-dark); box-shadow: 0 1px 3px rgba(14,40,30,.15); }
+  .table-container:has(#tablaProductos) .table-header { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+}
+.prod-acciones .prod-ico.js-copy .solo-cel { display: none; }
+@container productos (max-width: 719px) {
+  /* Ficha corta: solo foto, nombre (y «Inactivo» si lo está) y los tres botones */
+  #tablaProductos > tbody > tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "prod estado" "acciones acciones";
+    align-items: center;
+  }
+  #tablaProductos > tbody > tr > td:nth-child(2),
+  #tablaProductos > tbody > tr > td:nth-child(3) { display: none; }
+  #tablaProductos > tbody > tr > td:nth-child(4):not(:has(.prod-estado--no)) { display: none; }
+  #tablaProductos .prod-celda .dt-cell-sub { display: none; }
+  #tablaProductos .prod-thumb { width: 64px; height: 64px; border-radius: 14px; }
+  #tablaProductos .prod-celda strong { font-size: 16px; }
+  #tablaProductos .prod-estado--no {
+    padding: 4px 10px; border-radius: var(--r-full); background: var(--coral-bg); color: var(--coral-tx); font-size: 12px; font-weight: 700;
+  }
+  #tablaProductos .prod-estado--no::before { content: none; }
+  #tablaProductos .prod-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #tablaProductos .prod-acciones > a.prod-ico,
+  #tablaProductos .prod-acciones > .prod-mas { display: none; }   /* Ver página y ⋯ (eliminar) quedan para el PC */
+  #tablaProductos .prod-btn,
+  #tablaProductos .prod-ico.js-copy {
+    width: auto; height: 44px; padding: 0 6px; border-radius: 12px; font-size: var(--text-sm); font-weight: 700;
+    background: var(--bg); color: var(--green-dark); gap: 6px;
+  }
+  #tablaProductos .prod-btn--principal { background: var(--green-dark); color: #fff; }
+  #tablaProductos .prod-ico.js-copy i { display: none; }
+  #tablaProductos .prod-ico.js-copy .solo-cel { display: inline; }
+}

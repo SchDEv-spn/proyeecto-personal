@@ -206,6 +206,12 @@ class Pedido extends Model
         return $row ?: null;
     }
 
+    /** Cuántos pedidos llegaron en los últimos 30 días (tarjeta de Productos en el celular). */
+    public function contarUltimos30Dias(): int
+    {
+        return (int)$this->db->query("SELECT COUNT(*) FROM pedidos WHERE created_at >= (NOW() - INTERVAL 1 MONTH)")->fetchColumn();
+    }
+
     public function actualizarEstado($id, $estado): bool
     {
         $sql = "UPDATE pedidos SET estado = :estado WHERE id = :id";

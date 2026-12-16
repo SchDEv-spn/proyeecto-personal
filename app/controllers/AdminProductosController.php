@@ -221,6 +221,7 @@ class AdminProductosController extends Controller
         $this->view('admin/productos/index', [
             'productos' => $productos,
             'success'   => $success,
+            'pedidos30' => (new Pedido())->contarUltimos30Dias(),
         ]);
     }
 

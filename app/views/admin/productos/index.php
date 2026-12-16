@@ -82,8 +82,28 @@
 
                 <?= alert_success($success) ?>
 
-                <!-- KPIs -->
-                <div class="stats-grid stats-grid--4col">
+                <!-- Celular: 4 tarjetas como «Para hoy» (las 3 primeras filtran la lista) -->
+                <div class="hoy__grid prod-kpis-cel">
+                    <button type="button" class="hoy-card hoy-card--lilac" data-prod-filtro="">
+                        <span class="hoy-card__label">Productos</span>
+                        <strong class="hoy-card__num"><?= number_format($totalProductos, 0, ',', '.') ?></strong>
+                    </button>
+                    <button type="button" class="hoy-card hoy-card--mint" data-prod-filtro="activo">
+                        <span class="hoy-card__label">Activos</span>
+                        <strong class="hoy-card__num"><?= number_format($activosCount, 0, ',', '.') ?></strong>
+                    </button>
+                    <button type="button" class="hoy-card hoy-card--coral" data-prod-filtro="inactivo">
+                        <span class="hoy-card__label">Inactivos</span>
+                        <strong class="hoy-card__num"><?= number_format($inactivosCount, 0, ',', '.') ?></strong>
+                    </button>
+                    <a class="hoy-card hoy-card--sky" href="<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos&amp;rango=mes">
+                        <span class="hoy-card__label">Pedidos · 30 días</span>
+                        <strong class="hoy-card__num"><?= number_format((int)($pedidos30 ?? 0), 0, ',', '.') ?></strong>
+                    </a>
+                </div>
+
+                <!-- KPIs (PC) -->
+                <div class="stats-grid stats-grid--4col prod-kpis-pc">
                     <div class="stat-card glow-green">
                         <div class="stat-info">
                             <small>Productos Totales</small>
@@ -230,13 +250,13 @@
                                                 </a>
                                                 <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $idProd ?>"
                                                    class="prod-btn"
-                                                   aria-label="Producto: editar <?= $nombre ?>">Producto</a>
+                                                   aria-label="Producto: editar <?= $nombre ?>"><span class="solo-ancho">Producto</span><span class="solo-cel">Editar</span></a>
                                                 <button type="button"
                                                         class="prod-ico js-copy"
                                                         data-copy="<?= htmlspecialchars($landingUrlAbs) ?>"
                                                         title="Copiar el enlace para anuncios"
                                                         aria-label="Copiar el enlace para anuncios de <?= $nombre ?>">
-                                                    <i class="fas fa-link" aria-hidden="true"></i>
+                                                    <i class="fas fa-link" aria-hidden="true"></i><span class="solo-cel">Copiar link</span>
                                                 </button>
                                                 <a href="<?= htmlspecialchars($landingUrl) ?>"
                                                    target="_blank" rel="noopener"
@@ -329,6 +349,13 @@
                 table.column(3).search(estado ? '^' + estado + '$' : '', { regex: true, smart: false }).draw();
             });
         }
+        // Celular: las tarjetas Productos / Activos / Inactivos hacen lo mismo que las pestañas
+        document.querySelectorAll('[data-prod-filtro]').forEach(function (t) {
+            t.addEventListener('click', function () {
+                var b = filtro && filtro.querySelector('.range-btn[data-estado="' + t.dataset.prodFiltro + '"]');
+                if (b) { b.click(); b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            });
+        });
 
         // Menú «⋯»: se abre pegado a su botón y lo sigue al desplazar la página
         function colocar(menu) {
