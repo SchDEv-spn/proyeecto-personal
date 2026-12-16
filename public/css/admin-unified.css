@@ -7196,3 +7196,15 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
   .modal-header .mh-actions { row-gap: var(--sp-3); }
   .mh-nav-btn { min-height: 40px; }
 }
+
+/* Ventas reales: con muchos períodos («Desde siempre» = cientos de semanas) cada barra pedía 2 px + 3 px
+   de espacio y estiraba la tarjeta verde y las cifras de al lado más allá de la pantalla (quedaban
+   recortadas). Las columnas pueden encogerse y las barras se reparten el ancho que haya. */
+.dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .dash-kpis { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); } }
+.dash-kpis > .stat-card { min-width: 0; }
+.hero-barras { min-width: 0; overflow: hidden; gap: clamp(1px, .4vw, 3px); }
+.hero-barras i { min-width: 0; }
+/* La sección es una cuadrícula de una columna: sin minmax(0, 1fr) esa columna toma el ancho de su
+   contenido más largo (barras, filas de filtros que se deslizan) y todo se sale de la pantalla. */
+.dash-dropi { grid-template-columns: minmax(0, 1fr); }
