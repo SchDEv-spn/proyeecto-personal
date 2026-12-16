@@ -7555,3 +7555,7 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .dash-filtros__grupo--canal .canal-largo { display: none; }
   .dash-filtros__grupo--canal .canal-corto { display: inline; }
 }
+
+/* Pedidos: un ícono de usuario (Font Awesome 6) en lugar de las iniciales */
+.ped-av { background: var(--mint); color: var(--green-dark); }
+.ped-av::before { content: "\f007"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 15px; }
