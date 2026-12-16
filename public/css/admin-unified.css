@@ -7487,3 +7487,71 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   #tablaProductos .prod-ico.js-copy i { display: none; }
   #tablaProductos .prod-ico.js-copy .solo-cel { display: inline; }
 }
+
+/* Fichas de pedidos en el celular (pedido del dueño, 2026-12-16): solo quién, a dónde, qué y cuántas.
+   Sin fecha, sin selector de estado ni botones: tocar la ficha abre el detalle (ahí está todo). */
+@media (max-width: 991px) {
+  @container pedidos (max-width: 679px) {
+    #tablaPedidos > tbody > tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "cliente ir" "pedido ir";
+      gap: var(--sp-1) var(--sp-3);
+      cursor: pointer;
+    }
+    #tablaPedidos > tbody > tr > td:nth-child(1),
+    #tablaPedidos > tbody > tr > td:nth-child(4),
+    #tablaPedidos > tbody > tr > td:nth-child(5) { display: none; }
+    #tablaPedidos > tbody > tr > td:nth-child(3) { padding-left: calc(34px + 10px); }
+    #tablaPedidos > tbody > tr::after {
+      content: ''; grid-area: ir; align-self: center; width: 9px; height: 9px;
+      border-right: 2px solid var(--tx-muted); border-bottom: 2px solid var(--tx-muted);
+      transform: rotate(-45deg); margin-right: 4px;
+    }
+  }
+}
+
+/* Detalle: el producto con su foto y la cantidad en una pastilla */
+.pd-prod { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border); }
+.pd-prod__foto { flex: none; width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--bg); border: 1px solid var(--border); }
+.pd-prod__foto--vacia { display: inline-flex; align-items: center; justify-content: center; color: var(--tx-muted); font-size: 20px; }
+.pd-prod__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pd-prod__cant {
+  flex: none; min-width: 64px; padding: 6px 10px; border-radius: var(--r-md);
+  background: var(--mint); color: var(--green-dark);
+  display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1;
+  font-size: 12px; font-weight: 700;
+}
+.pd-prod__cant strong { font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+
+/* Ventas reales en el celular: mismo lenguaje que Pedidos y Productos.
+   Período = 8 pestañas iguales (7 rangos + Fechas) en 4×2; canal = 3 pestañas iguales en un riel. */
+.canal-corto { display: none; }
+@media (max-width: 991px) {
+  .dash-filtros__grupo--periodo,
+  .dash-filtros__grupo--canal { overflow: visible; margin: 0; padding: 0; }
+  .dash-filtros__grupo--periodo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .dash-filtros__grupo--periodo > .state-chip,
+  .dash-filtros__grupo--periodo > .dtf-wrap > .dtf-btn {
+    height: 44px; min-width: 0; padding: 0 4px; border-radius: 14px; justify-content: center;
+    border: 1px solid var(--border); background: var(--surface); color: var(--tx);
+    font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: none;
+  }
+  .dash-filtros__grupo--periodo > .state-chip.is-active,
+  .dash-filtros__grupo--periodo > .dtf-wrap--active > .dtf-btn { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+  .dash-filtros__grupo--periodo > .dtf-wrap { min-width: 0; }
+  .dash-filtros__grupo--periodo > .dtf-wrap > .dtf-btn { width: 100%; display: flex; align-items: center; gap: 4px; }
+  .dash-filtros__grupo--periodo .dtf-btn__chev { display: none; }
+  .dash-filtros__grupo--periodo .dtf-btn__label { overflow: hidden; text-overflow: ellipsis; }
+
+  .dash-filtros__grupo--canal {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+    padding: 4px; border-radius: 14px; background: var(--border);
+  }
+  .dash-filtros__grupo--canal > .state-chip {
+    height: 40px; min-width: 0; justify-content: center; border: 0; border-radius: 10px;
+    background: transparent; color: var(--tx-muted); font-size: 14px; font-weight: 700; box-shadow: none;
+  }
+  .dash-filtros__grupo--canal > .state-chip.is-active { background: var(--surface); color: var(--green-dark); box-shadow: 0 1px 3px rgba(14,40,30,.15); }
+  .dash-filtros__grupo--canal .canal-largo { display: none; }
+  .dash-filtros__grupo--canal .canal-corto { display: inline; }
+}

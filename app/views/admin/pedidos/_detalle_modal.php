@@ -139,7 +139,7 @@ $_entrega = [
 
     <!-- CLIENTE Y ENTREGA: cada dato se copia aparte -->
     <section class="pd-sec" aria-labelledby="pdCliente<?= (int)$pedido['id'] ?>">
-      <h3 class="pd-sec__titulo" id="pdCliente<?= (int)$pedido['id'] ?>">Cliente · cada dato se copia aparte</h3>
+      <h3 class="pd-sec__titulo" id="pdCliente<?= (int)$pedido['id'] ?>">Cliente</h3>
       <div class="pd-card">
         <div class="pd-fila">
           <div class="pd-fila__txt"><span class="pd-fila__lb">Nombre</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['nombre'] ?? '-') ?></span></div>
@@ -168,11 +168,9 @@ $_entrega = [
         </div>
         <div class="pd-fila">
           <div class="pd-fila__txt"><span class="pd-fila__lb">Municipio</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['municipio'] ?? '-') ?></span></div>
-          <?= $_copiar((string)($pedido['municipio'] ?? ''), 'municipio') ?>
         </div>
         <div class="pd-fila">
           <div class="pd-fila__txt"><span class="pd-fila__lb">Departamento</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['departamento'] ?? '-') ?></span></div>
-          <?= $_copiar((string)($pedido['departamento'] ?? ''), 'departamento') ?>
         </div>
         <?php if ($_entrega !== ''): ?>
         <div class="pd-fila">
@@ -198,12 +196,28 @@ $_entrega = [
     <section class="pd-sec" aria-labelledby="pdProd<?= (int)$pedido['id'] ?>">
       <h3 class="pd-sec__titulo" id="pdProd<?= (int)$pedido['id'] ?>">Producto</h3>
       <div class="pd-card">
-        <div class="pd-fila">
-          <div class="pd-fila__txt">
+        <?php
+          // Foto del producto (la principal), resuelta igual que en el listado de Productos
+          $_fotoRaw = trim((string)(((new Producto())->obtenerPorId((int)($pedido['producto_id'] ?? 0)) ?: [])['imagen_principal'] ?? ''));
+          $_foto = '';
+          if ($_fotoRaw !== '') {
+            if (preg_match('#^https?://#i', $_fotoRaw) || $_fotoRaw[0] === '/') $_foto = $_fotoRaw;
+            elseif (stripos($_fotoRaw, 'uploads/') !== false || stripos($_fotoRaw, 'public/') !== false) $_foto = BASE_URL . '/' . ltrim($_fotoRaw, '/');
+            else $_foto = BASE_URL . '/public/uploads/productos/' . $_fotoRaw;
+          }
+        ?>
+        <div class="pd-prod">
+          <?php if ($_foto !== ''): ?>
+            <img class="pd-prod__foto" src="<?= htmlspecialchars($_foto) ?>" alt="" loading="lazy"
+                 onerror="this.outerHTML='&lt;span class=&quot;pd-prod__foto pd-prod__foto--vacia&quot;&gt;&lt;i class=&quot;fas fa-image&quot;&gt;&lt;/i&gt;&lt;/span&gt;'">
+          <?php else: ?>
+            <span class="pd-prod__foto pd-prod__foto--vacia" aria-hidden="true"><i class="fas fa-image"></i></span>
+          <?php endif; ?>
+          <div class="pd-prod__txt">
             <span class="pd-fila__vl"><?= htmlspecialchars($pedido['producto_nombre'] ?? 'Producto') ?></span>
-            <span class="pd-fila__lb mii__extra"><?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?><?= !empty($pedido['color']) ? ' · ' . htmlspecialchars($pedido['color']) : '' ?></span>
+            <?php if (!empty($pedido['color'])): ?><span class="pd-fila__lb">Color: <span class="js-color-valor"><?= htmlspecialchars($pedido['color']) ?></span></span><?php endif; ?>
           </div>
-          <?= $_copiar((string)($pedido['producto_nombre'] ?? ''), 'producto') ?>
+          <span class="pd-prod__cant" aria-label="<?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?>"><strong><?= $cantidadTotal ?></strong><?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?></span>
         </div>
         <?php
           // «Cambiar color»: misma cantidad, otros colores; solo sin orden en Dropi.

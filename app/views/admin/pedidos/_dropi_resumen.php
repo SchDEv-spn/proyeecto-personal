@@ -33,6 +33,7 @@ $conPeriodo = ['dropi_rango' => $periodo['rango']] + ($periodo['rango'] === 'per
 
 $rangos = ['hoy' => 'Hoy', 'ayer' => 'Ayer', 'semana' => 'Semana', 'mes' => 'Mes', 'mes_pasado' => 'Mes pasado', 'trimestre' => 'Trimestre', 'siempre' => 'Siempre'];
 $canales = ['todos' => 'Todos los canales', 'landing' => 'Landing', 'whatsapp' => 'WhatsApp / directo'];
+$canalCorto  = ['todos' => 'Todos', 'landing' => 'Landing', 'whatsapp' => 'WhatsApp']; // en el celular
 $nombreCanal = ['landing' => 'Landing', 'whatsapp' => 'WhatsApp / directo'];
 
 // "hoy a las 10:05", "ayer a las 10:05" o la fecha.
@@ -86,7 +87,7 @@ $cuando = static function (?string $fecha): string {
 ?>
 
     <div class="dash-filtros">
-        <div class="dash-filtros__grupo" role="group" aria-label="Período">
+        <div class="dash-filtros__grupo dash-filtros__grupo--periodo" role="group" aria-label="Período">
             <?php foreach ($rangos as $k => $nombre): ?>
                 <a class="state-chip<?= $periodo['rango'] === $k ? ' is-active' : '' ?>" href="<?= $h($enlace(['dropi_rango' => $k] + $conCanal)) ?>"
                    <?= $periodo['rango'] === $k ? 'aria-current="true"' : '' ?>><?= $h($nombre) ?></a>
@@ -116,10 +117,10 @@ $cuando = static function (?string $fecha): string {
             </details>
         </div>
 
-        <div class="dash-filtros__grupo" role="group" aria-label="Canal">
+        <div class="dash-filtros__grupo dash-filtros__grupo--canal" role="group" aria-label="Canal">
             <?php foreach ($canales as $k => $nombre): ?>
                 <a class="state-chip state-chip--canal<?= $canalSel === $k ? ' is-active' : '' ?>" href="<?= $h($enlace($conPeriodo + ($k !== 'todos' ? ['dropi_canal' => $k] : []))) ?>"
-                   <?= $canalSel === $k ? 'aria-current="true"' : '' ?>><?= $h($nombre) ?></a>
+                   <?= $canalSel === $k ? 'aria-current="true"' : '' ?>><span class="canal-largo"><?= $h($nombre) ?></span><span class="canal-corto"><?= $h($canalCorto[$k] ?? $nombre) ?></span></a>
             <?php endforeach; ?>
         </div>
     </div>
