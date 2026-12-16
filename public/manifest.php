@@ -7,7 +7,11 @@ echo json_encode([
     'name'             => 'Panel Admin',
     'short_name'       => 'Admin',
     'description'      => 'Panel de gestión de pedidos y productos',
+    'id'               => $base . '/AdminPedidos/index',
     'start_url'        => $base . '/AdminPedidos/index',
+    // Sin scope, el navegador lo toma de la carpeta del start_url (/AdminPedidos/) y al pasar a
+    // Productos o Seguimiento la app instalada mostraba la barra del navegador.
+    'scope'            => $base . '/',
     'display'          => 'standalone',
     'orientation'      => 'portrait',
     'background_color' => '#EAF0E8',

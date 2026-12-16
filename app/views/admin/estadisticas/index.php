@@ -4,8 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Admin - Estadísticas de la landing</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_app.php'; ?>
 <?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">

@@ -27,6 +27,22 @@ if (strpos($currentPath, '/AdminProductos/') !== false) {
 // Globito de "Seguimiento": cuántos clientes faltan por avisar (si la consulta falla, simplemente no sale).
 $porAvisarMenu = 0;
 try { $porAvisarMenu = (new DropiOrden(false))->contarPorAvisar(); } catch (\Throwable $e) {}
+
+// Barra de abajo (celular y tableta, < 992 px): la app. El editor de landing tiene su propia barra
+// fija abajo (Anterior · Guardar · Siguiente), así que ahí no se pinta y sigue el menú ☰.
+$mostrarBarraApp = strpos($currentPath, '/AdminLanding/') === false;
+if ($activeNav === 'pedidos') {
+    $barraActiva = (($_GET['vista'] ?? '') === 'pedidos') ? 'pedidos' : 'inicio';
+} elseif ($activeNav === 'plantillas') {
+    $barraActiva = 'avisar';
+} elseif ($activeNav === 'productos') {
+    $barraActiva = 'productos';
+} else {
+    $barraActiva = 'mas';
+}
+$bnItem = function (string $clave) use ($barraActiva): string {
+    return $barraActiva === $clave ? ' is-active" aria-current="page' : '';
+};
 ?>
 
 <aside class="material-sidebar">
@@ -85,7 +101,7 @@ try { $porAvisarMenu = (new DropiOrden(false))->contarPorAvisar(); } catch (\Thr
             <span>Configuración</span>
         </a>
 
-        <a href="<?= BASE_URL ?>/Auth/logout" class="sidebar-nav__logout" id="logoutLink">
+        <a href="<?= BASE_URL ?>/Auth/logout" class="sidebar-nav__logout js-logout" id="logoutLink">
             <i class="fas fa-sign-out-alt"></i>
             <span>Cerrar sesión</span>
         </a>
@@ -94,24 +110,123 @@ try { $porAvisarMenu = (new DropiOrden(false))->contarPorAvisar(); } catch (\Thr
 
 </aside>
 
+<?php if ($mostrarBarraApp): ?>
+<nav class="bottom-nav" aria-label="Menú principal">
+    <a href="<?= BASE_URL ?>/AdminPedidos/index" class="bn-item<?= $bnItem('inicio') ?>">
+        <span class="bn-ico"><i class="fas fa-house" aria-hidden="true"></i></span>
+        <span class="bn-txt">Inicio</span>
+    </a>
+    <a href="<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos" class="bn-item<?= $bnItem('pedidos') ?>">
+        <span class="bn-ico"><i class="fas fa-box" aria-hidden="true"></i></span>
+        <span class="bn-txt">Pedidos</span>
+    </a>
+    <a href="<?= BASE_URL ?>/AdminPlantillasWa/index" class="bn-item<?= $bnItem('avisar') ?>">
+        <span class="bn-ico"><i class="fab fa-whatsapp" aria-hidden="true"></i></span>
+        <span class="bn-txt">Avisar</span>
+        <span class="bn-globo" data-seg-badge title="Clientes que faltan por avisar"<?= $porAvisarMenu > 0 ? '' : ' hidden' ?>><?= (int)$porAvisarMenu ?></span>
+    </a>
+    <a href="<?= BASE_URL ?>/AdminProductos/index" class="bn-item<?= $bnItem('productos') ?>">
+        <span class="bn-ico"><i class="fas fa-bag-shopping" aria-hidden="true"></i></span>
+        <span class="bn-txt">Productos</span>
+    </a>
+    <button type="button" class="bn-item<?= $barraActiva === 'mas' ? ' is-active' : '' ?>" id="bnMas" aria-expanded="false" aria-controls="masSheet">
+        <span class="bn-ico"><i class="fas fa-grip" aria-hidden="true"></i></span>
+        <span class="bn-txt">Más</span>
+    </button>
+</nav>
+
+<div class="mas-sheet" id="masSheet" aria-hidden="true">
+    <div class="mas-sheet__fondo" data-mas-cerrar></div>
+    <div class="mas-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="masTitulo">
+        <span class="mas-sheet__asa" aria-hidden="true"></span>
+        <div class="mas-sheet__cab">
+            <h2 id="masTitulo">Más</h2>
+            <button type="button" class="mas-sheet__cerrar" data-mas-cerrar aria-label="Cerrar"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="mas-sheet__grid">
+            <a href="<?= BASE_URL ?>/AdminEstadisticas/index" class="mas-tile<?= $activeNav === 'estadisticas' ? ' is-active' : '' ?>">
+                <span class="mas-tile__ico mas-tile__ico--sky"><i class="fas fa-chart-simple" aria-hidden="true"></i></span>Estadísticas
+            </a>
+            <a href="<?= BASE_URL ?>/AdminMarketing/index" class="mas-tile<?= $activeNav === 'marketing' ? ' is-active' : '' ?>">
+                <span class="mas-tile__ico mas-tile__ico--lilac"><i class="fas fa-bullhorn" aria-hidden="true"></i></span>Marketing IA
+            </a>
+            <a href="<?= BASE_URL ?>/AdminVendedoras/index" class="mas-tile<?= $activeNav === 'vendedoras' ? ' is-active' : '' ?>">
+                <span class="mas-tile__ico mas-tile__ico--sun"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></span>Vendedoras
+            </a>
+            <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="mas-tile">
+                <span class="mas-tile__ico mas-tile__ico--mint"><i class="fas fa-file-import" aria-hidden="true"></i></span>Importar Excel de Dropi
+            </a>
+        </div>
+        <div class="mas-sheet__lista">
+            <a href="<?= BASE_URL ?>/AdminPerfil/index"><i class="fas fa-user-circle" aria-hidden="true"></i><span>Mi perfil</span><i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i></a>
+            <a href="<?= BASE_URL ?>/AdminConfiguracion/index"><i class="fas fa-sliders" aria-hidden="true"></i><span>Configuración</span><i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i></a>
+        </div>
+        <a href="<?= BASE_URL ?>/Auth/logout" class="mas-sheet__salir js-logout">Cerrar sesión</a>
+    </div>
+</div>
+<?php endif; ?>
+
 <script>
 // Al cerrar sesión, vaciar la caché del navegador: puede contener vistas del
 // panel con datos de clientes.
 (function () {
-    var link = document.getElementById('logoutLink');
-    if (!link || !('caches' in window)) return;
+    if (!('caches' in window)) return;
 
-    link.addEventListener('click', function (e) {
-        e.preventDefault();
-        var href = link.href;
-        var done = false;
-        var go = function () { if (!done) { done = true; window.location.href = href; } };
+    // Hay dos enlaces de salir: el del menú lateral (PC) y el de la hoja «Más» (celular).
+    Array.prototype.forEach.call(document.querySelectorAll('.js-logout'), function (link) {
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            var href = link.href;
+            var done = false;
+            var go = function () { if (!done) { done = true; window.location.href = href; } };
 
-        setTimeout(go, 700); // no dejar al usuario esperando si algo falla
-        caches.keys()
-            .then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); })
-            .then(go)
-            .catch(go);
+            setTimeout(go, 700); // no dejar al usuario esperando si algo falla
+            caches.keys()
+                .then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); })
+                .then(go)
+                .catch(go);
+        });
     });
+})();
+
+// Hoja «Más» de la barra de abajo: sube desde abajo; se cierra con la X, tocando el fondo,
+// con Escape o con el botón atrás del celular (por eso deja una entrada en el historial).
+(function () {
+    var btn = document.getElementById('bnMas');
+    var hoja = document.getElementById('masSheet');
+    if (!btn || !hoja) return;
+    var abierta = false;
+
+    function abrir() {
+        if (abierta) return;
+        abierta = true;
+        hoja.classList.add('is-open');
+        hoja.setAttribute('aria-hidden', 'false');
+        btn.setAttribute('aria-expanded', 'true');
+        document.documentElement.classList.add('mas-abierta');
+        try { history.pushState({ masSheet: true }, ''); } catch (e) {}
+        var primero = hoja.querySelector('.mas-tile');
+        if (primero) primero.focus({ preventScroll: true });
+    }
+    function cerrar(desdeHistorial) {
+        if (!abierta) return;
+        abierta = false;
+        hoja.classList.remove('is-open');
+        hoja.setAttribute('aria-hidden', 'true');
+        btn.setAttribute('aria-expanded', 'false');
+        document.documentElement.classList.remove('mas-abierta');
+        btn.focus({ preventScroll: true });
+        if (!desdeHistorial && history.state && history.state.masSheet) history.back();
+    }
+
+    btn.addEventListener('click', function () { if (abierta) cerrar(); else abrir(); });
+    Array.prototype.forEach.call(hoja.querySelectorAll('[data-mas-cerrar]'), function (el) {
+        el.addEventListener('click', function () { cerrar(); });
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar(); });
+    window.addEventListener('popstate', function () { cerrar(true); });
+    // Al volver atrás desde la sección elegida, el navegador puede restaurar la página tal cual
+    // (con la hoja abierta): cerrarla.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) cerrar(true); });
 })();
 </script>

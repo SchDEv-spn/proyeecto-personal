@@ -6882,3 +6882,170 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .envio-dropi__acciones { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .envio-dropi__resumen { font-size: var(--text-sm); margin: 0; }
 .envio-dropi .dropi-badge__btn { margin-top: 0; }
+
+/* ============================================================
+   App en el celular (fase 1, 2026-12-16) — barra de 5 botones abajo,
+   hoja «Más» que sube desde abajo y cabecera corta. Solo < 992 px:
+   en el PC sigue el menú lateral. Plan en .claude/movil-app/.
+   ============================================================ */
+:root { --bn-h: 64px; }
+
+.bottom-nav, .mas-sheet { display: none; }
+
+@media (max-width: 991px) {
+  /* Barra de abajo */
+  .bottom-nav {
+    display: flex;
+    flex-direction: row;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 45;
+    height: calc(var(--bn-h) + env(safe-area-inset-bottom, 0px));
+    padding: 6px 4px env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(14, 40, 30, .06);
+  }
+  .bn-item {
+    flex: 1 1 0;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 0;
+    color: var(--tx-muted);
+    font: 600 11.5px/1.2 var(--font);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bn-ico {
+    width: 56px; height: 32px;
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    transition: background var(--t), color var(--t);
+  }
+  .bn-txt { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bn-item.is-active { color: var(--green-dark); }
+  .bn-item.is-active .bn-ico { background: var(--mint); }
+  .bn-item:active .bn-ico { background: var(--surface-3); }
+  .bn-item:focus-visible { outline: none; }
+  .bn-item:focus-visible .bn-ico { box-shadow: 0 0 0 3px var(--green-glow); }
+  .bn-globo {
+    position: absolute;
+    top: -2px;
+    left: calc(50% + 8px);
+    min-width: 20px; height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    border: 2px solid var(--surface);
+    background: var(--red);
+    color: #fff;
+    font: 800 11px/16px var(--font);
+    text-align: center;
+  }
+  .bn-globo[hidden] { display: none; }
+
+  /* El contenido no queda tapado por la barra */
+  body:has(.bottom-nav) .material-main { padding-bottom: calc(var(--bn-h) + env(safe-area-inset-bottom, 0px)); }
+  body:has(.bottom-nav) .aviso-estado { bottom: calc(var(--bn-h) + env(safe-area-inset-bottom, 0px) + 12px); }
+
+  /* Cabecera corta: sin ☰ ni tarjeta de usuario (todo está en la barra de abajo y en «Más») */
+  body:has(.bottom-nav) .btn-menu,
+  body:has(.bottom-nav) .header-user,
+  body:has(.bottom-nav) .material-sidebar,
+  body:has(.bottom-nav) .sidebar-overlay { display: none; }
+
+  /* Instalada como app (pantalla completa): respetar la raya/hora del iPhone arriba */
+  .material-header { padding-top: env(safe-area-inset-top, 0px); height: calc(var(--header-h) + env(safe-area-inset-top, 0px)); }
+  .material-main { padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); }
+
+  /* Hoja «Más» */
+  .mas-sheet {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    visibility: hidden;
+    transition: visibility 0s linear var(--t-slow);
+  }
+  .mas-sheet.is-open { visibility: visible; transition: none; }
+  .mas-sheet__fondo {
+    position: absolute; inset: 0;
+    background: rgba(19, 32, 26, .45);
+    opacity: 0;
+    transition: opacity var(--t-slow);
+  }
+  .mas-sheet.is-open .mas-sheet__fondo { opacity: 1; }
+  .mas-sheet__panel {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    max-height: 88dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    border-radius: 24px 24px 0 0;
+    padding: 8px var(--sp-4) calc(var(--sp-5) + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    transform: translateY(100%);
+    transition: transform var(--t-slow);
+  }
+  .mas-sheet.is-open .mas-sheet__panel { transform: translateY(0); }
+  .mas-sheet__asa { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--border-strong); }
+  .mas-sheet__cab { display: flex; align-items: center; justify-content: space-between; }
+  .mas-sheet__cab h2 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; color: var(--tx); }
+  .mas-sheet__cerrar {
+    width: 44px; height: 44px; border-radius: 22px;
+    background: var(--surface); color: var(--tx);
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+  .mas-sheet__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mas-tile {
+    min-height: 100px;
+    padding: 14px;
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--tx);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    font-size: 15px; font-weight: 700; line-height: 1.25;
+  }
+  .mas-tile.is-active { box-shadow: inset 0 0 0 2px var(--green-dark); }
+  .mas-tile__ico { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .mas-tile__ico--sky   { background: var(--sky);    color: var(--sky-tx); }
+  .mas-tile__ico--lilac { background: var(--lilac);  color: var(--lilac-tx); }
+  .mas-tile__ico--sun   { background: var(--sun-bg); color: var(--sun-tx); }
+  .mas-tile__ico--mint  { background: var(--mint);   color: var(--green-dark); }
+  .mas-sheet__lista { background: var(--surface); border-radius: 18px; overflow: hidden; }
+  .mas-sheet__lista a {
+    min-height: 56px; padding: 0 var(--sp-4);
+    display: flex; align-items: center; gap: 12px;
+    color: var(--tx); font-size: 15px; font-weight: 600;
+    border-bottom: 1px solid var(--tabla-linea);
+  }
+  .mas-sheet__lista a:last-child { border-bottom: none; }
+  .mas-sheet__lista a > i:first-child { width: 20px; text-align: center; color: var(--tx-muted); }
+  .mas-sheet__lista a > span { flex: 1; }
+  .mas-sheet__flecha { font-size: 12px; color: var(--tx-dim); }
+  .mas-sheet__salir {
+    min-height: 52px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--surface); color: var(--red);
+    border: 1.5px solid var(--coral-bg);
+    font-size: 15px; font-weight: 700;
+  }
+  html.mas-abierta, html.mas-abierta body { overflow: hidden; }
+}
+
+/* Celular: el buscador grande de la cabecera se va (cada lista trae el suyo) */
+@media (max-width: 599px) {
+  body:has(.bottom-nav) .header-actions .search-bar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mas-sheet__panel, .mas-sheet__fondo, .bn-ico { transition: none; }
+}

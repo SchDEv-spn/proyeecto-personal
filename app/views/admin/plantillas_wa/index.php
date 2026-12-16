@@ -3,14 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <title>Seguimiento WhatsApp</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="manifest" href="<?= BASE_URL ?>/public/manifest.php">
-    <meta name="theme-color" content="#0E4B39">
+<?php include __DIR__ . '/../partials/_head_app.php'; ?>
 <?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="<?= BASE_URL ?>/public/vendor/dataTables.dataTables.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>
 </head>
 <body>
 <?php
@@ -382,8 +379,8 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     const pintarContadores = (c) => {
         if (!c) return;
         // El globito de "Seguimiento" en el menú se actualiza solo al ir avisando.
-        const globo = document.querySelector('[data-seg-badge]');
-        if (globo && c.por_avisar !== undefined) { globo.textContent = c.por_avisar; globo.hidden = !c.por_avisar; }
+        // Hay dos: el del menú lateral (PC) y el de la barra de abajo (celular).
+        if (c.por_avisar !== undefined) document.querySelectorAll('[data-seg-badge]').forEach(globo => { globo.textContent = c.por_avisar; globo.hidden = !c.por_avisar; });
         document.querySelectorAll('#segTarjetas [data-c]').forEach(el => {
             if (c[el.dataset.c] === undefined) return;
             el.textContent = el.dataset.fmt === 'pesos' ? '$' + Number(c[el.dataset.c]).toLocaleString('es-CO') : c[el.dataset.c];
