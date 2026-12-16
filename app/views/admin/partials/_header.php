@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $usuarioNombre   = $usuarioNombre ?? 'Admin';
 $pageTitle       = $pageTitle ?? "¡Hola, {$usuarioNombre}!";
 $pageSubtitle    = $pageSubtitle ?? 'Revisa y gestiona los pedidos de hoy';

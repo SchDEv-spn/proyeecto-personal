@@ -7,11 +7,14 @@ class AdminPedidosController extends Controller
         $this->requireLogin();
 
         $datos = $this->datosPedidos();
+        // Pestaña «Pedidos» de la barra de abajo (?vista=pedidos): la misma página con solo la lista, así que
+        // no se calculan las ventas de Dropi, «Para hoy» ni los gráficos de 30 días (carga más rápido en el celular).
+        $vistaPedidos = (($_GET['vista'] ?? '') === 'pedidos');
         // Ventas reales de Dropi (si falla la lectura, el dashboard sale igual sin esa sección).
-        $datos['dropi'] = $this->datosDropi();
+        $datos['dropi'] = $vistaPedidos ? null : $this->datosDropi();
         $datos['plantillas_wa'] = (new PlantillaWa())->keyedByEstado();
-        $datos['hoy'] = $this->datosHoy();
-        $datos['pedidos30'] = $this->datosUltimos30();
+        $datos['hoy'] = $vistaPedidos ? null : $this->datosHoy();
+        $datos['pedidos30'] = $vistaPedidos ? [] : $this->datosUltimos30();
 
         $this->view('admin/pedidos/index', $datos);
     }

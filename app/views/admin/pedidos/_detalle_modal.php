@@ -61,6 +61,8 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
       <span class="js-pedido-pager mh-pager"></span>
       <button type="button" class="mh-nav-btn js-next-pedido">Siguiente <i class="fas fa-chevron-right"></i></button>
       <?php if ($telLimpio !== ''): ?>
+      <!-- Celular: llamar de un toque (en el PC no se muestra) -->
+      <a class="mh-tel-btn" href="tel:+<?= htmlspecialchars($telLimpio) ?>" aria-label="Llamar a <?= htmlspecialchars($nombreCompleto) ?>"><i class="fas fa-phone" aria-hidden="true"></i> Llamar</a>
       <button type="button" class="mh-wa-btn js-wa-open"
               data-telefono="<?= htmlspecialchars($telRaw) ?>"
               data-nombre="<?= htmlspecialchars($pedido['nombre'] ?? '') ?>"

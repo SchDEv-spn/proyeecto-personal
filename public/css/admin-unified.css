@@ -7049,3 +7049,150 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .mas-sheet__panel, .mas-sheet__fondo, .bn-ico { transition: none; }
 }
+
+/* ============================================================
+   App en el celular (fase 2, 2026-12-16) — Inicio corto y pestaña
+   «Pedidos» (AdminPedidos/index?vista=pedidos: la misma página con
+   solo la lista; el controlador no calcula lo demás).
+   ============================================================ */
+.ped-chips, .ped-ver-todos { display: none; }
+.vista-pedidos > :not(#pedidosRecientes) { display: none !important; }
+
+@media (max-width: 991px) {
+  /* Pestaña Pedidos: buscador, fecha y estados arriba; cada pedido es una ficha */
+  .vista-pedidos #pedidosRecientes { background: transparent; box-shadow: none; border-radius: 0; }
+  .vista-pedidos .table-header,
+  .vista-pedidos #estadoWrap { display: none; }
+  .vista-pedidos .dt-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 0 0 var(--sp-3);
+    border-bottom: 0;
+  }
+  .vista-pedidos .dt-search-wrap {
+    order: -1;
+    flex: 1 1 100%;
+    margin-left: 0;
+    height: 48px;
+    background: var(--surface);
+    border-color: transparent;
+    border-radius: 14px;
+    box-shadow: var(--shadow-xs);
+  }
+  .vista-pedidos .dt-search-wrap input { width: 100%; }
+  .vista-pedidos .ped-chips {
+    display: flex;
+    order: 1;
+    flex: 1 1 100%;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 calc(-1 * var(--sp-5));
+    padding: 2px var(--sp-5) 4px;
+  }
+  .vista-pedidos .ped-chips::-webkit-scrollbar { display: none; }
+  .ped-chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--tx);
+    font: 600 14px/1 var(--font);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ped-chip[hidden] { display: none; }
+  .ped-chip.is-active { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+  .ped-chip__n { font-weight: 800; opacity: .75; }
+  .ped-chip__n:empty { display: none; }
+
+  .vista-pedidos .dt-table-wrap,
+  .vista-pedidos .dt-table-wrap:has(> table.pedidos-dt) { padding: 0; overflow: visible; border-radius: 0; }
+  .vista-pedidos #tablaPedidos > tbody > tr {
+    margin-bottom: 10px;
+    padding: var(--sp-4);
+    border: 0;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+  }
+  .vista-pedidos #tablaPedidos > tbody > tr:last-child { border-bottom: 0; }
+  .vista-pedidos #tablaPedidos > tbody > tr > td.dt-empty { padding: var(--sp-6) var(--sp-4); text-align: center; color: var(--tx-muted); }
+  .vista-pedidos .dt-bottom { padding: var(--sp-2) 0 var(--sp-4); }
+  /* En la ficha, tocar fuera de los botones abre el detalle */
+  .vista-inicio #tablaPedidos > tbody > tr { cursor: pointer; }
+}
+
+@media (max-width: 599px) {
+  /* Inicio: los últimos 5 pedidos y «Ver todos» (los filtros viven en la pestaña Pedidos) */
+  .vista-inicio #pedidosRecientes .dt-filter-bar,
+  .vista-inicio #pedidosRecientes .btn-csv,
+  .vista-inicio #pedidosRecientes .dt-bottom { display: none; }
+  .vista-inicio #tablaPedidos > tbody > tr:nth-child(n+6) { display: none; }
+  .vista-inicio .ped-ver-todos {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--green-dark);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .vista-inicio .ped-ver-todos i { font-size: 12px; }
+  .vista-inicio .table-header { padding: var(--sp-4) var(--sp-5) 0; }
+
+  /* Para hoy un poco más compacto */
+  .hoy { margin-bottom: var(--sp-5); }
+  .hoy-card__num { font-size: 2.25rem; }
+
+  /* Ventas reales: período y canal en filas que se deslizan de lado, no en tres renglones */
+  .dash-filtros { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--sp-2); }
+  .dash-filtros__grupo {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 calc(-1 * var(--sp-5));
+    padding: 2px var(--sp-5) 4px;
+  }
+  .dash-filtros__grupo::-webkit-scrollbar { display: none; }
+  .dash-filtros__grupo > * { flex: none; }
+  /* El panel de «Fechas» no puede quedar recortado por la fila que se desliza */
+  .dash-filtros .dtf-panel { position: fixed; left: 12px; right: 12px; top: auto; max-width: none; }
+
+  /* Campos de 16 px: con menos, el iPhone hace zoom al tocarlos */
+  body:has(.bottom-nav) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+  body:has(.bottom-nav) select,
+  body:has(.bottom-nav) textarea { font-size: 16px !important; }
+}
+
+/* Detalle del pedido en el celular: Llamar y WhatsApp arriba, anchos; Anterior/Siguiente debajo */
+.mh-tel-btn { display: none; }
+@media (max-width: 991px) {
+  .mh-tel-btn,
+  .modal-header .mh-wa-btn {
+    order: -1;
+    flex: 1 1 calc(50% - var(--sp-2));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    height: 46px;
+    margin-left: 0;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: var(--font);
+    text-decoration: none;
+  }
+  .mh-tel-btn { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: #fff; }
+  .modal-header .mh-wa-btn { background: var(--green); border-color: var(--green); } /* 5:1 con texto blanco */
+  .modal-header .mh-actions { row-gap: var(--sp-3); }
+  .mh-nav-btn { min-height: 40px; }
+}

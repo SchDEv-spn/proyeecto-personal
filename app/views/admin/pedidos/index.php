@@ -34,6 +34,13 @@
     $usuarioEmail    = $_SESSION['usuario_email'] ?? 'admin@tuempresa.com';
     $showRangeFilter = false; // usamos los botones Hoy/Ayer/Semana/Mes en la tabla
     $showSearch      = false; // buscador está en la sección de tabla, más cerca del contenido
+    // Pestaña «Pedidos» de la barra de abajo: la misma página con solo la lista (el resto se oculta y el
+    // controlador ni lo calcula). Sin ella es «Inicio».
+    $vistaPedidos    = (($_GET['vista'] ?? '') === 'pedidos');
+    if ($vistaPedidos) {
+        $pageTitle    = 'Pedidos';
+        $pageSubtitle = 'Los pedidos de tu landing';
+    }
 
     $renderTrend = function(array $t): string {
         if (!isset($t['dir']) || $t['dir'] === 'flat') {
@@ -57,7 +64,7 @@
         <main class="material-main">
             <?php require __DIR__ . '/../partials/_header.php'; ?>
 
-            <section class="material-content">
+            <section class="material-content <?= $vistaPedidos ? 'vista-pedidos' : 'vista-inicio' ?>">
 
                 <?php if (!empty($hoy)):
                     $_diasES  = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
@@ -116,6 +123,7 @@
                                class="btn-csv" title="Exportar a CSV">
                                 <i class="fas fa-file-csv"></i> CSV
                             </a>
+                            <a href="<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos&amp;rango=semana" class="ped-ver-todos">Ver todos <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                         </div>
 
                         <?php
@@ -170,6 +178,18 @@
                                     </div>
                                 </div>
                             </details>
+
+                            <!-- Celular, pestaña Pedidos: el filtro por estado en botones a la vista (mismos chips de arriba) -->
+                            <div class="ped-chips" role="group" aria-label="Filtrar por estado">
+                                <button type="button" class="ped-chip is-active" data-estado="" aria-pressed="true">Todos <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="nuevo" aria-pressed="false">Nuevos <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="contactado" aria-pressed="false">Contactados <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="confirmado" aria-pressed="false">Confirmados <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="enviado" aria-pressed="false">Enviados <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="en_oficina" aria-pressed="false">En oficina <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="entregado" aria-pressed="false">Entregados <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip" data-estado="cancelado" aria-pressed="false">Cancelados <span class="ped-chip__n"></span></button>
+                            </div>
 
                             <!-- Búsqueda -->
                             <div class="dt-search-wrap">
@@ -347,7 +367,7 @@
         }
         // El período y el canal de la sección de Dropi no se pierden al cambiar el filtro de la landing.
         var actual = new URLSearchParams(window.location.search);
-        ['dropi_rango', 'dropi_desde', 'dropi_hasta', 'dropi_canal'].forEach(function (k) {
+        ['vista', 'dropi_rango', 'dropi_desde', 'dropi_hasta', 'dropi_canal'].forEach(function (k) {
             if (actual.has(k)) qs += '&' + k + '=' + encodeURIComponent(actual.get(k));
         });
         var destino = '<?= BASE_URL ?>/AdminPedidos/index?' + qs;
@@ -448,7 +468,13 @@
     }
     document.addEventListener('click', function (e) {
         var a = e.target.closest ? e.target.closest('[data-hoy-nuevos]') : null;
-        if (!a || !window.__dtTable) return;
+        if (!a) return;
+        if (window.matchMedia && window.matchMedia('(max-width: 991px)').matches) {
+            e.preventDefault();
+            window.location.href = '<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos&rango=siempre&estado=nuevo';
+            return;
+        }
+        if (!window.__dtTable) return;
         e.preventDefault();
         verNuevos();
     });
@@ -491,6 +517,10 @@
     // ── DataTable ──
     // Opciones de la tabla de pedidos (se vuelve a crear al cambiar de rango sin recargar)
     function textoSinPedidos(rango) {
+        // En el Inicio del celular no hay filtro de fecha: se manda a la pestaña Pedidos
+        if (rango === 'hoy' && document.querySelector('.vista-inicio') && window.matchMedia('(max-width: 599px)').matches) {
+            return 'Todavía no hay pedidos hoy. Toca «Ver todos» para ver los anteriores.';
+        }
         return rango === 'hoy'
             ? 'Todavía no hay pedidos hoy. Cambia la fecha arriba para ver los anteriores.'
             : 'Sin pedidos en este período.';
@@ -563,6 +593,54 @@
     } catch (e) {
         console.error('[DataTable] Error al inicializar:', e);
     }
+
+    // ── Celular: botones de estado de la pestaña Pedidos ──
+    // Cada botón hace lo mismo que su chip del desplegable (filtrarEstado) y muestra cuántos pedidos hay
+    // en ese estado dentro del período elegido; los estados sin pedidos se esconden.
+    function pintarChipsMovil() {
+        var caja = document.querySelector('.ped-chips');
+        if (!caja) return;
+        var activo = document.querySelector('#stateFilterContent .state-chip.is-active');
+        var estadoActivo = activo ? activo.dataset.estado : '';
+        var cuenta = { '': 0 };
+        if (window.__dtTable) {
+            window.__dtTable.rows().nodes().toArray().forEach(function (tr) {
+                var e = tr.getAttribute('data-estado') || '';
+                cuenta[''] += 1;
+                cuenta[e] = (cuenta[e] || 0) + 1;
+            });
+        }
+        caja.querySelectorAll('.ped-chip').forEach(function (b) {
+            var e = b.dataset.estado, n = cuenta[e] || 0, esta = e === estadoActivo;
+            b.classList.toggle('is-active', esta);
+            b.setAttribute('aria-pressed', esta ? 'true' : 'false');
+            b.querySelector('.ped-chip__n').textContent = n;
+            b.hidden = e !== '' && n === 0 && !esta;
+        });
+    }
+    document.querySelectorAll('.ped-chip').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var chip = document.querySelector('#stateFilterContent .state-chip[data-estado="' + b.dataset.estado + '"]');
+            if (chip) filtrarEstado(chip);
+            pintarChipsMovil();
+        });
+    });
+    window.addEventListener('range:change', function () { setTimeout(pintarChipsMovil, 0); });
+    pintarChipsMovil();
+    // ?estado=nuevo en la dirección (desde «Pedidos nuevos» de Inicio): abrir ya filtrado
+    (function () {
+        var e = new URLSearchParams(window.location.search).get('estado');
+        var chip = e ? document.querySelector('#stateFilterContent .state-chip[data-estado="' + e + '"]') : null;
+        if (chip) { filtrarEstado(chip); pintarChipsMovil(); }
+    })();
+    // Celular: tocar cualquier parte de la ficha abre el detalle (salvo el estado y los botones)
+    document.getElementById('tablaPedidos').addEventListener('click', function (e) {
+        if (!window.matchMedia('(max-width: 991px)').matches) return;
+        if (e.target.closest('a, button, select, input, form, .csel, [popover]')) return;
+        var tr = e.target.closest('tr[data-pedido-id]');
+        var ver = tr ? tr.querySelector('a.js-ver-detalle') : null;
+        if (ver) ver.click();
+    });
 
     // ── Search en tiempo real ──
     document.getElementById('dtSearchInput').addEventListener('input', function() {

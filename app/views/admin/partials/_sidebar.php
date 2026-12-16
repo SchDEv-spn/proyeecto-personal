@@ -116,7 +116,7 @@ $bnItem = function (string $clave) use ($barraActiva): string {
         <span class="bn-ico"><i class="fas fa-house" aria-hidden="true"></i></span>
         <span class="bn-txt">Inicio</span>
     </a>
-    <a href="<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos" class="bn-item<?= $bnItem('pedidos') ?>">
+    <a href="<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos&amp;rango=semana" class="bn-item<?= $bnItem('pedidos') ?>">
         <span class="bn-ico"><i class="fas fa-box" aria-hidden="true"></i></span>
         <span class="bn-txt">Pedidos</span>
     </a>
