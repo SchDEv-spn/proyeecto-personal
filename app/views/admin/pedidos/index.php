@@ -181,14 +181,14 @@
 
                             <!-- Celular, pestaña Pedidos: el filtro por estado en botones a la vista (mismos chips de arriba) -->
                             <div class="ped-chips" role="group" aria-label="Filtrar por estado">
-                                <button type="button" class="ped-chip is-active" data-estado="" aria-pressed="true">Todos <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="nuevo" aria-pressed="false">Nuevos <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="contactado" aria-pressed="false">Contactados <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="confirmado" aria-pressed="false">Confirmados <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="enviado" aria-pressed="false">Enviados <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="en_oficina" aria-pressed="false">En oficina <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="entregado" aria-pressed="false">Entregados <span class="ped-chip__n"></span></button>
-                                <button type="button" class="ped-chip" data-estado="cancelado" aria-pressed="false">Cancelados <span class="ped-chip__n"></span></button>
+                                <button type="button" class="ped-chip is-active" data-estado="" aria-pressed="true"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Todos</span></button>
+                                <button type="button" class="ped-chip" data-estado="nuevo" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Nuevos</span></button>
+                                <button type="button" class="ped-chip" data-estado="contactado" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Contactados</span></button>
+                                <button type="button" class="ped-chip" data-estado="confirmado" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Confirmados</span></button>
+                                <button type="button" class="ped-chip" data-estado="enviado" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Enviados</span></button>
+                                <button type="button" class="ped-chip" data-estado="en_oficina" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">En oficina</span></button>
+                                <button type="button" class="ped-chip" data-estado="entregado" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Entregados</span></button>
+                                <button type="button" class="ped-chip" data-estado="cancelado" aria-pressed="false"><span class="ped-chip__n">0</span><span class="ped-chip__txt">Cancelados</span></button>
                             </div>
 
                             <!-- Búsqueda -->
@@ -615,7 +615,6 @@
             b.classList.toggle('is-active', esta);
             b.setAttribute('aria-pressed', esta ? 'true' : 'false');
             b.querySelector('.ped-chip__n').textContent = n;
-            b.hidden = e !== '' && n === 0 && !esta;
         });
     }
     document.querySelectorAll('.ped-chip').forEach(function (b) {

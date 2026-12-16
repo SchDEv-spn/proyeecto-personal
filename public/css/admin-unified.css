@@ -7337,3 +7337,41 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .pd-fila .btn-edit-field { width: 44px; height: 44px; border: none; border-radius: var(--r-md); background: transparent; color: var(--tx-muted); }
 .pd-fila .btn-edit-field::before { content: none; }
 .pd-fila .btn-edit-field:hover { background: var(--mint); color: var(--green-dark); }
+
+/* Pestaña Pedidos en el celular: 8 pestañas del mismo tamaño, 4 por fila, con su número arriba */
+@media (max-width: 991px) {
+  .vista-pedidos .ped-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    margin: 0;
+    padding: 2px 0 4px;
+  }
+  .vista-pedidos .ped-chip {
+    height: 56px;
+    padding: 0 2px;
+    border-radius: 14px;
+    border-color: var(--border);
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+  }
+  .vista-pedidos .ped-chip__n {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 1;
+  }
+  .vista-pedidos .ped-chip__txt {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.1;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
