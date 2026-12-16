@@ -7375,3 +7375,59 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
     text-overflow: ellipsis;
   }
 }
+
+/* Avisar: tarjeta de conexión con Dropi (estado + dos botones iguales; Desconectar en ⋯) */
+.dropi-tarjeta {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl);
+  padding: var(--sp-4); margin: 0 0 var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3);
+  max-width: 560px;
+}
+.dropi-tarjeta__cab { display: flex; align-items: center; gap: var(--sp-3); }
+.dropi-tarjeta__ico {
+  flex: none; width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--sun-bg); color: var(--sun-tx); font-size: 18px;
+}
+.dropi-tarjeta__ico.is-on { background: var(--mint); color: var(--green-dark); }
+.dropi-tarjeta__txt { flex: 1; min-width: 0; }
+.dropi-tarjeta__titulo { margin: 0; font-size: var(--text-lg); font-weight: 700; color: var(--tx); }
+.dropi-tarjeta__estado { margin: 2px 0 0; font-size: var(--text-sm); font-weight: 600; color: var(--sun-tx); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dropi-tarjeta__estado.is-on { color: var(--green); }
+.dropi-tarjeta__punto { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.dropi-tarjeta__mas { position: relative; flex: none; }
+.dropi-tarjeta__mas > summary {
+  list-style: none; width: 44px; height: 44px; border-radius: 50%; background: var(--bg); color: var(--tx);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.dropi-tarjeta__mas > summary::-webkit-details-marker { display: none; }
+.dropi-tarjeta__menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 240px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 6px;
+  box-shadow: var(--shadow-md);
+}
+.dropi-tarjeta__menu form { margin: 0; }
+.dropi-tarjeta__menu button {
+  width: 100%; min-height: 48px; padding: 0 var(--sp-3); border: none; border-radius: var(--r-md); background: transparent;
+  display: flex; align-items: center; gap: var(--sp-2); font: 600 var(--text-base) var(--font); color: var(--red); cursor: pointer; text-align: left;
+}
+.dropi-tarjeta__menu button:hover { background: var(--coral-bg); }
+.dropi-tarjeta__botones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.dropi-tarjeta__btn {
+  height: 48px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--green-dark);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  font: 700 var(--text-base) var(--font); text-decoration: none; cursor: pointer;
+}
+.dropi-tarjeta__btn:hover { background: var(--mint); color: var(--green-dark); }
+.dropi-tarjeta__btn--main { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+.dropi-tarjeta__btn--main:hover { background: var(--green-dark-h); color: #fff; }
+.dropi-tarjeta__btn:disabled { opacity: .6; cursor: default; }
+.dropi-tarjeta #mcpProbarMsg:empty { display: none; }
+.dropi-tarjeta #mcpProbarMsg { font-size: var(--text-sm); }
+/* Dentro del recuadro «Todavía no hay órdenes»: sin segundo borde */
+.panel .dropi-tarjeta { border: none; padding: 0; margin: var(--sp-2) 0 0; max-width: none; }
+.dropi-tarjeta__btn { white-space: nowrap; padding: 0 var(--sp-2); min-width: 0; }
+.dropi-tarjeta__estado #mcpUltimaTxt { font-weight: 500; color: var(--tx-muted); }
+@media (max-width: 400px) {
+  .dropi-tarjeta__btn i { display: none; }  /* en pantallas angostas el texto cabe sin el ícono */
+}
+.dropi-tarjeta__menu { min-width: 260px; }
+.dropi-tarjeta__menu button { white-space: nowrap; }

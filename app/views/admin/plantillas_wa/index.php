@@ -83,32 +83,42 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                     <?= !empty($mcpSuccess) ? alert_success($mcpSuccess) : '' ?>
                     <?= !empty($mcpError) ? alert_error([$mcpError], 'Dropi (actualización automática)') : '' ?>
 
-                    <?php /* div, no <p>: adentro va un <form> (botón Desconectar), y un <p> no puede
-                             contener un <form> — el navegador lo cerraba antes de tiempo y partía
-                             el mensaje de abajo a su propia línea. El texto va con el mismo estilo
-                             que "Última importación" de arriba; los botones sí son botones de
-                             verdad (.btn-primary / .btn-danger, como el resto del panel). */ ?>
-                    <div class="seg-aviso" style="font-size:12.5px;margin:0 0 .85rem;color:var(--tx-muted);">
-                        <?php if (!empty($mcpConectado)): ?>
-                            <p style="margin:0 0 .4rem;">
-                                <i class="fas fa-bolt" style="color:var(--green-mid)" aria-hidden="true"></i>
-                                Dropi en vivo: <strong style="color:var(--green-mid)">conectado</strong> — las órdenes nuevas entran solas y el estatus y la guía se refrescan varias veces al día, sin esperar el Excel.
-                            </p>
-                            <div style="display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;">
-                                <button type="button" class="btn-primary btn-primary--sm" id="btnMcpProbar"><i class="fas fa-rotate"></i> Actualizar ahora</button>
-                                <form method="POST" action="<?= BASE_URL ?>/AdminDropiMcp/desconectar" style="margin:0;" onsubmit="return confirm('¿Desconectar la actualización automática de guías?');">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn-danger btn-danger--sm"><i class="fas fa-plug-circle-xmark"></i> Desconectar</button>
-                                </form>
-                                <span id="mcpUltimaTxt" class="dropi-mcp-estado__msg" style="color:var(--tx-muted);font-weight:400;"><?= $mu ? 'Última actualización: ' . htmlspecialchars($mcpCuando) : 'Todavía no le has dado actualizar.' ?></span>
-                                <span id="mcpProbarMsg" class="dropi-mcp-estado__msg"></span>
+                    <?php /* Tarjeta de Dropi (2026-12-16): estado arriba, dos botones iguales y «Desconectar»
+                             escondido en ⋯ para no tocarlo sin querer. Los id (btnMcpProbar, mcpUltimaTxt,
+                             mcpProbarMsg) los usa el JS de «Actualizar ahora». */ ?>
+                    <section class="dropi-tarjeta" aria-label="Conexión con Dropi">
+                        <div class="dropi-tarjeta__cab">
+                            <span class="dropi-tarjeta__ico<?= !empty($mcpConectado) ? ' is-on' : '' ?>" aria-hidden="true"><i class="fas fa-bolt"></i></span>
+                            <div class="dropi-tarjeta__txt">
+                                <p class="dropi-tarjeta__titulo">Dropi en vivo</p>
+                                <?php if (!empty($mcpConectado)): ?>
+                                    <p class="dropi-tarjeta__estado is-on"><span class="dropi-tarjeta__punto" aria-hidden="true"></span>Conectado · <span id="mcpUltimaTxt"><?= $mu ? 'actualizado ' . htmlspecialchars($mcpCuando) : 'aún sin actualizar' ?></span></p>
+                                <?php else: ?>
+                                    <p class="dropi-tarjeta__estado">Sin conectar · solo entra con el Excel</p>
+                                <?php endif; ?>
                             </div>
-                        <?php else: ?>
-                            <i class="fas fa-plug-circle-exclamation" aria-hidden="true"></i>
-                            Sin la actualización en vivo, las órdenes y las guías solo entran al importar el Excel.
-                            <a href="<?= BASE_URL ?>/AdminDropiMcp/conectar" class="btn-primary btn-primary--sm" style="margin-left:var(--sp-2);"><i class="fas fa-bolt"></i> Conectar actualización automática</a>
-                        <?php endif; ?>
-                    </div>
+                            <?php if (!empty($mcpConectado)): ?>
+                            <details class="dropi-tarjeta__mas">
+                                <summary aria-label="Más opciones de Dropi"><i class="fas fa-ellipsis" aria-hidden="true"></i></summary>
+                                <div class="dropi-tarjeta__menu">
+                                    <form method="POST" action="<?= BASE_URL ?>/AdminDropiMcp/desconectar" onsubmit="return confirm('¿Desconectar la actualización automática de guías?');">
+                                        <?= csrf_field() ?>
+                                        <button type="submit"><i class="fas fa-plug-circle-xmark" aria-hidden="true"></i> Desconectar Dropi en vivo</button>
+                                    </form>
+                                </div>
+                            </details>
+                            <?php endif; ?>
+                        </div>
+                        <div class="dropi-tarjeta__botones">
+                            <?php if (!empty($mcpConectado)): ?>
+                                <button type="button" class="dropi-tarjeta__btn dropi-tarjeta__btn--main" id="btnMcpProbar"><i class="fas fa-rotate" aria-hidden="true"></i> Actualizar ahora</button>
+                            <?php else: ?>
+                                <a href="<?= BASE_URL ?>/AdminDropiMcp/conectar" class="dropi-tarjeta__btn dropi-tarjeta__btn--main"><i class="fas fa-bolt" aria-hidden="true"></i> Conectar</a>
+                            <?php endif; ?>
+                            <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="dropi-tarjeta__btn"><i class="fas fa-file-import" aria-hidden="true"></i> Subir Excel</a>
+                        </div>
+                        <span id="mcpProbarMsg" class="dropi-mcp-estado__msg" role="status"></span>
+                    </section>
             <?php $bloqueMcp = ob_get_clean(); ?>
 
             <div id="seguimientoDropi" style="margin-bottom:1rem;">
@@ -120,7 +130,6 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                             quién espera recogida y quién tiene novedad, y podrás consultar todo el historial.
                         </p>
                         <?= $bloqueMcp ?>
-                        <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="btn-primary"><i class="fas fa-file-import"></i> Importar Excel de Dropi</a>
                     </div>
                 <?php else: ?>
                     <p class="seg-aviso" style="font-size:12.5px;margin:0 0 .75rem;color:<?= $desactualizada ? 'var(--gold)' : 'var(--tx-muted)' ?>;">
@@ -795,7 +804,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
                     if (raros.length) {
                         msg.textContent += ` Estatus que no conozco (quedan "Sin clasificar"): ${raros.map(k => `${k} (${j.sin_clasificar[k]})`).join(', ')}.`;
                     }
-                    if (ultima) ultima.textContent = 'Última actualización: justo ahora';
+                    if (ultima) ultima.textContent = 'actualizado justo ahora';
                     if (j.actualizadas > 0 || j.nuevas > 0) setTimeout(() => location.reload(), 900);
                 })
                 .catch(() => { btnMcpProbar.disabled = false; msg.classList.add('dropi-mcp-estado__msg--error'); msg.textContent = 'Error de red.'; });
