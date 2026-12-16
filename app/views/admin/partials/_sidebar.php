@@ -160,6 +160,7 @@ $bnItem = function (string $clave) use ($barraActiva): string {
         <div class="mas-sheet__lista">
             <a href="<?= BASE_URL ?>/AdminPerfil/index"><i class="fas fa-user-circle" aria-hidden="true"></i><span>Mi perfil</span><i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i></a>
             <a href="<?= BASE_URL ?>/AdminConfiguracion/index"><i class="fas fa-sliders" aria-hidden="true"></i><span>Configuración</span><i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i></a>
+            <a href="<?= BASE_URL ?>/AdminPlantillasWa/index#segEmparejar"><i class="fas fa-link" aria-hidden="true"></i><span>Emparejar productos de Dropi</span><i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i></a>
         </div>
         <a href="<?= BASE_URL ?>/Auth/logout" class="mas-sheet__salir js-logout">Cerrar sesión</a>
     </div>

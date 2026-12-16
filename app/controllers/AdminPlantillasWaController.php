@@ -326,12 +326,20 @@ class AdminPlantillasWaController extends Controller
             $accion = '<button type="button" class="btn-primary btn-primary--soft" data-act="avisar" data-id="' . (int)$o['id'] . '"><i class="fab fa-whatsapp" aria-hidden="true"></i> Mensaje</button>';
         }
 
-        $clienteHtml = '<strong>' . $e($nombre !== '' ? $nombre : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>'
+        // Celular: la ficha muestra solo el nombre y qué toca decirle, en texto de color con un punto
+        // que respira (sin pastilla). Sin aviso pendiente, el estado de la orden.
+        [$estCorto, $estClase] = $this->estadoCorto($o, $siguiente);
+        $estMovil = '<span class="seg-est seg-est--' . $estClase . '"><span class="seg-est__p" aria-hidden="true"></span>' . $e($estCorto) . '</span>';
+        $movilHtml = '<span class="seg-mov"><span class="seg-mov__nombre">' . $e($nombre !== '' ? $nombre : 'Sin nombre') . '</span>' . $estMovil . '</span>';
+        $accion .= '<button type="button" class="seg-wa-red" data-act="avisar" data-id="' . (int)$o['id'] . '" aria-label="Avisar a ' . $e($nombre !== '' ? $nombre : 'este cliente') . ' por WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></button>';
+
+        $clienteHtml = $movilHtml . '<strong>' . $e($nombre !== '' ? $nombre : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>'
             . riesgo_cliente_chip($o['riesgo'] ?? null)
             . '<span class="seg-m"><small class="seg-sub">' . $e($o['producto']) . ' · ' . $e($o['municipio']) . '</small>'
             . $estadoHtml . '<small class="seg-sub"><b>' . $e($tiempo) . '</b></small>' . $avisoHtml . $insignias . '</span>';
 
         $fila = [
+            'DT_RowAttr' => ['data-id' => (int)$o['id']],   // en el celular se toca la ficha entera
             'dia'      => $o['estatus_desde'] ? substr((string)$o['estatus_desde'], 0, 10) : '',   // para agrupar la cola por día
             'cliente'  => $clienteHtml,
             'estado'   => $estadoHtml . $insignias,
@@ -365,6 +373,11 @@ class AdminPlantillasWaController extends Controller
             'fechaLimite'  => $estado === 'en_oficina' ? DropiOrden::fechaLimite($o['estatus_desde']) : '',
             'novedadMotivo'   => $novedadTextos['motivo'],
             'novedadPeticion' => $novedadTextos['peticion'],
+            // Para la tarjeta de «Avisando» del celular.
+            'estCorto'     => $estCorto,
+            'estClase'     => $estClase,
+            'dia'          => $fila['dia'],
+            'diasPedido'   => $diasPedido,
         ];
         // Con novedad, el mensaje deja elegir el motivo (las órdenes del MCP no lo traen): la tarjeta lleva las opciones ya armadas.
         if ($o['novedad'] !== '') {
@@ -373,6 +386,43 @@ class AdminPlantillasWaController extends Controller
         }
 
         return [$fila, $dato];
+    }
+
+    /**
+     * Texto corto y clase de color del estado para la ficha del celular: lo que toca decirle
+     * si falta un aviso ("Ya salió", "Hoy llega"…), o el estado de la orden si no falta nada.
+     *
+     * @return array{0:string,1:string}  [texto, clave de color .seg-est--*]
+     */
+    private function estadoCorto(array $o, ?array $siguiente): array
+    {
+        if ($siguiente) {
+            if ($siguiente['estado'] === 'novedad') {
+                $tipo = (string)($o['novedad_tipo'] ?? '');
+                $et = ($tipo !== '' && $tipo !== 'otra' && isset(DropiOrden::NOVEDAD_ETIQUETAS[$tipo])) ? ' · ' . mb_strtolower(DropiOrden::NOVEDAD_ETIQUETAS[$tipo]) : '';
+                return ['Novedad' . $et, 'novedad'];
+            }
+            $textos = [
+                'enviado'              => ['Ya salió', 'enviado'],
+                'en_reparto'           => ['Hoy llega', 'reparto'],
+                'en_oficina'           => ['Llegó a la oficina', 'oficina'],
+                'recordatorio_oficina' => ['Recordatorio', 'oficina'],
+                'ultimo_aviso_oficina' => ['Última oportunidad', 'urgente'],
+                'entregado'            => ['Pedir foto', 'entregado'],
+            ];
+            if (isset($textos[$siguiente['estado']])) return $textos[$siguiente['estado']];
+        }
+        $estado = (string)$o['estado'];
+        if (trim((string)($o['novedad'] ?? '')) !== '' && !in_array($estado, ['entregado', 'cancelado', 'devolucion'], true)) return ['Novedad', 'novedad'];
+        $textos = [
+            'confirmado' => ['Confirmado', 'confirmado'],
+            'enviado'    => ['En camino', 'enviado'],
+            'en_oficina' => ['En oficina', 'oficina'],
+            'entregado'  => ['Entregado', 'entregado'],
+            'cancelado'  => ['Cancelado', 'urgente'],
+            'devolucion' => ['Devolución', 'urgente'],
+        ];
+        return $textos[$estado] ?? [DropiImport::ETIQUETAS[$estado] ?? 'Sin clasificar', 'otro'];
     }
 
     /* ───────────────  Importar órdenes desde la exportación de Dropi  ───────────────

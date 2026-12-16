@@ -25,6 +25,8 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
         <?php
         $pageTitle    = 'Seguimiento de WhatsApp';
         $pageSubtitle = 'Tus órdenes de Dropi y a quién avisarle hoy';
+        $pageTitleMovil    = 'Avisar';
+        $pageSubtitleMovil = 'A quién escribirle hoy';
         $showRangeFilter = false;
         $showSearch      = false;
         $headerCtas = [[
@@ -66,12 +68,13 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                     : (date('Y-m-d', $t) === date('Y-m-d', strtotime('-1 day')) ? 'ayer a las ' . date('H:i', $t) : date('d/m/Y \a \l\a\s H:i', $t));
             }
             $tarjetas = [
-                ['por_avisar', 'Por avisar hoy',      'fa-bell',                 'glow-red',    'Guías, llegadas y novedades'],
-                ['esperando',  'Esperando recogida',  'fa-box-open',             'glow-gold',   null],
-                ['novedad',    'Con novedad',         'fa-triangle-exclamation', 'glow-purple', 'La transportadora reportó algo'],
-                ['en_camino',  'En camino',           'fa-truck',                'glow-blue',   'En preparación o despachados'],
-                ['entregados', 'Entregados',          'fa-circle-check',         'glow-green',  'En tu historial'],
-                ['devoluciones', 'Devoluciones',      'fa-rotate-left',          'glow-red',    null],
+                // El último dato es el nombre corto que se ve en el celular (tarjetas de 3 en fila).
+                ['por_avisar', 'Por avisar hoy',      'fa-bell',                 'glow-red',    'Guías, llegadas y novedades', 'Por avisar'],
+                ['esperando',  'Esperando recogida',  'fa-box-open',             'glow-gold',   null,                          'Esperando'],
+                ['novedad',    'Con novedad',         'fa-triangle-exclamation', 'glow-purple', 'La transportadora reportó algo', 'Novedad'],
+                ['en_camino',  'En camino',           'fa-truck',                'glow-blue',   'En preparación o despachados', 'En camino'],
+                ['entregados', 'Entregados',          'fa-circle-check',         'glow-green',  'En tu historial',             'Entregados'],
+                ['devoluciones', 'Devoluciones',      'fa-rotate-left',          'glow-red',    null,                          'Devoluciones'],
             ];
             ?>
 
@@ -86,13 +89,13 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                     <?php /* Tarjeta de Dropi (2026-12-16): estado arriba, dos botones iguales y «Desconectar»
                              escondido en ⋯ para no tocarlo sin querer. Los id (btnMcpProbar, mcpUltimaTxt,
                              mcpProbarMsg) los usa el JS de «Actualizar ahora». */ ?>
-                    <section class="dropi-tarjeta" aria-label="Conexión con Dropi">
+                    <section class="dropi-tarjeta<?= !empty($mcpConectado) ? ' is-on' : '' ?>" aria-label="Conexión con Dropi">
                         <div class="dropi-tarjeta__cab">
                             <span class="dropi-tarjeta__ico<?= !empty($mcpConectado) ? ' is-on' : '' ?>" aria-hidden="true"><i class="fas fa-bolt"></i></span>
                             <div class="dropi-tarjeta__txt">
                                 <p class="dropi-tarjeta__titulo">Dropi en vivo</p>
                                 <?php if (!empty($mcpConectado)): ?>
-                                    <p class="dropi-tarjeta__estado is-on"><span class="dropi-tarjeta__punto" aria-hidden="true"></span>Conectado · <span id="mcpUltimaTxt"><?= $mu ? 'actualizado ' . htmlspecialchars($mcpCuando) : 'aún sin actualizar' ?></span></p>
+                                    <p class="dropi-tarjeta__estado is-on"><span class="dropi-tarjeta__punto" aria-hidden="true"></span><span class="dropi-tarjeta__con">Conectado · </span><span id="mcpUltimaTxt"><?= $mu ? 'actualizado ' . htmlspecialchars($mcpCuando) : 'aún sin actualizar' ?></span></p>
                                 <?php else: ?>
                                     <p class="dropi-tarjeta__estado">Sin conectar · solo entra con el Excel</p>
                                 <?php endif; ?>
@@ -101,6 +104,8 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                             <details class="dropi-tarjeta__mas">
                                 <summary aria-label="Más opciones de Dropi"><i class="fas fa-ellipsis" aria-hidden="true"></i></summary>
                                 <div class="dropi-tarjeta__menu">
+                                    <?php /* En el celular la tarjeta va en una sola fila: «Subir Excel» pasa a este menú. */ ?>
+                                    <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="dropi-tarjeta__menu-movil"><i class="fas fa-file-import" aria-hidden="true"></i> Subir Excel de Dropi</a>
                                     <form method="POST" action="<?= BASE_URL ?>/AdminDropiMcp/desconectar" onsubmit="return confirm('¿Desconectar la actualización automática de guías?');">
                                         <?= csrf_field() ?>
                                         <button type="submit"><i class="fas fa-plug-circle-xmark" aria-hidden="true"></i> Desconectar Dropi en vivo</button>
@@ -111,7 +116,7 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                         </div>
                         <div class="dropi-tarjeta__botones">
                             <?php if (!empty($mcpConectado)): ?>
-                                <button type="button" class="dropi-tarjeta__btn dropi-tarjeta__btn--main" id="btnMcpProbar"><i class="fas fa-rotate" aria-hidden="true"></i> Actualizar ahora</button>
+                                <button type="button" class="dropi-tarjeta__btn dropi-tarjeta__btn--main" id="btnMcpProbar"><i class="fas fa-rotate" aria-hidden="true"></i> <span>Actualizar<span class="dropi-tarjeta__ahora"> ahora</span></span></button>
                             <?php else: ?>
                                 <a href="<?= BASE_URL ?>/AdminDropiMcp/conectar" class="dropi-tarjeta__btn dropi-tarjeta__btn--main"><i class="fas fa-bolt" aria-hidden="true"></i> Conectar</a>
                             <?php endif; ?>
@@ -132,7 +137,7 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                         <?= $bloqueMcp ?>
                     </div>
                 <?php else: ?>
-                    <p class="seg-aviso" style="font-size:12.5px;margin:0 0 .75rem;color:<?= $desactualizada ? 'var(--gold)' : 'var(--tx-muted)' ?>;">
+                    <p class="seg-aviso<?= $desactualizada ? '' : ' seg-aviso--al-dia' ?>" style="font-size:12.5px;margin:0 0 .75rem;color:<?= $desactualizada ? 'var(--gold)' : 'var(--tx-muted)' ?>;">
                         <i class="fas <?= $desactualizada ? 'fa-triangle-exclamation' : 'fa-file-excel' ?>" aria-hidden="true"></i>
                         <?php if ($ui): ?>
                             Última importación de Excel: <strong><?= htmlspecialchars($cuando) ?></strong> · <?= (int)$ui['ordenes'] ?> órdenes.
@@ -237,11 +242,12 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                     </div>
 
                     <div class="stats-grid stats-grid--compacta stats-grid--seis" id="segTarjetas">
-                        <?php foreach ($tarjetas as [$vistaT, $titulo, $icono, $glow, $nota]): ?>
-                            <div class="stat-card <?= $glow ?>" role="button" tabindex="0" data-vista="<?= $vistaT ?>">
+                        <?php foreach ($tarjetas as [$vistaT, $titulo, $icono, $glow, $nota, $corto]): ?>
+                            <div class="stat-card <?= $glow ?><?= ($vistaT === 'por_avisar' && (int)($c['por_avisar'] ?? 0) > 0) ? ' tiene-pend' : '' ?>" role="button" tabindex="0" data-vista="<?= $vistaT ?>">
                                 <div class="stat-info">
                                     <small><?= $titulo ?></small>
                                     <h2 data-c="<?= $vistaT ?>"><?= (int)($c[$vistaT] ?? 0) ?></h2>
+                                    <small class="stat-corto" aria-hidden="true"><?= $corto ?></small>
                                     <?php if ($vistaT === 'esperando'): ?>
                                         <span class="target"><b data-c="piden_recordatorio"><?= (int)($c['piden_recordatorio'] ?? 0) ?></b> piden recordatorio</span>
                                     <?php elseif ($vistaT === 'devoluciones'): ?>
@@ -322,7 +328,7 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
 
                         <?php /* Solo en la cola de avisos: arrancar a avisar y seguir con el siguiente sin buscarlo en la lista. */ ?>
                         <div class="seg-cola" id="segCola" hidden>
-                            <button type="button" class="btn-primary" id="segEmpezar"><i class="fab fa-whatsapp" aria-hidden="true"></i> Empezar a avisar</button>
+                            <button type="button" class="btn-primary" id="segEmpezar"><i class="fab fa-whatsapp" aria-hidden="true"></i> Empezar a avisar<span class="seg-empezar-n"> (<span id="segEmpezarN"><?= (int)($c['por_avisar'] ?? 0) ?></span>)</span></button>
                             <label class="seg-cola__siguiente"><input type="checkbox" id="segSiguiente" checked> Al avisar a uno, abrir el siguiente</label>
                             <span class="seg-cola__listo" id="segListo" role="status" hidden><i class="fas fa-circle-check" aria-hidden="true"></i> Listo: ya no queda nadie por avisar.</span>
                         </div>
@@ -343,6 +349,53 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                             </table>
                         </div>
                     </div>
+
+                    <?php /* Celular (2026-12-16): «Avisando», una persona a la vez con el mensaje ya armado.
+                             Se abre con «Empezar a avisar» o al tocar una ficha; el JS de abajo la llena.
+                             En el PC no se usa (ahí sigue la ventana del mensaje). */ ?>
+                    <section class="seg-ronda" id="segRonda" hidden aria-labelledby="segRondaTitulo">
+                        <div class="seg-ronda__cab">
+                            <button type="button" class="seg-ronda__volver" data-ronda="volver" aria-label="Volver a la lista"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                            <h2 id="segRondaTitulo">Avisando</h2>
+                            <span class="seg-ronda__pos" id="segRondaPos"></span>
+                        </div>
+                        <div class="seg-ronda__barra" aria-hidden="true"><span id="segRondaBarra"></span></div>
+                        <div class="seg-ronda__cuerpo">
+                            <div class="seg-ronda__tarjeta" id="segRondaTarjeta">
+                                <div class="seg-ronda__quien">
+                                    <div class="seg-ronda__quien-txt">
+                                        <p class="seg-ronda__cuando" id="segRondaCuando"></p>
+                                        <h3 class="seg-ronda__nombre" id="segRondaNombre"></h3>
+                                        <p class="seg-ronda__lugar" id="segRondaLugar"></p>
+                                    </div>
+                                    <span class="seg-est" id="segRondaEst"><span class="seg-est__p" aria-hidden="true"></span><span id="segRondaEstTxt"></span></span>
+                                </div>
+                                <div class="seg-ronda__motivo" id="segRondaMotivo" hidden>
+                                    <p class="seg-ronda__sec">¿Qué pasó con la entrega?</p>
+                                    <div class="seg-ronda__motivos" id="segRondaMotivos"></div>
+                                </div>
+                                <div class="seg-ronda__msg" id="segRondaMsg"></div>
+                                <button type="button" class="seg-ronda__editar" data-ronda="editar">Cambiar o editar el mensaje</button>
+                                <div class="seg-ronda__guia" id="segRondaGuia">
+                                    <div class="seg-ronda__guia-txt"><small id="segRondaTransp"></small><strong id="segRondaGuiaN"></strong></div>
+                                    <button type="button" class="seg-ronda__copiar" data-ronda="copiar" aria-label="Copiar la guía"><i class="far fa-copy" aria-hidden="true"></i></button>
+                                </div>
+                                <a class="seg-ronda__enviar" id="segRondaEnviar" href="#" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Enviar por WhatsApp</a>
+                                <div class="seg-ronda__dos">
+                                    <button type="button" data-ronda="saltar">Saltar por ahora</button>
+                                    <button type="button" data-ronda="ya" class="seg-ronda__ya">Ya le avisé</button>
+                                </div>
+                            </div>
+                            <p class="seg-ronda__sec seg-ronda__despues-t" id="segRondaDespuesT">Después</p>
+                            <div class="seg-ronda__despues" id="segRondaDespues"></div>
+                            <div class="seg-ronda__listo" id="segRondaListo" hidden>
+                                <span class="seg-ronda__listo-ico" aria-hidden="true"><i class="fas fa-check"></i></span>
+                                <h3>Listo por ahora</h3>
+                                <p id="segRondaListoTxt"></p>
+                                <button type="button" data-ronda="volver">Volver a la lista</button>
+                            </div>
+                        </div>
+                    </section>
                 <?php endif; ?>
             </div>
         </section>
@@ -376,8 +429,13 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     let vista  = <?= json_encode($vistaInicial ?? 'todas') ?>;
     let buscar = '', desde = '', hasta = '', estatus = '', transp = '', pendientes = false, temporizador = null;
 
+    const esMovil = () => window.matchMedia('(max-width: 599px)').matches;
+    let ultimosContadores = {};
+
     const marcarVista = () => {
         tarjetas.forEach(t => t.classList.toggle('is-active', t.dataset.vista === vista));
+        // Celular: en la cola de avisos no se muestran los filtros (eso es para buscar en el historial).
+        document.getElementById('seguimientoDropi').classList.toggle('seg-vista-cola', vista === 'por_avisar');
         // En "Por avisar hoy" ya se ve solo lo pendiente: el botón "Faltan por avisar" sobra.
         btnPendientes.hidden = vista === 'por_avisar';
     };
@@ -387,6 +445,14 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
 
     const pintarContadores = (c) => {
         if (!c) return;
+        ultimosContadores = c;
+        if (c.por_avisar !== undefined) {
+            const n = Number(c.por_avisar) || 0;
+            const tPend = document.querySelector('#segTarjetas [data-vista="por_avisar"]');
+            if (tPend) tPend.classList.toggle('tiene-pend', n > 0);   // el punto rojo del celular
+            const nEmp = document.getElementById('segEmpezarN');
+            if (nEmp) nEmp.textContent = n;
+        }
         // El globito de "Seguimiento" en el menú se actualiza solo al ir avisando.
         // Hay dos: el del menú lateral (PC) y el de la barra de abajo (celular).
         if (c.por_avisar !== undefined) document.querySelectorAll('[data-seg-badge]').forEach(globo => { globo.textContent = c.por_avisar; globo.hidden = !c.por_avisar; });
@@ -625,7 +691,8 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     });
 
     // ── Acciones de cada fila ──
-    const registrar = (d, estado, guia, soloMarcar, seguir, novedadTipo) => {
+    // despues: lo que se hace cuando la lista ya se actualizó (la tarjeta «Avisando» del celular pasa al siguiente).
+    const registrar = (d, estado, guia, soloMarcar, seguir, novedadTipo, despues) => {
         const fd = new FormData();
         fd.append('orden_id', d.ordenId);
         fd.append('estado', estado);
@@ -638,8 +705,9 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             .then(j => {
                 if (!j.ok) { alert(j.error || 'No se pudo guardar el aviso.'); return; }
                 pintarContadores(j.contadores);
-                recargar(false);
                 if (seguir) dt.one('draw.dt', siguienteDeLaCola);   // cuando la lista ya se actualizó, abre el mensaje del siguiente
+                if (typeof despues === 'function') dt.one('draw.dt', despues);
+                recargar(false);
             })
             .catch(() => alert('No se pudo guardar el aviso. Revisa tu conexión.'));
     };
@@ -660,7 +728,181 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     }
     try { chkSiguiente.checked = window.localStorage.getItem('segSiguiente') !== '0'; } catch (e) { /* sin almacenamiento: queda marcado */ }
     chkSiguiente.addEventListener('change', () => { try { window.localStorage.setItem('segSiguiente', chkSiguiente.checked ? '1' : '0'); } catch (e) { /* nada */ } });
-    btnEmpezar.addEventListener('click', () => { msgListo.hidden = true; const d = primeraPendiente(); if (d) abrirAviso(d); });
+    btnEmpezar.addEventListener('click', () => {
+        msgListo.hidden = true;
+        const d = primeraPendiente();
+        if (!d) return;
+        if (esMovil()) ronda.abrir(d); else abrirAviso(d);
+    });
+
+    // ── Celular: «Avisando», una persona a la vez ──
+    // La tarjeta arma el mensaje con las mismas plantillas que la ventana del PC (WaPicker). Enviar abre
+    // WhatsApp y anota el aviso; Saltar deja a la persona para después; Ya le avisé la anota sin mensaje.
+    // La cola son las órdenes de la lista que se ve, en su orden (los más atrasados primero).
+    const ronda = (() => {
+        const el = document.getElementById('segRonda');
+        if (!el) return { abrir: () => {} };
+        const $ = (id) => document.getElementById(id);
+        const enviar = $('segRondaEnviar');
+        let actual = null, saltados = new Set(), avisados = 0, total = 0, tipoNovedad = '', abierta = false;
+
+        const pendientesDeLaLista = () => {
+            const lista = [];
+            tabla.querySelectorAll('tbody tr:not(.seg-grupo) button.seg-wa-red').forEach((b) => {
+                const d = datos.get(Number(b.dataset.id));
+                if (d && d.siguiente) lista.push(d);
+            });
+            return lista;
+        };
+        const cuandoTxt = (d) => {
+            const e = etiquetaDia(d.dia || '');
+            return d.dia ? { txt: e.titulo + (e.atrasado ? ' · atrasado' : ' · para hoy'), tarde: e.atrasado } : { txt: '', tarde: false };
+        };
+        const datosConMotivo = (d) => {
+            if (!d.novedadOpciones || !tipoNovedad) return d;
+            const op = d.novedadOpciones.find(o => o.tipo === tipoNovedad);
+            return op ? { ...d, novedadMotivo: op.motivo, novedadPeticion: op.peticion } : d;
+        };
+        const mensaje = (d) => {
+            const W = window.WaPicker;
+            return W.resolveMsg(W.getTemplate(d.siguiente), datosConMotivo(d)).replace(/{guia}/g, d.numeroGuia || '{guia}');
+        };
+        const ponerEstado = (nodo, txtNodo, d) => {
+            nodo.className = 'seg-est seg-est--' + (d.estClase || 'otro');
+            txtNodo.textContent = d.estCorto || '';
+        };
+
+        const pintar = () => {
+            const d = actual;
+            $('segRondaTarjeta').hidden = !d;
+            $('segRondaListo').hidden = !!d;
+            const pos = Math.min(avisados + 1, Math.max(total, 1));
+            $('segRondaPos').textContent = d ? pos + ' de ' + Math.max(total, pos) : '';
+            $('segRondaBarra').style.width = (total ? Math.min(100, Math.round(avisados / total * 100)) : 100) + '%';
+            const despues = d ? pendientesDeLaLista().filter(x => x.ordenId !== d.ordenId && !saltados.has(x.ordenId)) : [];
+            if (!d) {
+                $('segRondaDespuesT').hidden = true;
+                $('segRondaDespues').replaceChildren();
+                const n = saltados.size;
+                $('segRondaListoTxt').textContent = n
+                    ? (n === 1 ? 'Saltaste a 1 persona: sigue en la lista para después.' : 'Saltaste a ' + n + ' personas: siguen en la lista para después.')
+                    : 'Ya no queda nadie por avisar en esta lista.';
+                return;
+            }
+            const c = cuandoTxt(d);
+            $('segRondaCuando').textContent = c.txt;
+            $('segRondaCuando').classList.toggle('is-tarde', c.tarde);
+            $('segRondaNombre').textContent = (d.nombre + ' ' + (d.apellidos || '')).trim() || 'Sin nombre';
+            $('segRondaLugar').textContent = [d.municipio, d.producto].filter(Boolean).join(' · ');
+            ponerEstado($('segRondaEst'), $('segRondaEstTxt'), d);
+
+            // Novedad: se elige qué pasó (cambia el mensaje). Las órdenes del MCP no traen el motivo.
+            const ops = d.siguiente === 'novedad' && Array.isArray(d.novedadOpciones) ? d.novedadOpciones : [];
+            $('segRondaMotivo').hidden = !ops.length;
+            $('segRondaMotivos').replaceChildren(...ops.map((o) => {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'seg-ronda__motivo-op' + (o.tipo === tipoNovedad ? ' is-active' : '');
+                b.textContent = o.etiqueta; b.dataset.tipo = o.tipo;
+                b.setAttribute('aria-pressed', o.tipo === tipoNovedad ? 'true' : 'false');
+                return b;
+            }));
+
+            const msg = mensaje(d);
+            $('segRondaMsg').textContent = msg.replace(/{guia}/g, '(falta la guía)');
+            enviar.href = window.WaPicker.buildWaUrl(d.telefono || '', msg.replace(/[{}]/g, ''));
+            enviar.dataset.faltaGuia = msg.includes('{guia}') ? '1' : '';
+
+            const guia = (d.numeroGuia || '').trim();
+            $('segRondaGuia').hidden = !guia;
+            $('segRondaTransp').textContent = 'Guía' + (d.transportadora ? ' · ' + d.transportadora : '');
+            $('segRondaGuiaN').textContent = guia;
+            const cp = el.querySelector('[data-ronda="copiar"]');
+            cp.classList.remove('is-ok'); cp.querySelector('i').className = 'far fa-copy';
+
+            $('segRondaDespuesT').hidden = !despues.length;
+            $('segRondaDespues').replaceChildren(...despues.slice(0, 3).map((x) => {
+                const f = document.createElement('div'); f.className = 'seg-ronda__fila';
+                const n = document.createElement('span'); n.className = 'seg-ronda__fila-n'; n.textContent = (x.nombre + ' ' + (x.apellidos || '')).trim();
+                const s = document.createElement('span'); const st = document.createElement('span'); st.className = 'seg-est__p'; st.setAttribute('aria-hidden', 'true');
+                const t = document.createElement('span'); s.append(st, t); ponerEstado(s, t, x);
+                f.append(n, s);
+                return f;
+            }));
+        };
+
+        const ir = (d) => {
+            actual = d || null;
+            tipoNovedad = d && d.novedadTipo && d.novedadTipo !== 'otra' ? d.novedadTipo : (d && d.novedadTipo ? 'otra' : '');
+            pintar();
+            el.querySelector('.seg-ronda__cuerpo').scrollTop = 0;
+        };
+        // El siguiente después de este: el que sigue en la lista ya actualizada, sin los saltados.
+        const siguiente = () => ir(pendientesDeLaLista().find(x => !saltados.has(x.ordenId) && (!actual || x.ordenId !== actual.ordenId)));
+
+        const cerrar = (desdeAtras) => {
+            if (!abierta) return;
+            abierta = false;
+            el.hidden = true;
+            document.body.classList.remove('seg-ronda-abierta');
+            if (!desdeAtras && history.state && history.state.segRonda) history.back();
+        };
+        const abrir = (d) => {
+            saltados = new Set(); avisados = 0;
+            total = Math.max(Number(ultimosContadores.por_avisar) || 0, pendientesDeLaLista().length);
+            if (vista !== 'por_avisar') total = pendientesDeLaLista().length;
+            ir(d);
+            el.hidden = false;
+            document.body.classList.add('seg-ronda-abierta');
+            if (!abierta) { abierta = true; try { history.pushState({ segRonda: 1 }, ''); } catch (e) { /* nada */ } }
+            el.querySelector('.seg-ronda__volver').focus();
+        };
+        // El botón «atrás» del celular cierra la tarjeta en vez de salir de la página.
+        window.addEventListener('popstate', () => cerrar(true));
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && abierta && !document.querySelector('.wa-picker-overlay')) cerrar(false); });
+
+        // Anotar el aviso y pasar al siguiente cuando la lista ya se actualizó.
+        const anotar = (soloMarcar, estado, guia, novTipo) => {
+            const d = actual;
+            if (!d) return;
+            avisados++;
+            registrar(d, estado || d.siguiente, guia !== undefined ? guia : (d.numeroGuia || ''), soloMarcar, false,
+                novTipo !== undefined ? novTipo : (d.siguiente === 'novedad' ? tipoNovedad : ''), () => { if (abierta) siguiente(); });
+        };
+
+        enviar.addEventListener('click', (e) => {
+            if (enviar.dataset.faltaGuia && !confirm('Esta orden no tiene número de guía. ¿Enviar así de todas formas?')) { e.preventDefault(); return; }
+            anotar(false);   // el enlace abre WhatsApp; aquí solo se anota
+        });
+
+        el.addEventListener('click', (e) => {
+            const op = e.target.closest('.seg-ronda__motivo-op');
+            if (op) { tipoNovedad = op.dataset.tipo; pintar(); return; }
+            const b = e.target.closest('[data-ronda]');
+            if (!b) return;
+            const acc = b.dataset.ronda;
+            if (acc === 'volver') { cerrar(false); return; }
+            if (!actual) return;
+            if (acc === 'saltar') { saltados.add(actual.ordenId); siguiente(); return; }
+            if (acc === 'ya') { anotar(true); return; }
+            if (acc === 'copiar') {
+                const listo = () => { b.classList.add('is-ok'); b.querySelector('i').className = 'fas fa-check'; };
+                if (navigator.clipboard) navigator.clipboard.writeText(actual.numeroGuia || '').then(listo).catch(() => {});
+                return;
+            }
+            if (acc === 'editar') {
+                // La ventana de siempre, con todas las plantillas y el texto editable.
+                const d = actual;
+                window.WaPicker.open({ ...datosConMotivo(d), estado: d.siguiente, novedadTipo: tipoNovedad || d.novedadTipo }, {
+                    onSend: (m, estado, guia, novTipo) => {
+                        setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), 300);   // cierra la ventana
+                        anotar(false, estado, guia, novTipo);
+                    },
+                });
+            }
+        });
+
+        return { abrir };
+    })();
 
     // "Ya avisé a todos" de un día: los marca sin enviar mensajes (los mismos filtros de la lista que se está viendo).
     const marcarDia = (dia, n) => {
@@ -686,7 +928,15 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     if (panelEmparejar) {
         // En el celular empieza cerrado aunque haya pendientes: abierto ocupa más de una pantalla
         // y empuja las órdenes hacia abajo. El título ya dice cuántos faltan; se abre al tocarlo.
-        if (window.matchMedia('(max-width: 599px)').matches) panelEmparejar.open = false;
+        // Desde «Más» › «Emparejar productos» se llega con #segEmparejar: ahí sí se abre y se muestra.
+        const abrirEmparejar = () => {
+            if (location.hash !== '#segEmparejar') return false;
+            panelEmparejar.open = true;
+            setTimeout(() => panelEmparejar.scrollIntoView({ block: 'start' }), 50);
+            return true;
+        };
+        if (!abrirEmparejar() && window.matchMedia('(max-width: 599px)').matches) panelEmparejar.open = false;
+        window.addEventListener('hashchange', abrirEmparejar);
         const tablaEmp   = document.getElementById('tablaEmparejar');
         const buscarEmp  = document.getElementById('segEmparejarBuscar');
         const sinResEmp  = panelEmparejar.querySelector('[data-sin-resultados]');
@@ -812,7 +1062,15 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     }
 
     tabla.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-act]');
+        let btn = e.target.closest('[data-act]');
+        // Celular: toda la ficha se toca. Con aviso pendiente abre «Avisando» en esa persona; sin aviso, la ventana del mensaje.
+        if (esMovil() && (!btn || btn.classList.contains('seg-wa-red'))) {
+            const fila = e.target.closest('tr[data-id]');
+            const d = fila && datos.get(Number(fila.dataset.id));
+            if (!d) return;
+            if (d.siguiente) ronda.abrir(d); else abrirAviso(d);
+            return;
+        }
         if (!btn) return;
         if (btn.dataset.act === 'dia') { marcarDia(btn.dataset.dia, Number(btn.dataset.n)); return; }
         const d = datos.get(Number(btn.dataset.id));

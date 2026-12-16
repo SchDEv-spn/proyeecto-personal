@@ -27,8 +27,13 @@ window.BASE_URL = '<?= BASE_URL ?>';
         </button>
 
         <div>
+            <?php if (!empty($pageTitleMovil)): /* título corto para el celular (la barra de abajo ya dice dónde estás) */ ?>
+            <h1><span class="hdr-pc"><?= htmlspecialchars($pageTitle) ?></span><span class="hdr-movil"><?= htmlspecialchars($pageTitleMovil) ?></span></h1>
+            <p><span class="hdr-pc"><?= htmlspecialchars($pageSubtitle) ?></span><span class="hdr-movil"><?= htmlspecialchars($pageSubtitleMovil ?? $pageSubtitle) ?></span></p>
+            <?php else: ?>
             <h1><?= htmlspecialchars($pageTitle) ?></h1>
             <p><?= htmlspecialchars($pageSubtitle) ?></p>
+            <?php endif; ?>
         </div>
     </div>
 
