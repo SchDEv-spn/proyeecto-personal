@@ -41,117 +41,170 @@ $nombreCompleto   = trim(($pedido['nombre']??'').' '.($pedido['apellidos']??''))
 $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento']??''), ', ');
 ?>
 
-<div class="pedido-modal-wrap" data-pedido-id="<?= htmlspecialchars($pedido['id'] ?? '') ?>">
+<?php
+// Detalle del pedido (diseño «elegido», 2026-12-16): cabecera clara, WhatsApp y Llamar,
+// el estado como pasos que se guardan al tocar, y cada dato del cliente con su botón de copiar.
+$_pasos      = ['nuevo' => 'Nuevo', 'contactado' => 'Contactado', 'confirmado' => 'Confirmado',
+                'enviado' => 'Enviado', 'en_oficina' => 'En oficina', 'entregado' => 'Entregado'];
+$_idxEstado  = array_search($estadoSafe, array_keys($_pasos), true); // false si está cancelado
+$_copiar = function (string $valor, string $que): string {
+  if (trim($valor) === '') return '';
+  return '<button type="button" class="pd-copiar js-copy" data-copy="' . htmlspecialchars($valor) . '" aria-label="Copiar ' . htmlspecialchars($que) . '" title="Copiar"><i class="fas fa-copy" aria-hidden="true"></i></button>';
+};
+$_entrega = [
+  'oficina'   => 'Recoge en oficina',
+  'domicilio' => 'A domicilio',
+][$pedido['tipo_entrega'] ?? ''] ?? ucfirst((string)($pedido['tipo_entrega'] ?? ''));
+?>
+<div class="pedido-modal-wrap pd" data-pedido-id="<?= htmlspecialchars($pedido['id'] ?? '') ?>">
 
-  <!-- HEADER -->
-  <div class="modal-header">
-    <div class="mh-top">
-      <div class="mh-id">
-        <h2 id="pedidoModalTitle">Pedido <span>#<?= htmlspecialchars($pedido['id'] ?? '') ?></span></h2>
-        <span class="status-tag status-<?= htmlspecialchars($estadoSafe) ?> js-modal-status">
-          <?= ucfirst(str_replace('_',' ', htmlspecialchars($estadoSafe))) ?>
-        </span>
-      </div>
-      <?php if ($_fechaFmt): ?>
-        <p class="mh-date"><?= htmlspecialchars($_fechaFmt) ?></p>
-      <?php endif; ?>
+  <!-- CABECERA -->
+  <div class="pd-head">
+    <p class="pd-meta">#<?= htmlspecialchars($pedido['id'] ?? '') ?><?= $_fechaFmt ? ' · ' . htmlspecialchars($_fechaFmt) : '' ?></p>
+    <h2 id="pedidoModalTitle" class="pd-nombre"><?= htmlspecialchars($nombreCompleto ?: 'Pedido #' . ($pedido['id'] ?? '')) ?></h2>
+    <div class="pd-resumen">
+      <span class="status-tag status-<?= htmlspecialchars($estadoSafe) ?> js-modal-status"><?= ucfirst(str_replace('_',' ', htmlspecialchars($estadoSafe))) ?></span>
+      <strong class="pd-total">$<?= number_format($precioTotal,0,',','.') ?></strong>
     </div>
-    <div class="mh-actions">
-      <button type="button" class="mh-nav-btn js-prev-pedido"><i class="fas fa-chevron-left"></i> Anterior</button>
+    <div class="pd-nav">
+      <button type="button" class="mh-nav-btn js-prev-pedido"><i class="fas fa-chevron-left" aria-hidden="true"></i> Anterior</button>
       <span class="js-pedido-pager mh-pager"></span>
-      <button type="button" class="mh-nav-btn js-next-pedido">Siguiente <i class="fas fa-chevron-right"></i></button>
-      <?php if ($telLimpio !== ''): ?>
-      <!-- Celular: llamar de un toque (en el PC no se muestra) -->
-      <a class="mh-tel-btn" href="tel:+<?= htmlspecialchars($telLimpio) ?>" aria-label="Llamar a <?= htmlspecialchars($nombreCompleto) ?>"><i class="fas fa-phone" aria-hidden="true"></i> Llamar</a>
-      <button type="button" class="mh-wa-btn js-wa-open"
-              data-telefono="<?= htmlspecialchars($telRaw) ?>"
-              data-nombre="<?= htmlspecialchars($pedido['nombre'] ?? '') ?>"
-              data-apellidos="<?= htmlspecialchars($pedido['apellidos'] ?? '') ?>"
-              data-producto="<?= htmlspecialchars($pedido['producto_nombre'] ?? '') ?>"
-              data-cantidad="<?= htmlspecialchars((string)$cantidadTotal) ?>"
-              data-precio="<?= htmlspecialchars('$'.number_format($precioTotal,0,',','.')) ?>"
-              data-municipio="<?= htmlspecialchars($pedido['municipio'] ?? '') ?>"
-              data-departamento="<?= htmlspecialchars($pedido['departamento'] ?? '') ?>"
-              data-estado="<?= htmlspecialchars($estadoSafe) ?>"
-              data-tipo-entrega="<?= htmlspecialchars($pedido['tipo_entrega'] ?? '') ?>"
-              data-riesgo="<?= !empty($riesgo) ? htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo)) : '' ?>">
-        <i class="fab fa-whatsapp"></i> WhatsApp
-      </button>
-      <?php endif; ?>
+      <button type="button" class="mh-nav-btn js-next-pedido">Siguiente <i class="fas fa-chevron-right" aria-hidden="true"></i></button>
     </div>
   </div>
 
-  <!-- BODY -->
-  <div class="pedido-modal-scroll">
+  <?php if ($telLimpio !== ''): ?>
+  <div class="pd-acciones">
+    <button type="button" class="pd-accion pd-accion--wa js-wa-open"
+            data-telefono="<?= htmlspecialchars($telRaw) ?>"
+            data-nombre="<?= htmlspecialchars($pedido['nombre'] ?? '') ?>"
+            data-apellidos="<?= htmlspecialchars($pedido['apellidos'] ?? '') ?>"
+            data-producto="<?= htmlspecialchars($pedido['producto_nombre'] ?? '') ?>"
+            data-cantidad="<?= htmlspecialchars((string)$cantidadTotal) ?>"
+            data-precio="<?= htmlspecialchars('$'.number_format($precioTotal,0,',','.')) ?>"
+            data-municipio="<?= htmlspecialchars($pedido['municipio'] ?? '') ?>"
+            data-departamento="<?= htmlspecialchars($pedido['departamento'] ?? '') ?>"
+            data-estado="<?= htmlspecialchars($estadoSafe) ?>"
+            data-tipo-entrega="<?= htmlspecialchars($pedido['tipo_entrega'] ?? '') ?>"
+            data-riesgo="<?= !empty($riesgo) ? htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo)) : '' ?>">
+      <i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp
+    </button>
+    <a class="pd-accion pd-accion--tel" href="tel:+<?= htmlspecialchars($telLimpio) ?>" aria-label="Llamar a <?= htmlspecialchars($nombreCompleto) ?>"><i class="fas fa-phone" aria-hidden="true"></i> Llamar</a>
+  </div>
+  <?php endif; ?>
+
+  <!-- CUERPO -->
+  <div class="pedido-modal-scroll pd-cuerpo">
 
     <?php $riesgo = $riesgo ?? null; if ($riesgo): ?>
-    <div class="admin-alert-error" role="alert" style="margin:var(--sp-4) var(--sp-5) 0;">
+    <div class="admin-alert-error" role="alert">
       <div class="admin-alert-title"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Cliente con devolución anterior</div>
       <?= htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo)) ?>.
       Confírmalo por WhatsApp antes de despachar: si se devuelve, el flete de regreso lo pagas tú.
     </div>
     <?php endif; ?>
 
-    <!-- ESTADO Y PRODUCTO -->
-    <div class="modal-section">
-      <p class="modal-section__head">Estado y producto</p>
-      <div class="mii-grid">
+    <!-- ESTADO: pasos que se guardan al tocar -->
+    <section class="pd-sec" aria-labelledby="pdEstado<?= (int)$pedido['id'] ?>">
+      <h3 class="pd-sec__titulo" id="pdEstado<?= (int)$pedido['id'] ?>">¿En qué va? · se guarda al tocar</h3>
+      <div class="pd-card pd-card--pasos">
+        <ol class="pd-pasos">
+          <?php $i = 0; foreach ($_pasos as $val => $txt):
+            $clase = ($_idxEstado === false) ? '' : ($i < $_idxEstado ? ' is-hecho' : ($i === $_idxEstado ? ' is-actual' : '')); ?>
+          <li class="pd-paso<?= $clase ?>">
+            <button type="button" class="pd-paso__btn js-pd-paso" data-estado="<?= $val ?>" aria-pressed="<?= $i === $_idxEstado ? 'true' : 'false' ?>">
+              <span class="pd-paso__punto" aria-hidden="true"></span><?= $txt ?>
+            </button>
+          </li>
+          <?php $i++; endforeach; ?>
+        </ol>
+        <button type="button" class="pd-cancelar js-pd-paso<?= $estadoSafe === 'cancelado' ? ' is-actual' : '' ?>" data-estado="cancelado" aria-pressed="<?= $estadoSafe === 'cancelado' ? 'true' : 'false' ?>">
+          <?= $estadoSafe === 'cancelado' ? 'Pedido cancelado · toca un paso para reactivarlo' : 'Cancelar pedido' ?>
+        </button>
 
-        <!-- Cambiar estado — full width -->
-        <div class="mii mii--full">
-          <div class="mii__icon"><i class="fas fa-tag"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Cambiar estado</span>
-            <form action="<?= BASE_URL ?>/AdminPedidos/cambiarEstado" method="POST"
-                  class="status-form js-estado-form mif-form">
-              <?= csrf_field() ?>
-              <input type="hidden" name="id"   value="<?= htmlspecialchars($pedido['id'] ?? '') ?>">
-              <input type="hidden" name="ajax" value="1">
-              <select name="estado" class="form-select-sm">
-                <?php foreach ($estadosPosibles as $est): ?>
-                  <option value="<?= htmlspecialchars($est) ?>" <?= $estadoSafe===$est?'selected':'' ?>>
-                    <?= ucfirst(str_replace('_',' ', htmlspecialchars($est))) ?>
-                  </option>
-                <?php endforeach; ?>
-              </select>
-              <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado" aria-label="Guardar estado"><i class="fas fa-check" aria-hidden="true"></i><span class="btn-save-status__txt">Guardar estado</span></button>
-            </form>
-          </div>
+        <!-- El formulario de siempre: los pasos lo llenan y lo envían -->
+        <form action="<?= BASE_URL ?>/AdminPedidos/cambiarEstado" method="POST" class="status-form js-estado-form pd-form-estado" hidden>
+          <?= csrf_field() ?>
+          <input type="hidden" name="id"   value="<?= htmlspecialchars($pedido['id'] ?? '') ?>">
+          <input type="hidden" name="ajax" value="1">
+          <select name="estado" class="pd-select-estado" aria-label="Estado del pedido">
+            <?php foreach ($estadosPosibles as $est): ?>
+              <option value="<?= htmlspecialchars($est) ?>" <?= $estadoSafe===$est?'selected':'' ?>><?= ucfirst(str_replace('_',' ', htmlspecialchars($est))) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <button type="submit">Guardar estado</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- CLIENTE Y ENTREGA: cada dato se copia aparte -->
+    <section class="pd-sec" aria-labelledby="pdCliente<?= (int)$pedido['id'] ?>">
+      <h3 class="pd-sec__titulo" id="pdCliente<?= (int)$pedido['id'] ?>">Cliente · cada dato se copia aparte</h3>
+      <div class="pd-card">
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Nombre</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['nombre'] ?? '-') ?></span></div>
+          <?= $_copiar((string)($pedido['nombre'] ?? ''), 'nombre') ?>
         </div>
-
-        <!-- Producto -->
-        <div class="mii">
-          <div class="mii__icon"><i class="fas fa-shopping-bag"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Producto</span>
-            <span class="mii__value">
-              <?= htmlspecialchars($pedido['producto_nombre'] ?? '-') ?>
-              <?php /* En el celular cantidad y color van aquí, en la misma línea (ver .mii--solo-pc) */ ?>
-              <span class="mii__extra">· <?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?><?= !empty($pedido['color']) ? ' · ' . htmlspecialchars($pedido['color']) : '' ?></span>
-              <button class="mii__copy js-copy" data-copy="<?= htmlspecialchars($pedido['producto_nombre'] ?? '') ?>" title="Copiar"><i class="fas fa-copy"></i></button>
-            </span>
-          </div>
-        </div>
-
-        <!-- Cantidad -->
-        <div class="mii mii--solo-pc">
-          <div class="mii__icon"><i class="fas fa-layer-group"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Cantidad</span>
-            <span class="mii__value"><?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?></span>
-          </div>
-        </div>
-
-        <?php if (!empty($pedido['color'])): ?>
-        <div class="mii mii--solo-pc">
-          <div class="mii__icon"><i class="fas fa-palette"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Color</span>
-            <span class="mii__value js-color-valor"><?= htmlspecialchars($pedido['color']) ?></span>
-          </div>
+        <?php if (trim((string)($pedido['apellidos'] ?? '')) !== ''): ?>
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Apellido</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['apellidos']) ?></span></div>
+          <?= $_copiar((string)$pedido['apellidos'], 'apellido') ?>
         </div>
         <?php endif; ?>
+        <div class="pd-fila phone-edit-wrap">
+          <div class="pd-fila__txt">
+            <span class="pd-fila__lb">Teléfono</span>
+            <span class="pd-fila__vl phone-display"><?= htmlspecialchars($telRaw ?: '-') ?></span>
+            <form class="phone-edit-form" style="display:none">
+              <?= csrf_field() ?>
+              <input type="hidden" name="id" value="<?= (int)($pedido['id']??0) ?>">
+              <input type="tel" name="telefono" value="<?= htmlspecialchars($pedido['telefono']??'') ?>" class="phone-edit-input" placeholder="3001234567" aria-label="Teléfono nuevo">
+              <button type="submit" class="btn-save-inline">Guardar</button>
+              <button type="button" class="btn-cancel-inline" aria-label="Cancelar">×</button>
+            </form>
+          </div>
+          <button type="button" class="pd-copiar btn-edit-field" aria-label="Editar teléfono" title="Editar"><i class="fas fa-pencil-alt" aria-hidden="true"></i></button>
+          <?= $_copiar((string)$telRaw, 'teléfono') ?>
+        </div>
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Municipio</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['municipio'] ?? '-') ?></span></div>
+          <?= $_copiar((string)($pedido['municipio'] ?? ''), 'municipio') ?>
+        </div>
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Departamento</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['departamento'] ?? '-') ?></span></div>
+          <?= $_copiar((string)($pedido['departamento'] ?? ''), 'departamento') ?>
+        </div>
+        <?php if ($_entrega !== ''): ?>
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Entrega</span><span class="pd-fila__vl"><?= htmlspecialchars($_entrega) ?></span></div>
+        </div>
+        <?php endif; ?>
+        <?php if (!empty($pedido['direccion'])): ?>
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Dirección</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['direccion']) ?></span></div>
+          <?= $_copiar((string)$pedido['direccion'], 'dirección') ?>
+        </div>
+        <?php endif; ?>
+        <?php if (!empty($pedido['nota_entrega'])): ?>
+        <div class="pd-fila">
+          <div class="pd-fila__txt"><span class="pd-fila__lb">Nota para el mensajero</span><span class="pd-fila__vl"><?= htmlspecialchars($pedido['nota_entrega']) ?></span></div>
+          <?= $_copiar((string)$pedido['nota_entrega'], 'nota para el mensajero') ?>
+        </div>
+        <?php endif; ?>
+      </div>
+    </section>
 
+    <!-- PRODUCTO -->
+    <section class="pd-sec" aria-labelledby="pdProd<?= (int)$pedido['id'] ?>">
+      <h3 class="pd-sec__titulo" id="pdProd<?= (int)$pedido['id'] ?>">Producto</h3>
+      <div class="pd-card">
+        <div class="pd-fila">
+          <div class="pd-fila__txt">
+            <span class="pd-fila__vl"><?= htmlspecialchars($pedido['producto_nombre'] ?? 'Producto') ?></span>
+            <span class="pd-fila__lb mii__extra"><?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?><?= !empty($pedido['color']) ? ' · ' . htmlspecialchars($pedido['color']) : '' ?></span>
+          </div>
+          <?= $_copiar((string)($pedido['producto_nombre'] ?? ''), 'producto') ?>
+        </div>
         <?php
           // «Cambiar color»: misma cantidad, otros colores; solo sin orden en Dropi.
           $coloresProd = (new ProductoColor())->obtenerActivosPorProducto((int)($pedido['producto_id'] ?? 0));
@@ -159,7 +212,7 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
           foreach ((new PedidoColor())->obtenerPorPedido((int)($pedido['id'] ?? 0)) as $_c) $coloresPed[$_c['color']] = (int)$_c['cantidad'];
         ?>
         <?php if (count($coloresProd) > 1 && empty($pedido['dropi_order_id'])): ?>
-        <details class="mii-colores">
+        <details class="mii-colores pd-colores">
           <summary><i class="fas fa-palette" aria-hidden="true"></i> Cambiar color</summary>
           <form class="js-colores-form mii-colores__form" data-total="<?= (int)$cantidadTotal ?>">
             <input type="hidden" name="id" value="<?= (int)$pedido['id'] ?>">
@@ -176,112 +229,12 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
           </form>
         </details>
         <?php endif; ?>
-
+        <div class="pd-fila">
+          <div class="pd-fila__txt pd-fila__txt--linea"><span class="pd-fila__lb">Total cobrado</span><span class="pd-fila__vl">$<?= number_format($precioTotal,0,',','.') ?></span></div>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <!-- CLIENTE -->
-    <div class="modal-section">
-      <p class="modal-section__head">Cliente</p>
-      <div class="mii-grid">
-
-        <div class="mii">
-          <div class="mii__icon"><i class="fas fa-user"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Nombre</span>
-            <span class="mii__value">
-              <?= htmlspecialchars($nombreCompleto) ?>
-              <button class="mii__copy js-copy" data-copy="<?= htmlspecialchars($nombreCompleto) ?>" title="Copiar"><i class="fas fa-copy"></i></button>
-            </span>
-          </div>
-        </div>
-
-        <div class="mii">
-          <div class="mii__icon"><i class="fas fa-phone"></i></div>
-          <div class="mii__body phone-edit-wrap">
-            <span class="mii__label">Teléfono</span>
-            <span class="mii__value">
-              <span class="phone-display"><?= htmlspecialchars($telRaw ?: '-') ?></span>
-              <button class="mii__copy js-copy" data-copy="<?= htmlspecialchars($telRaw) ?>" title="Copiar"><i class="fas fa-copy"></i></button>
-              <button type="button" class="btn-edit-field" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-            </span>
-            <form class="phone-edit-form" style="display:none">
-              <?= csrf_field() ?>
-              <input type="hidden" name="id" value="<?= (int)($pedido['id']??0) ?>">
-              <input type="tel" name="telefono" value="<?= htmlspecialchars($pedido['telefono']??'') ?>"
-                     class="phone-edit-input" placeholder="3001234567">
-              <button type="submit"  class="btn-save-inline">Guardar</button>
-              <button type="button"  class="btn-cancel-inline">×</button>
-            </form>
-          </div>
-        </div>
-
-        <div class="mii">
-          <div class="mii__icon"><i class="fas fa-map-marker-alt"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Municipio</span>
-            <span class="mii__value">
-              <?= htmlspecialchars($pedido['municipio'] ?? '-') ?>
-              <?php if (!empty($pedido['municipio'])): ?>
-              <button class="mii__copy js-copy" data-copy="<?= htmlspecialchars($ubicacionTexto) ?>" title="Copiar ciudad, depto"><i class="fas fa-copy"></i></button>
-              <?php endif; ?>
-            </span>
-          </div>
-        </div>
-
-        <div class="mii">
-          <div class="mii__icon"><i class="fas fa-map"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Departamento</span>
-            <span class="mii__value"><?= htmlspecialchars($pedido['departamento'] ?? '-') ?></span>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- ENVÍO -->
-    <?php if (!empty($pedido['tipo_entrega']) || !empty($pedido['direccion']) || !empty($pedido['nota_entrega'])): ?>
-    <div class="modal-section">
-      <p class="modal-section__head">Envío</p>
-      <div class="mii-grid">
-
-        <?php if (!empty($pedido['tipo_entrega'])): ?>
-        <div class="mii">
-          <div class="mii__icon"><i class="fas fa-truck"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Tipo entrega</span>
-            <span class="mii__value"><?= ucfirst(htmlspecialchars($pedido['tipo_entrega'])) ?></span>
-          </div>
-        </div>
-        <?php endif; ?>
-
-        <?php if (!empty($pedido['direccion'])): ?>
-        <div class="mii mii--full">
-          <div class="mii__icon"><i class="fas fa-location-dot"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Dirección</span>
-            <span class="mii__value">
-              <?= htmlspecialchars($pedido['direccion']) ?>
-              <button class="mii__copy js-copy" data-copy="<?= htmlspecialchars($pedido['direccion']) ?>" title="Copiar"><i class="fas fa-copy"></i></button>
-            </span>
-          </div>
-        </div>
-        <?php endif; ?>
-
-        <?php if (!empty($pedido['nota_entrega'])): ?>
-        <div class="mii mii--full">
-          <div class="mii__icon"><i class="fas fa-note-sticky"></i></div>
-          <div class="mii__body">
-            <span class="mii__label">Nota mensajero</span>
-            <span class="mii__value"><?= htmlspecialchars($pedido['nota_entrega']) ?></span>
-          </div>
-        </div>
-        <?php endif; ?>
-
-      </div>
-    </div>
-    <?php endif; ?>
 
     <!-- ENVÍO EN DROPI: transportadora y oficina elegidas a mano -->
     <?php
@@ -290,9 +243,15 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
       $_transElegida = trim((string)($pedido['dropi_transportadora'] ?? ''));
       $_ofiElegida = trim((string)($pedido['dropi_oficina'] ?? ''));
     ?>
-    <?php if ($_prodDropi > 0 && empty($pedido['dropi_order_id'])): ?>
-    <div class="modal-section">
-      <p class="modal-section__head">Envío en Dropi</p>
+    <?php if ($_prodDropi > 0 && empty($pedido['dropi_order_id'])):
+      // Plegado; se abre solo si falta escoger la oficina y el pedido aún no sale.
+      $_abrirDropi = $_esOficina && $_ofiElegida === '' && in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true); ?>
+    <details class="pd-card pd-dropi"<?= $_abrirDropi ? ' open' : '' ?>>
+      <summary class="pd-dropi__resumen">
+        <span class="pd-dropi__titulo">Envío en Dropi</span>
+        <span class="pd-fila__lb"><?= $_transElegida !== '' ? htmlspecialchars($_transElegida) : 'Automática' ?></span>
+        <i class="fas fa-chevron-down pd-dropi__chev" aria-hidden="true"></i>
+      </summary>
       <form class="js-envio-dropi envio-dropi" data-id="<?= (int)$pedido['id'] ?>" data-oficina="<?= $_esOficina ? '1' : '0' ?>"
             data-cotizar="<?= in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true) ? '1' : '0' ?>">
         <div class="envio-dropi__fila">
@@ -324,10 +283,10 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
         </div>
         <div class="js-env-enviar" data-dropi-badge></div>
       </form>
-    </div>
+    </details>
     <?php elseif (!empty($pedido['dropi_order_id']) && ($_transElegida !== '' || $_ofiElegida !== '')): ?>
-    <div class="modal-section">
-      <p class="modal-section__head">Envío en Dropi</p>
+    <div class="pd-card pd-dropi pd-dropi--fijo">
+      <p class="pd-dropi__titulo">Envío en Dropi</p>
       <p class="envio-dropi__resumen">
         <?= $_transElegida !== '' ? 'Va por ' . htmlspecialchars($_transElegida) : 'Transportadora automática' ?>
         <?= $_ofiElegida !== '' ? ' · oficina ' . htmlspecialchars($_ofiElegida) : '' ?>
@@ -336,7 +295,7 @@ $ubicacionTexto   = trim(($pedido['municipio']??'').', '.($pedido['departamento'
     <?php endif; ?>
 
     <!-- FINANCIERO -->
-    <div class="modal-finance-strip">
+    <div class="modal-finance-strip pd-solo-pc">
       <div class="modal-finance-kpi">
         <span class="modal-finance-kpi__label">Total cobrado</span>
         <strong class="modal-finance-kpi__value">$<?= number_format($precioTotal,0,',','.') ?></strong>

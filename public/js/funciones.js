@@ -1377,6 +1377,89 @@
     sel.form.requestSubmit();
   });
 
+  // ── Detalle del pedido: los pasos de «¿En qué va?» guardan al tocar, con «Deshacer» ──
+  const ORDEN_PASOS = ['nuevo', 'contactado', 'confirmado', 'enviado', 'en_oficina', 'entregado'];
+  const ETIQUETA_ESTADO = {
+    nuevo: 'Nuevo', contactado: 'Contactado', confirmado: 'Confirmado', enviado: 'Enviado',
+    en_oficina: 'En oficina', entregado: 'Entregado', cancelado: 'Cancelado',
+  };
+  function pintarPasos(wrap, estado) {
+    const idx = ORDEN_PASOS.indexOf(estado);
+    wrap.querySelectorAll('.pd-paso').forEach((li, i) => {
+      li.classList.toggle('is-hecho', idx >= 0 && i < idx);
+      li.classList.toggle('is-actual', i === idx);
+      li.querySelector('.js-pd-paso')?.setAttribute('aria-pressed', i === idx ? 'true' : 'false');
+    });
+    const cancelar = wrap.querySelector('.pd-cancelar');
+    if (cancelar) {
+      const c = estado === 'cancelado';
+      cancelar.classList.toggle('is-actual', c);
+      cancelar.setAttribute('aria-pressed', c ? 'true' : 'false');
+      cancelar.textContent = c ? 'Pedido cancelado · toca un paso para reactivarlo' : 'Cancelar pedido';
+    }
+    const tag = wrap.querySelector('.js-modal-status');
+    if (tag) {
+      tag.textContent = ETIQUETA_ESTADO[estado] || estado;
+      tag.className = `status-tag status-${estado} js-modal-status`;
+    }
+    const sel = wrap.querySelector('form.js-estado-form select[name="estado"]');
+    if (sel) sel.value = estado;
+    const wa = wrap.querySelector('.js-wa-open');
+    if (wa) wa.dataset.estado = estado; // de aquí sale la plantilla de WhatsApp
+  }
+
+  const nombreDetalle = wrap => wrap.querySelector('.pd-nombre')?.textContent.trim() || 'Pedido';
+
+  async function guardarDesdeDetalle(wrap, estado, antes, conDeshacer) {
+    const form = wrap.querySelector('form.js-estado-form');
+    if (!form) return;
+    const fila = document.querySelector(`tr[data-pedido-id="${CSS.escape(String(wrap.dataset.pedidoId || ''))}"]`);
+    const datos = new FormData(form);
+    datos.set('estado', estado);
+    datos.set('ajax', '1');
+    pintarPasos(wrap, estado); // se ve de una vez; si falla, vuelve atrás
+    wrap.classList.add('is-guardando');
+    try {
+      const { estado: final, dropi } = await guardarEstado(form, fila, datos);
+      pintarPasos(wrap, final);
+      if (!conDeshacer) {
+        avisar(`${nombreDetalle(wrap)}: volvió a ${ETIQUETA_ESTADO[final] || final}`);
+        return;
+      }
+      let texto = `${nombreDetalle(wrap)}: ahora ${ETIQUETA_ESTADO[final] || final}`;
+      if (dropi?.dropi_order_id) texto += `. Orden Dropi #${dropi.dropi_order_id}`;
+      else if (dropi?.retenido) texto += '. No se envió a Dropi: el cliente tiene pocas entregas';
+      else if (dropi?.falta_oficina) texto += '. Falta elegir la oficina para mandarlo a Dropi';
+      else if (dropi?.error) texto += '. Dropi dio error: revísalo en la lista';
+      // Desde «Confirmado» no se ofrece deshacer: la orden de Dropi ya no se echa para atrás aquí
+      const sePuede = antes && antes !== final && final !== 'confirmado';
+      avisar(texto, sePuede ? () => {
+        if (antes === 'confirmado' && !window.confirm(`¿Volver a confirmar el pedido de ${nombreDetalle(wrap)}?\n\nSi el producto viene de Dropi, se crea la orden allá.`)) return;
+        guardarDesdeDetalle(wrap, antes, final, false);
+      } : null);
+    } catch {
+      pintarPasos(wrap, antes);
+      avisar('No se pudo guardar el estado. Revisa la conexión e inténtalo otra vez.');
+    } finally {
+      wrap.classList.remove('is-guardando');
+    }
+  }
+
+  document.addEventListener('click', e => {
+    const boton = e.target.closest('.js-pd-paso');
+    if (!boton) return;
+    const wrap = boton.closest('.pedido-modal-wrap');
+    const sel = wrap?.querySelector('form.js-estado-form select[name="estado"]');
+    if (!wrap || !sel || wrap.classList.contains('is-guardando')) return;
+    const antes = sel.value;
+    const estado = boton.dataset.estado;
+    if (!estado || estado === antes) return;
+    if (estado === 'confirmado' && !window.confirm(
+      `¿Confirmar el pedido de ${nombreDetalle(wrap)}?\n\nSi el producto viene de Dropi, al confirmar se crea la orden allá, y eso no se deshace desde aquí.`
+    )) return;
+    guardarDesdeDetalle(wrap, estado, antes, true);
+  });
+
   async function deshacer(form, fila, volverA) {
     if (volverA === 'confirmado' && !confirmaConfirmado(fila)) return;
     const datos = new FormData(form);
