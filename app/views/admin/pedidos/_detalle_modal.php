@@ -121,6 +121,7 @@ $_entrega = [
         <button type="button" class="pd-cancelar js-pd-paso<?= $estadoSafe === 'cancelado' ? ' is-actual' : '' ?>" data-estado="cancelado" aria-pressed="<?= $estadoSafe === 'cancelado' ? 'true' : 'false' ?>">
           <?= $estadoSafe === 'cancelado' ? 'Pedido cancelado · toca un paso para reactivarlo' : 'Cancelar pedido' ?>
         </button>
+        <?= pedido_devuelto_html($pedido) ?>
 
         <!-- El formulario de siempre: los pasos lo llenan y lo envían -->
         <form action="<?= BASE_URL ?>/AdminPedidos/cambiarEstado" method="POST" class="status-form js-estado-form pd-form-estado" hidden>

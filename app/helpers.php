@@ -329,6 +329,13 @@ function riesgo_cliente_chip(?array $riesgo): string
         . htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo), ENT_QUOTES, 'UTF-8') . '</small>';
 }
 
+/** Los pedidos no tienen estado "devolución": si Dropi devolvió uno queda cancelado y aquí se dice por qué. */
+function pedido_devuelto_html(array $pedido): string
+{
+    if (($pedido['estado'] ?? '') !== 'cancelado' || ($pedido['dropi_estado'] ?? '') !== 'devolucion') return '';
+    return '<div class="dropi-badge"><small class="dropi-badge--error"><i class="fas fa-rotate-left" aria-hidden="true"></i> Devuelto en Dropi</small></div>';
+}
+
 /**
  * Aviso de Dropi bajo el estado del pedido: orden creada, retenido por pocas
  * entregas (con «Ya pagó: enviar a Dropi»), en duda o con error (con «Reintentar»).

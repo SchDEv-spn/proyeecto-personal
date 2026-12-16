@@ -1049,13 +1049,15 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
                     if (!j.ok) { msg.classList.add('dropi-mcp-estado__msg--error'); msg.textContent = j.error || 'No se pudo actualizar.'; return; }
                     msg.classList.add('dropi-mcp-estado__msg--ok');
                     msg.textContent = `${j.nuevas || 0} nueva(s), ${j.actualizadas} actualizada(s), ${j.iguales} sin cambios.`
-                        + (j.pendientes > 0 ? ` Faltan ${j.pendientes} por traer: vuelve a darle actualizar.` : '');
+                        + (j.pendientes > 0 ? ` Faltan ${j.pendientes} por traer: vuelve a darle actualizar.` : '')
+                        + (j.pedidos > 0 ? ` ${j.pedidos === 1 ? '1 pedido de la landing cambió' : j.pedidos + ' pedidos de la landing cambiaron'} de estado.` : '')
+                        + (j.pedidos === null ? ' No se pudo actualizar el estado de los pedidos de la landing.' : '');
                     const raros = Object.keys(j.sin_clasificar || {});
                     if (raros.length) {
                         msg.textContent += ` Estatus que no conozco (quedan "Sin clasificar"): ${raros.map(k => `${k} (${j.sin_clasificar[k]})`).join(', ')}.`;
                     }
                     if (ultima) ultima.textContent = 'actualizado justo ahora';
-                    if (j.actualizadas > 0 || j.nuevas > 0) setTimeout(() => location.reload(), 900);
+                    if (j.actualizadas > 0 || j.nuevas > 0 || j.pedidos > 0) setTimeout(() => location.reload(), j.pedidos > 0 ? 2500 : 900);
                 })
                 .catch(() => { btnMcpProbar.disabled = false; msg.classList.add('dropi-mcp-estado__msg--error'); msg.textContent = 'Error de red.'; });
         });

@@ -84,6 +84,7 @@ $_tzBogota = new DateTimeZone('America/Bogota');
                 </select>
                 <button type="submit" class="btn-save-status btn-save-status--sm" title="Guardar estado"><i class="fas fa-check"></i></button>
             </form>
+            <?= pedido_devuelto_html($p) ?>
             <div class="dropi-badge" data-dropi-badge><?= dropi_badge_html((int)($p['id'] ?? 0), $dropiOrderId, $dropiError) ?></div>
         </td>
 

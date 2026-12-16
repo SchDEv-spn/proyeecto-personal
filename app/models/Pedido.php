@@ -29,6 +29,8 @@ class Pedido extends Model
             'dropi_transportadora_id' => 'INT NULL',
             'dropi_transportadora'    => 'VARCHAR(80) NULL',
             'dropi_oficina'           => 'VARCHAR(150) NULL',
+            // Último estado que dijo Dropi de su orden (ver DropiPedidosSync).
+            'dropi_estado'            => 'VARCHAR(20) NULL',
         ];
         foreach ($cols as $col => $def) {
             try {

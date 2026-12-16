@@ -530,6 +530,9 @@ class AdminPlantillasWaController extends Controller
         $import->borrarTemporal($token);
         unset($_SESSION['dropi_import_token']);
 
+        // Los pedidos de la landing toman el estado de su orden.
+        $resultado['pedidos'] = DropiPedidosSync::ejecutarSinRomper();
+
         $this->vistaImportarDropi([
             'paso'       => 'resultado',
             'resultado'  => $resultado,

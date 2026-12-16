@@ -278,14 +278,19 @@ class DashboardDropi extends Model
             return [];
         }
     }
-    /** Pedidos de la landing que pueden corresponder a una orden de Dropi (los cancelados no: nunca se escribieron en Dropi). */
+    /**
+     * Pedidos de la landing que pueden corresponder a una orden de Dropi. Los cancelados a mano no (nunca se
+     * escribieron en Dropi); los que canceló o devolvió Dropi sí (ver DropiPedidosSync).
+     */
     private function pedidosLanding(DateTime $desde, DateTime $hasta): array
     {
         try {
+            new Pedido(); // asegura la columna dropi_estado
             $stmt = $this->db->prepare("
                 SELECT id, telefono, created_at, dropi_order_id
                 FROM pedidos
-                WHERE created_at >= :desde AND created_at < :hasta AND estado <> 'cancelado'
+                WHERE created_at >= :desde AND created_at < :hasta
+                  AND (estado <> 'cancelado' OR dropi_estado IN ('cancelado', 'devolucion'))
                 ORDER BY created_at, id
             ");
             $stmt->execute([':desde' => $desde->format('Y-m-d H:i:s'), ':hasta' => $hasta->format('Y-m-d H:i:s')]);

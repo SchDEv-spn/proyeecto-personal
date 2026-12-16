@@ -50,6 +50,9 @@ echo sprintf(
     $resultado['omitidas'],
     $resultado['pendientes']
 );
+echo $resultado['pedidos'] === null
+    ? "[dropi-mcp-sync] No se pudo actualizar el estado de los pedidos de la landing.\n"
+    : "[dropi-mcp-sync] {$resultado['pedidos']} pedido(s) de la landing cambiaron de estado.\n";
 if ($resultado['sin_clasificar']) {
     echo '[dropi-mcp-sync] Estatus sin clasificar: ' . json_encode($resultado['sin_clasificar'], JSON_UNESCAPED_UNICODE) . "\n";
 }

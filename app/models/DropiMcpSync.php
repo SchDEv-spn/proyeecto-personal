@@ -11,6 +11,8 @@
  * trae lo que el MCP no (texto de la novedad, último movimiento, costo/flete/comisión/
  * ganancia, departamento) y al subirlo completa estas órdenes sin duplicarlas.
  *
+ * De paso, los pedidos de la landing toman el estado de su orden (DropiPedidosSync).
+ *
  * Llama a Dropi directo (DropiMcpCliente), sin un modelo de lenguaje en medio: los nombres
  * y teléfonos de los clientes llegan tal cual.
  */
@@ -29,7 +31,10 @@ class DropiMcpSync
     private const MAX_NUEVAS = 30;
 
     /**
-     * @return array{ok: bool, error?: string, total?: int, nuevas?: int, actualizadas?: int, iguales?: int, omitidas?: int, pendientes?: int, sin_clasificar?: array<string,int>}
+     * Al final se pone al día el estado de los pedidos de la landing (DropiPedidosSync); 'pedidos' es cuántos
+     * cambiaron de estado, o null si eso falló (las órdenes quedan actualizadas igual).
+     *
+     * @return array{ok: bool, error?: string, total?: int, nuevas?: int, actualizadas?: int, iguales?: int, omitidas?: int, pendientes?: int, pedidos?: ?int, sin_clasificar?: array<string,int>}
      */
     public function ejecutar(?DropiMcpCliente $cliente = null): array
     {
@@ -67,6 +72,8 @@ class DropiMcpSync
             $ordenModel->registrarImportacion('cron-mcp', 'via-mcp', $total, $nuevas['creadas'], $conteo['actualizadas'], $conteo['iguales']);
         }
 
+        $pedidos = DropiPedidosSync::ejecutarSinRomper();
+
         // Sin vista previa (como la del Excel), los estatus que Seguimiento no conoce se avisan aquí: esas órdenes
         // quedan "Sin clasificar" y fuera de las listas de avisos hasta que se decida qué estado les toca.
         $sinClasificar = [];
@@ -75,7 +82,7 @@ class DropiMcpSync
             if (DropiImport::estatusSinClasificar($st)) $sinClasificar[$st] = ($sinClasificar[$st] ?? 0) + 1;
         }
 
-        return ['ok' => true, 'total' => $total, 'nuevas' => $nuevas['creadas'], 'pendientes' => $nuevas['pendientes'], 'sin_clasificar' => $sinClasificar] + $conteo;
+        return ['ok' => true, 'total' => $total, 'nuevas' => $nuevas['creadas'], 'pendientes' => $nuevas['pendientes'], 'pedidos' => $pedidos, 'sin_clasificar' => $sinClasificar] + $conteo;
     }
 
     /**

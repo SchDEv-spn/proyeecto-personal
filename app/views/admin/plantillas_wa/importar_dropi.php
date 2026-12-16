@@ -350,6 +350,17 @@
                                 No hay clientes pendientes de avisar: ya les escribiste a todos.
                             <?php endif; ?>
                         </p>
+                        <?php $pl = $resultado['pedidos'] ?? null; ?>
+                        <?php if ($pl === null): ?>
+                            <p style="margin:0 0 var(--sp-3);font-size:var(--text-sm);color:var(--red)">
+                                Las órdenes se guardaron, pero no se pudo actualizar el estado de los pedidos de la landing. Vuelve a importar; si sigue, avísame.
+                            </p>
+                        <?php elseif ($pl > 0): ?>
+                            <p style="margin:0 0 var(--sp-3);font-size:var(--text-sm);color:var(--tx)">
+                                <strong><?= $plural((int)$pl, 'pedido de la landing cambió', 'pedidos de la landing cambiaron') ?></strong> de estado.
+                                <a href="<?= BASE_URL ?>/AdminPedidos/index?vista=pedidos&amp;rango=siempre">Ver pedidos</a>
+                            </p>
+                        <?php endif; ?>
 
                         <div class="dropi-acciones">
                             <?php if ((int)($cn['por_avisar'] ?? 0) > 0): ?>
