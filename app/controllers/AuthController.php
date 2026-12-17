@@ -18,6 +18,8 @@ class AuthController extends Controller
         $this->view('auth/login', [
             'errores' => $errores,
             'old'     => $old,
+            // Viene de un aviso de pedido: la pantalla lo dice (sin nombres: aún no ha entrado nadie)
+            'vieneDeAviso' => !empty($_SESSION['volver_a_pedido']),
         ]);
     }
 
@@ -70,7 +72,16 @@ class AuthController extends Controller
         $_SESSION['usuario_nombre'] = $usuario['nombre'];
         $_SESSION['usuario_email']  = $usuario['email'];
 
-        header("Location: " . BASE_URL . "/AdminPedidos/index");
+        // Si venía de un aviso de pedido (AdminPedidosController::requireLogin), se le lleva a ese pedido
+        $destino = "/AdminPedidos/index";
+        $volver  = $_SESSION['volver_a_pedido'] ?? null;
+        unset($_SESSION['volver_a_pedido']);
+        if (is_array($volver) && (int)($volver['id'] ?? 0) > 0) {
+            $destino = "/AdminPedidos/index?vista=pedidos&rango=semana&pedido=" . (int)$volver['id']
+                     . (!empty($volver['wa']) ? "&wa=1" : "");
+        }
+
+        header("Location: " . BASE_URL . $destino);
         exit;
     }
 

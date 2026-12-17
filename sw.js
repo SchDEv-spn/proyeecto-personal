@@ -42,3 +42,55 @@ self.addEventListener('fetch', e => {
             .catch(() => caches.match(e.request))
     );
 });
+
+// ---------------------------------------------------------------------------------------------
+// Avisos de pedidos nuevos (Web Push). El servidor manda el contenido cifrado; aquí ya llega
+// descifrado: { tipo: 'pedido'|'prueba', id, titulo, cuerpo, icono, url, urlWa }.
+// Cada aviso SIEMPRE se muestra (el navegador lo exige) y no guarda nada en caché.
+// ---------------------------------------------------------------------------------------------
+const aRuta = (ruta) => new URL(ruta, self.registration.scope).href;
+
+self.addEventListener('push', e => {
+    let d = {};
+    try { d = e.data ? e.data.json() : {}; }
+    catch (_) { d = { titulo: 'Panel Admin', cuerpo: e.data ? e.data.text() : '' }; }
+
+    const esPedido = d.tipo === 'pedido' && d.id;
+    const opciones = {
+        body:  d.cuerpo || '',
+        icon:  d.icono || aRuta('public/icons/icon-192.png'),
+        badge: aRuta('public/icons/badge.png'),
+        tag:   esPedido ? 'pedido-' + d.id : 'prueba',
+        data:  { url: d.url || '', urlWa: d.urlWa || '' },
+    };
+    // Android dibuja solo el texto de los botones (sin íconos)
+    if (esPedido) opciones.actions = [
+        { action: 'abrir', title: 'Abrir pedido' },
+        { action: 'wa',    title: 'WhatsApp' },
+    ];
+    e.waitUntil(self.registration.showNotification(d.titulo || 'Panel Admin', opciones));
+});
+
+self.addEventListener('notificationclick', e => {
+    e.notification.close();
+    const dat = e.notification.data || {};
+    let destino = (e.action === 'wa' && dat.urlWa) ? dat.urlWa : (dat.url || '');
+
+    let abs;
+    try {
+        abs = new URL(destino || self.registration.scope, self.location.origin);
+        if (abs.origin !== self.location.origin) abs = new URL(self.registration.scope);
+    } catch (_) { abs = new URL(self.registration.scope); }
+
+    e.waitUntil((async () => {
+        const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const v of ventanas) {
+            if (new URL(v.url).origin !== self.location.origin) continue;
+            try {
+                await v.focus();
+                if ('navigate' in v) { await v.navigate(abs.href); return; }
+            } catch (_) { /* ventana que no se deja navegar: se abre otra */ }
+        }
+        await self.clients.openWindow(abs.href);
+    })());
+});

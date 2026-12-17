@@ -30,7 +30,7 @@ $old     = $old     ?? [];
       </div>
 
       <h1>Iniciar sesión</h1>
-      <p>Ingresa tus credenciales para acceder al panel de administración.</p>
+      <p><?= !empty($vieneDeAviso) ? 'Entra para ver el pedido.' : 'Ingresa tus credenciales para acceder al panel de administración.' ?></p>
     </header>
 
     <?= alert_error($errores ?? []) ?>

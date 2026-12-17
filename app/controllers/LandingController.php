@@ -475,6 +475,18 @@ class LandingController extends Controller
             'producto'    => $producto['nombre'] ?? '',
         ]);
 
+        // Aviso al celular del dueño (Web Push). Se manda DESPUÉS de contestarle al
+        // cliente y, si falla, solo queda en el log: jamás frena ni rompe la compra.
+        PushNotificar::pedidoNuevo([
+            'pedido_id'    => $pedidoId,
+            'nombre'       => trim($nombre . ' ' . $apellidos),
+            'municipio'    => $municipio,
+            'cantidad'     => $cantidadTotal,
+            'precio_total' => $precioTotal,
+            'producto'     => $producto['nombre'] ?? '',
+            'imagen'       => $producto['imagen_principal'] ?? '',
+        ]);
+
         // Conversions API — Lead y Purchase con el mismo eventID que el
         // navegador (order-submit.js) para que Facebook deduplique en vez de
         // contar dos veces. pixel_id puede guardarse como '' (campo del admin

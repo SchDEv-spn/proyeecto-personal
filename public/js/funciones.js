@@ -1278,6 +1278,45 @@
     document.addEventListener('touchmove', onMove, { passive: true });
     document.addEventListener('touchend', onEnd, { passive: true });
   })();
+
+  // -------- Abrir un pedido por su número. Lo usan la campana del celular y los avisos al celular:
+  // ?pedido=ID abre ese pedido al cargar la página y &wa=1 además abre el mensaje de WhatsApp (el de
+  // «Recibimos tu pedido», que sale de la plantilla del estado en que está el pedido).
+  const abrirPedidoPorId = async (id, conWa) => {
+    id = String(id || '').replace(/\D/g, '');
+    if (!id) return;
+    openModal();
+    modalBody.innerHTML = LOADING_HTML;
+    try {
+      const res = await fetch(`${window.BASE_URL || ''}/AdminPedidos/detalle?id=${encodeURIComponent(id)}&partial=1`, {
+        headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin', redirect: 'manual',
+      });
+      // Si el pedido ya no existe (o la sesión terminó) el servidor redirige: eso no es un detalle
+      if (!res.ok || res.type === 'opaqueredirect') throw new Error('no');
+      modalBody.innerHTML = await res.text();
+      initModalWidgets(modalBody);
+      updatePager();
+      const scroller = modalBody.querySelector('.pedido-modal-scroll');
+      if (scroller) scroller.scrollTop = 0;
+      if (window.NotifCampana) window.NotifCampana.marcarVisto(id);
+      if (conWa) modalBody.querySelector('.js-wa-open')?.click();
+    } catch {
+      modalBody.innerHTML = '<div class="modal-loading"><p>No pudimos abrir ese pedido.</p><p style="margin:0;font-size:12px;opacity:.7">Puede que ya no exista o que tu sesión haya terminado.</p></div>';
+    }
+  };
+  window.abrirPedidoEnHoja = (id) => abrirPedidoPorId(id, false);
+
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('pedido')) {
+      // Se quita de la dirección para que recargar la página no vuelva a abrirlo
+      const u = new URL(window.location.href);
+      u.searchParams.delete('pedido');
+      u.searchParams.delete('wa');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+      abrirPedidoPorId(q.get('pedido'), q.get('wa') === '1');
+    }
+  } catch { /* sin historial: no se abre solo */ }
 })();
 // =========================
 // PEDIDOS: cambiar el estado desde la tabla, sin recargar
@@ -2087,14 +2126,18 @@
 })();
 
 // =========================
-// PEDIDOS: Campana de notificaciones (estilo Facebook)
+// PEDIDOS: Campana de notificaciones
+// PC: el desplegable de siempre. Celular (< 992 px, con la barra de abajo): la campana abre una hoja
+// que sube desde abajo con «Sin ver» y «Antes» y, arriba, el lugar donde se activan los avisos al
+// celular (Web Push; los manda el servidor aunque el panel esté cerrado, ver sw.js y WebPush.php).
+// La lista sale de AdminNotificaciones/lista; lo «visto» se guarda en este celular (localStorage).
 // =========================
 (() => {
-  const POLL_MS      = 30_000;
-  const ENDPOINT     = (window.BASE_URL||'')+'/AdminPedidos/contadores';
-  const PEDIDOS_URL  = (window.BASE_URL||'')+'/AdminPedidos/index';
+  const BASE      = window.BASE_URL || '';
+  const POLL_MS   = 30_000;
+  const URL_LISTA = BASE + '/AdminNotificaciones/lista';
 
-  // ---- Elementos del DOM
+  // ---- Elementos del DOM (desplegable del PC)
   const bellBtn  = document.getElementById('notifBell');
   const badge    = document.getElementById('notifBadge');
   const dropdown = document.getElementById('notifDropdown');
@@ -2103,17 +2146,30 @@
 
   if (!bellBtn || !badge || !dropdown || !list) return;
 
-  // ---- Estado
-  const isOnPedidosPage = !!document.getElementById('contenedorPedidos');
+  // ---- Elementos de la hoja del celular
+  const $ = (id) => document.getElementById(id);
+  const hoja      = $('avHoja');
+  const ajustes   = $('avAjustes');
 
-  // -1 = aún no inicializado. El primer poll establece la base sin disparar alertas.
-  let lastKnownCount = -1;
+  // ---- Utilidades
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  let notifications = [];   // { id, name, product, location, time, cardEl }
-  let panelOpen     = false;
-  let unreadCount   = 0;    // notifs added since panel was last opened
+  /* Celular = el modo «app»: hay barra de abajo y la pantalla es angosta. */
+  const movil = () => window.matchMedia('(max-width: 991px)').matches && !!document.querySelector('.bottom-nav');
 
-  // IDs marcados como vistos — persiste en localStorage para no re-aparecer
+  const hace = (seg) => {
+    if (seg < 60)        return 'ahora';
+    if (seg < 3600)      return 'hace ' + Math.floor(seg / 60) + ' min';
+    if (seg < 86400)     return 'hace ' + Math.floor(seg / 3600) + ' h';
+    if (seg < 2 * 86400) return 'ayer';
+    return 'hace ' + Math.floor(seg / 86400) + ' días';
+  };
+  const detalle = (i) => (i.producto ? i.producto + ' ×' + (i.cantidad || 1) : 'Pedido') + (i.municipio ? ' · ' + i.municipio : '');
+  const pedidoUrl = (id) => BASE + '/AdminPedidos/index?vista=pedidos&rango=semana&pedido=' + encodeURIComponent(id);
+
+  // ---- «Visto»: por celular, en localStorage. La primera vez en un aparato todo lo que ya existe cuenta como
+  //      visto (si no, el primer día saldrían como «sin ver» los pedidos de semanas atrás).
   const SEEN_KEY   = 'tienda_notif_seen';
   const getSeenIds = () => {
     try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); }
@@ -2124,62 +2180,72 @@
     ids.forEach(id => s.add(String(id)));
     try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-500))); } catch {}
   };
+  const primeraVez = () => { try { return localStorage.getItem(SEEN_KEY) === null; } catch { return false; } };
 
-  // ---- Badge (solo cuenta los no vistos desde la última apertura del panel)
+  // ---- Estado
+  const EDAD_MAX_SEG = 3 * 86400;     // un pedido nuevo de hace más de 3 días ya no es «sin ver»
+  let items   = [];                   // últimos pedidos (del servidor)
+  let sinVer  = [];
+  let antes   = [];
+  let panelOpen = false;
+  let cargado = false;
+
+  const calcular = () => {
+    const vistos = getSeenIds();
+    sinVer = items.filter(i => i.estado === 'nuevo' && !vistos.has(String(i.id)) && i.hace_seg <= EDAD_MAX_SEG);
+    antes  = items.filter(i => sinVer.indexOf(i) < 0);
+  };
+
+  // ---- Badge: cuántos pedidos sin ver
   const updateBadge = () => {
-    badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
-    badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+    const n = sinVer.length;
+    badge.textContent = n > 9 ? '9+' : String(n);
+    badge.style.display = n > 0 ? 'flex' : 'none';
   };
 
-  // ---- Extrae datos legibles de una tarjeta DOM
-  const extractData = (card) => {
-    const secs    = card.querySelectorAll('.card-section');
-    const client  = secs[0];
-    const product = secs[1];
-    return {
-      id:       String(card.dataset.pedidoId || ''),
-      name:     client?.querySelector('strong')?.textContent?.trim()          || 'Cliente',
-      location: client?.querySelector('small')?.textContent?.trim()           || '',
-      product:  product?.querySelector('.card-value')?.childNodes[0]?.textContent?.trim() || '',
-      time:     card.querySelector('.time-badge')?.textContent?.replace(/\s+/g,' ').trim() || 'ahora',
-    };
+  // ---- Abrir un pedido (en la hoja del detalle si ya estamos en Pedidos; si no, yendo a Pedidos)
+  const abrirPedido = (id) => {
+    if (typeof window.abrirPedidoEnHoja === 'function') window.abrirPedidoEnHoja(id);
+    else window.location.href = pedidoUrl(id);
   };
 
-  // ---- Renderiza la lista del panel
+  // =========================================================
+  // PC: desplegable
+  // =========================================================
   const renderList = () => {
-    if (!notifications.length) {
+    if (!sinVer.length) {
       list.innerHTML = '<li class="notif-item-empty">Sin notificaciones nuevas.</li>';
       return;
     }
     list.innerHTML = '';
-    notifications.forEach(notif => {
+    sinVer.forEach(n => {
       const li = document.createElement('li');
       li.className = 'notif-item';
-      li.dataset.nid = notif.id;
+      li.dataset.nid = n.id;
       li.innerHTML = `
         <div class="notif-item-icon"><i class="fas fa-shopping-bag"></i></div>
         <div class="notif-item-body">
-          <strong class="notif-item-name">${notif.name}</strong>
-          <span class="notif-item-product">${notif.product || 'Pedido nuevo'}</span>
-          <span class="notif-item-meta">${notif.location}${notif.time ? ' · ' + notif.time : ''}</span>
+          <strong class="notif-item-name">${esc(n.nombre || 'Cliente')}</strong>
+          <span class="notif-item-product">${esc(n.producto || 'Pedido nuevo')}</span>
+          <span class="notif-item-meta">${esc(n.municipio)}${n.municipio ? ' · ' : ''}${esc(hace(n.hace_seg))}</span>
         </div>
         <div class="notif-item-dot"></div>
       `;
-      li.addEventListener('click', () => handleItemClick(notif));
+      li.addEventListener('click', () => {
+        closePanel();
+        markSeen(n.id);
+        calcular(); render();
+        abrirPedido(n.id);
+      });
       list.appendChild(li);
     });
   };
 
-  // ---- Panel open / close
   const openPanel = () => {
     panelOpen = true;
     dropdown.hidden = false;
     dropdown.setAttribute('aria-hidden', 'false');
     bellBtn.setAttribute('aria-expanded', 'true');
-    // Marcar todos como vistos al abrir: badge → 0, persiste en localStorage
-    markSeen(...notifications.map(n => n.id));
-    unreadCount = 0;
-    updateBadge();
     renderList();
   };
 
@@ -2190,177 +2256,383 @@
     bellBtn.setAttribute('aria-expanded', 'false');
   };
 
-  bellBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    if (panelOpen) closePanel(); else openPanel();
-  });
-
   document.addEventListener('click', e => {
     if (!panelOpen) return;
     if (!document.getElementById('notifWrap')?.contains(e.target)) closePanel();
   });
 
-  window.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && panelOpen) closePanel();
-  });
-
   clearBtn?.addEventListener('click', () => {
-    markSeen(...notifications.map(n => n.id));
-    notifications = [];
-    unreadCount   = 0;
-    updateBadge();
-    renderList();
+    markSeen(...sinVer.map(n => n.id));
+    calcular(); render();
     closePanel();
   });
 
-  // ---- Inyectar / resaltar tarjeta en el listado
-  const injectCard = (card) => {
-    const container = document.getElementById('contenedorPedidos');
-    if (!container) return;
-    card.classList.add('is-new-arrival');
-    const emptyEl = container.querySelector('.cards-empty');
-    if (emptyEl) emptyEl.style.display = 'none';
-    container.prepend(card);
-    markSeen(card.dataset.pedidoId);   // evitar que el mismo ID vuelva a disparar
-    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+  // =========================================================
+  // Celular: hoja de la campana
+  // =========================================================
+  const filaHtml = (i, nuevo) => `
+    <a class="av-item ${nuevo ? 'av-item--nuevo' : 'av-item--antes'}" href="${esc(pedidoUrl(i.id))}" data-id="${esc(i.id)}">
+      <span class="av-item__ico" aria-hidden="true"><i class="fas fa-box"></i></span>
+      <span class="av-item__cuerpo">
+        <span class="av-item__fila">
+          <span class="av-item__nombre">${esc(i.nombre || 'Cliente')}</span>
+          <span class="av-item__hace">${esc(hace(i.hace_seg))}</span>
+        </span>
+        <span class="av-item__fila2">
+          <span class="av-item__detalle">${esc(detalle(i))}</span>
+          ${nuevo ? '<span class="av-item__punto" role="img" aria-label="Sin ver"></span>' : ''}
+        </span>
+      </span>
+    </a>`;
+
+  const renderHoja = () => {
+    if (!hoja) return;
+    const alDia = sinVer.length === 0;
+    $('avSub').textContent = !cargado ? '\u00a0' : (alDia ? 'Todo al día' : sinVer.length + ' sin ver');
+    $('avSinVerBloque').hidden = alDia;
+    $('avListaSinVer').innerHTML = sinVer.map(i => filaHtml(i, true)).join('');
+    $('avTodo').hidden = !(cargado && alDia);
+    $('avAntesBloque').hidden = antes.length === 0;
+    $('avListaAntes').innerHTML = antes.map(i => filaHtml(i, false)).join('');
+    $('avMarcarBtn').hidden = alDia;
+    $('avVerTodosBtn').hidden = !alDia;
   };
 
-  const highlightCard = (card) => {
-    card.classList.remove('is-new-arrival');
-    void card.offsetWidth;
-    card.classList.add('is-new-arrival');
-    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+  const render = () => { updateBadge(); renderHoja(); if (panelOpen) renderList(); };
+
+  // ---- Abrir / cerrar con el botón «atrás» del celular (misma idea que la hoja «Más»)
+  const pila = [];
+  let retrocesosPropios = 0;   // history.back() que pedimos nosotros: su popstate no debe cerrar otra hoja
+  const abrirH = (el, nombre) => {
+    if (!el || pila.indexOf(nombre) >= 0) return;
+    pila.push(nombre);
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    document.documentElement.classList.add('mas-abierta');
+    try { history.pushState({ av: nombre }, ''); } catch {}
+    el.querySelector('.mas-sheet__cerrar')?.focus({ preventScroll: true });
   };
-
-  // ---- Click en un item del panel
-  const handleItemClick = (notif) => {
-    closePanel();
-
-    if (!isOnPedidosPage) {
-      window.location.href = PEDIDOS_URL;
-      return;
-    }
-
-    const existing = document.querySelector(
-      `.order-card[data-pedido-id="${CSS.escape(notif.id)}"]`
-    );
-    if (existing) {
-      highlightCard(existing);
-    } else if (notif.cardEl) {
-      injectCard(notif.cardEl);
+  const cerrarH = (el, nombre, desdeHistorial) => {
+    const i = pila.indexOf(nombre);
+    if (!el || i < 0) return;
+    pila.splice(i, 1);
+    el.classList.remove('is-open');
+    el.setAttribute('aria-hidden', 'true');
+    if (!pila.length) document.documentElement.classList.remove('mas-abierta');
+    if (!desdeHistorial && history.state && history.state.av === nombre) { retrocesosPropios++; history.back(); }
+  };
+  /* Cierra la hoja y, cuando el historial ya se acomodó, hace lo que sigue (abrir el pedido, ir a otra página). */
+  const cerrarYLuego = (fn) => {
+    if (pila.length && history.state && history.state.av) {
+      window.addEventListener('popstate', () => fn(), { once: true });
+      history.back();
     } else {
-      document.getElementById('contenedorPedidos')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      pila.slice().forEach(n => cerrarH(n === 'ajustes' ? ajustes : hoja, n, true));
+      fn();
     }
-
-    markSeen(notif.id);
-    notifications = notifications.filter(n => n.id !== notif.id);
-    unreadCount = Math.max(0, unreadCount - 1);
-    updateBadge();
   };
 
-  // ---- Fetch nuevas tarjetas desde el servidor
-  // Devuelve tarjetas cuyo ID NO está en seenIds (pedidos genuinamente nuevos)
-  const fetchNewCards = async () => {
-    try {
-      const res = await fetch(PEDIDOS_URL, { cache: 'no-store' });
-      if (!res.ok) return [];
-      const doc     = new DOMParser().parseFromString(await res.text(), 'text/html');
-      const seenIds = getSeenIds();
-      return Array.from(doc.querySelectorAll('.order-card[data-pedido-id]'))
-        .filter(c => !seenIds.has(String(c.dataset.pedidoId)));
-    } catch { return []; }
+  const abrirHoja = () => {
+    abrirH(hoja, 'hoja');
+    bellBtn.setAttribute('aria-expanded', 'true');
+    renderHoja();
+    poll();
+    refrescarAvisos();
   };
+  const cerrarHoja = (h) => { cerrarH(hoja, 'hoja', h); bellBtn.setAttribute('aria-expanded', 'false'); };
 
-  // ---- Notificación del navegador
-  document.addEventListener('click', () => {
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-  }, { once: true });
+  bellBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (movil() && hoja) { if (pila.indexOf('hoja') >= 0) cerrarHoja(); else abrirHoja(); return; }
+    if (panelOpen) closePanel(); else openPanel();
+  });
 
-  const sendBrowserNotif = (diff) => {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    const n = new Notification('Tienda — Nuevo pedido', {
-      body: diff === 1 ? 'Se recibió 1 nuevo pedido.' : `Se recibieron ${diff} nuevos pedidos.`,
-      icon: (window.BASE_URL||'')+'/public/img/logo.png',
+  if (hoja) {
+    hoja.querySelectorAll('[data-av-cerrar]').forEach(el => el.addEventListener('click', () => cerrarHoja()));
+    ajustes?.querySelectorAll('[data-av-cerrar-ajustes]').forEach(el =>
+      el.addEventListener('click', () => cerrarH(ajustes, 'ajustes')));
+
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (pila.indexOf('ajustes') >= 0) cerrarH(ajustes, 'ajustes');
+      else if (pila.indexOf('hoja') >= 0) cerrarHoja();
+      else if (panelOpen) closePanel();
     });
-    n.onclick = () => { window.focus(); openPanel(); };
+    window.addEventListener('popstate', () => {
+      if (retrocesosPropios > 0) { retrocesosPropios--; return; }
+      const ultimo = pila[pila.length - 1];
+      if (ultimo === 'ajustes') cerrarH(ajustes, 'ajustes', true);
+      else if (ultimo === 'hoja') cerrarHoja(true);
+    });
+    window.addEventListener('pageshow', e => {
+      if (e.persisted) { pila.slice().forEach(n => cerrarH(n === 'ajustes' ? ajustes : hoja, n, true)); bellBtn.setAttribute('aria-expanded', 'false'); }
+    });
+
+    // Tocar un pedido: queda visto y se abre
+    hoja.addEventListener('click', e => {
+      const a = e.target.closest('a.av-item');
+      if (!a) return;
+      e.preventDefault();
+      const id = a.dataset.id;
+      markSeen(id);
+      calcular(); render();
+      cerrarYLuego(() => { cerrarHoja(true); abrirPedido(id); });
+    });
+    $('avVerTodosBtn')?.addEventListener('click', e => {
+      e.preventDefault();
+      const url = e.currentTarget.href;
+      cerrarYLuego(() => { window.location.href = url; });
+    });
+    $('avMarcarBtn')?.addEventListener('click', () => {
+      markSeen(...sinVer.map(n => n.id));
+      calcular(); render();
+    });
+  }
+
+  // =========================================================
+  // Avisos al celular (Web Push)
+  // =========================================================
+  const b64u = (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const deB64u = (s) => {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    s += '='.repeat((4 - s.length % 4) % 4);
+    const r = atob(s), a = new Uint8Array(r.length);
+    for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i);
+    return a;
   };
 
-  // ---- Animación de la campana
+  const soporta = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+  const registro = () => Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise(r => setTimeout(() => r(null), 4000)),
+  ]);
+
+  const post = async (accion, datos) => {
+    const body = new URLSearchParams(Object.assign({ csrf_token: window.__CSRF__ || '' }, datos || {}));
+    const res = await fetch(BASE + '/AdminNotificaciones/' + accion, {
+      method: 'POST', body, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch', Accept: 'application/json' },
+    });
+    let json = null;
+    try { json = await res.json(); } catch {}
+    return { http: res.status, json: json || {} };
+  };
+  const guardarEnServidor = async (sub) => {
+    const k = (n) => { const v = sub.getKey(n); return v ? b64u(v) : ''; };
+    const r = await post('suscribir', { endpoint: sub.endpoint, p256dh: k('p256dh'), auth: k('auth') });
+    return r.http === 200 && r.json.ok === true;
+  };
+
+  let claveVapid = '';
+  const pedirClave = async () => {
+    if (claveVapid) return claveVapid;
+    const res = await fetch(BASE + '/AdminNotificaciones/clave', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const j = await res.json();
+    if (!res.ok || !j.ok || !j.clave) throw new Error(j.error || 'clave');
+    claveVapid = j.clave;
+    return claveVapid;
+  };
+
+  /* En qué estado están los avisos de ESTE celular. */
+  const estadoAvisos = async () => {
+    if (!soporta()) return { estado: 'nosoporte' };
+    if (Notification.permission === 'denied') return { estado: 'bloqueado' };
+    const reg = await registro();
+    if (!reg) return { estado: 'nosoporte' };
+    const sub = await reg.pushManager.getSubscription();
+    return { estado: (Notification.permission === 'granted' && sub) ? 'activado' : 'apagado', reg, sub };
+  };
+
+  let ultimoEstado = null;
+  const pintarAvisos = (e) => {
+    ultimoEstado = e;
+    $('avActivar').hidden    = e.estado !== 'apagado';
+    $('avBloqueado').hidden  = e.estado !== 'bloqueado';
+    $('avActivado').hidden   = e.estado !== 'activado';
+    const sin = $('avSinSoporte');
+    sin.hidden = e.estado !== 'nosoporte';
+    if (e.estado === 'nosoporte') {
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      sin.textContent = ios
+        ? 'Para recibir avisos en el iPhone, agrega el panel a la pantalla de inicio (Compartir → Agregar a inicio) y ábrelo desde ahí.'
+        : 'Este navegador no permite avisos al celular. En Android usa Chrome.';
+    }
+  };
+  const refrescarAvisos = async () => {
+    if (!hoja) return;
+    try {
+      const e = await estadoAvisos();
+      pintarAvisos(e);
+      if (e.estado === 'apagado') pedirClave().catch(() => {}); // lista para cuando toque «Activar» (el permiso se pide en el toque)
+    } catch { pintarAvisos({ estado: 'nosoporte' }); }
+  };
+
+  const ayudaActivar = $('avActivarAyuda');
+  const textoAyudaActivar = ayudaActivar ? ayudaActivar.textContent : '';
+  const activar = async () => {
+    const btn = $('avActivarBtn');
+    btn.disabled = true;
+    ayudaActivar.textContent = textoAyudaActivar;
+    ayudaActivar.classList.remove('is-error');
+    try {
+      const reg = await registro();
+      if (!reg) throw new Error('sw');
+      const permiso = await Notification.requestPermission();   // aquí Android pregunta
+      if (permiso !== 'granted') { await refrescarAvisos(); return; }
+      const clave = await pedirClave();
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        // Si el servidor cambió de clave, la suscripción vieja ya no sirve
+        const actual = sub.options && sub.options.applicationServerKey ? b64u(sub.options.applicationServerKey) : '';
+        if (actual !== clave) { await sub.unsubscribe(); sub = null; }
+      }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(clave) });
+      if (!(await guardarEnServidor(sub))) throw new Error('servidor');
+      window.__pushActivo = true;
+      await refrescarAvisos();
+    } catch (err) {
+      ayudaActivar.textContent = 'No pudimos activar los avisos. Revisa tu conexión e inténtalo de nuevo.';
+      ayudaActivar.classList.add('is-error');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  $('avActivarBtn')?.addEventListener('click', activar);
+
+  $('avRevisarBtn')?.addEventListener('click', async () => {
+    await refrescarAvisos();
+    const nota = $('avRevisarNota');
+    if (ultimoEstado && ultimoEstado.estado === 'bloqueado') { nota.hidden = false; return; }
+    nota.hidden = true;
+    if (Notification.permission === 'granted') activar();
+  });
+
+  // ---- Hoja «Avisos en este celular»
+  const ayudaProbar = $('avProbarAyuda');
+  const probarBtn = $('avProbarBtn');
+  const TXT_PROBAR = probarBtn ? probarBtn.textContent : '';
+  const ajustesAbrir = () => {
+    ayudaProbar.textContent = '';
+    ayudaProbar.classList.remove('is-error');
+    probarBtn.textContent = TXT_PROBAR;
+    probarBtn.disabled = false;
+    abrirH(ajustes, 'ajustes');
+  };
+  $('avActivado')?.addEventListener('click', ajustesAbrir);
+
+  const probar = async () => {
+    probarBtn.disabled = true;
+    ayudaProbar.classList.remove('is-error');
+    ayudaProbar.textContent = '';
+    try {
+      const reg = await registro();
+      let sub = reg && await reg.pushManager.getSubscription();
+      if (!sub) throw new Error('sin suscripción');
+      let r = await post('prueba', { endpoint: sub.endpoint });
+      if (r.json.estado === 'caducada') {         // el servidor ya no tenía este celular: se vuelve a registrar y se reintenta
+        if (await guardarEnServidor(sub)) r = await post('prueba', { endpoint: sub.endpoint });
+      }
+      if (r.json.ok) {
+        probarBtn.textContent = 'Aviso enviado ✓';
+        ayudaProbar.textContent = 'Mira la cortina del celular: debe aparecer en unos segundos.';
+      } else {
+        throw new Error('envío');
+      }
+    } catch (err) {
+      probarBtn.textContent = TXT_PROBAR;
+      ayudaProbar.classList.add('is-error');
+      ayudaProbar.textContent = 'No pudimos enviar el aviso. Si sigue igual, desactiva los avisos y vuelve a activarlos.';
+    } finally {
+      probarBtn.disabled = false;
+    }
+  };
+  probarBtn?.addEventListener('click', probar);
+
+  $('avDesactivarBtn')?.addEventListener('click', async () => {
+    try {
+      const reg = await registro();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) {
+        const endpoint = sub.endpoint;
+        await sub.unsubscribe();
+        await post('desuscribir', { endpoint });
+      }
+    } catch {}
+    window.__pushActivo = false;
+    cerrarH(ajustes, 'ajustes');
+    await refrescarAvisos();
+  });
+
+  // Una vez al día, al abrir el panel con los avisos activados, se le recuerda al servidor este celular
+  // (si el navegador renovó sus claves o el servidor lo había borrado, se arregla solo).
+  (async () => {
+    try {
+      if (!soporta() || Notification.permission !== 'granted') return;
+      window.__pushActivo = true;
+      const ult = Number(localStorage.getItem('tienda_push_sync') || 0);
+      if (Date.now() - ult < 12 * 3600 * 1000) return;
+      const reg = await registro();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (!sub) { window.__pushActivo = false; return; }
+      if (await guardarEnServidor(sub)) localStorage.setItem('tienda_push_sync', String(Date.now()));
+    } catch {}
+  })();
+
+  // =========================================================
+  // Lista y avisos dentro de la página
+  // =========================================================
   const ringBell = () => {
     bellBtn.classList.remove('notif-bell--ring');
     void bellBtn.offsetWidth;
     bellBtn.classList.add('notif-bell--ring');
-    bellBtn.addEventListener('animationend', () => bellBtn.classList.remove('notif-bell--ring'),
-      { once: true });
+    bellBtn.addEventListener('animationend', () => bellBtn.classList.remove('notif-bell--ring'), { once: true });
   };
 
-  // ---- Poll
+  // Aviso del navegador con el panel abierto en el PC (en el celular los manda el servidor)
+  document.addEventListener('click', () => {
+    if (!movil() && 'Notification' in window && Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch {}
+    }
+  }, { once: true });
+  const avisoDelNavegador = (n) => {
+    if (movil() || window.__pushActivo || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const x = new Notification('Tienda — Nuevo pedido', {
+        body: n === 1 ? 'Se recibió 1 nuevo pedido.' : `Se recibieron ${n} nuevos pedidos.`,
+        icon: BASE + '/public/img/logo.png',
+      });
+      x.onclick = () => { window.focus(); openPanel(); };
+    } catch {}
+  };
+
   const poll = async () => {
     try {
-      const res = await fetch(ENDPOINT, {
-        headers: { 'X-Requested-With': 'fetch', Accept: 'application/json' },
-        cache: 'no-store',
-      });
+      const res = await fetch(URL_LISTA, { headers: { 'X-Requested-With': 'fetch', Accept: 'application/json' }, cache: 'no-store', credentials: 'same-origin' });
       if (!res.ok) return;
+      const json = await res.json();
+      if (!json || !json.ok || !Array.isArray(json.items)) return;
 
-      const current = Number((await res.json()).pedidos_nuevos ?? 0);
-
-      if (lastKnownCount === -1) {
-        lastKnownCount = current;
-        // Marcar como "ya vistos" todos los pedidos que existen AHORA,
-        // para que solo los que lleguen DESPUÉS se cuenten como nuevos.
-        if (current > 0) {
-          const baseCards = await fetchNewCards();   // seenIds aún vacío → devuelve todos
-          markSeen(...baseCards.map(c => c.dataset.pedidoId));
-        }
-        return;
-      }
-
-      if (current > lastKnownCount) {
-        const diff  = current - lastKnownCount;
-        const cards = await fetchNewCards();   // ya filtrado por seenIds internamente
-        let added   = 0;
-
-        // Agregar a la lista (ignorar duplicados)
-        cards.forEach(card => {
-          const data = extractData(card);
-          if (!notifications.find(n => n.id === data.id)) {
-            notifications.push({ ...data, cardEl: card });
-            added++;
-          }
-        });
-
-        // Si el count subió pero no hay cartas en el rango visible, agregar genérico
-        if (cards.length === 0) {
-          for (let i = 0; i < diff; i++) {
-            notifications.push({
-              id: `g-${Date.now()}-${i}`, name: 'Nuevo pedido',
-              product: '', location: '', time: 'ahora', cardEl: null,
-            });
-            added++;
-          }
-        }
-
-        if (added > 0) {
-          unreadCount += added;
-          updateBadge();
-          if (panelOpen) renderList();
-          ringBell();
-          sendBrowserNotif(added);
-        }
-      }
-
-      lastKnownCount = current;
+      const previos = new Set(items.map(i => String(i.id)));
+      items = json.items;
+      if (primeraVez()) markSeen(...items.map(i => i.id));
+      calcular();
+      const llegaron = cargado ? sinVer.filter(i => !previos.has(String(i.id))) : [];
+      cargado = true;
+      render();
+      if (llegaron.length) { ringBell(); avisoDelNavegador(llegaron.length); }
     } catch { /* red no disponible */ }
   };
 
+  // Para el resto de la página (p. ej. al abrir un pedido desde un aviso)
+  window.NotifCampana = {
+    marcarVisto(id) { markSeen(id); calcular(); render(); },
+    recargar: poll,
+  };
+
   updateBadge();
-  // Primer poll rápido (1s) para fijar la base. Luego cada 30s.
-  setTimeout(poll, 1_000);
-  setInterval(poll, POLL_MS);
+  setTimeout(poll, 800);
+  setInterval(() => { if (document.visibilityState === 'visible') poll(); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
 })();
 
 // =========================

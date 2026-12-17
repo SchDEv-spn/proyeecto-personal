@@ -127,3 +127,5 @@ window.BASE_URL = '<?= BASE_URL ?>';
 
     </div>
 </header>
+
+<?php require __DIR__ . '/_avisos_hoja.php'; /* hoja de la campana en el celular */ ?>

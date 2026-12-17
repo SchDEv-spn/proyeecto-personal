@@ -7920,3 +7920,134 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .est-filtros__pie a { border: 1px solid var(--border-strong); color: var(--green-dark); }
   .est-filtros__pie button { border: none; background: var(--green); color: #fff; }
 }
+
+/* ============================================================
+   App en el celular (fase 5, 2026-12-17) — la campana abre una hoja con los pedidos
+   nuevos y el lugar donde se activan los avisos al celular. Reusa la hoja «Más»
+   (.mas-sheet): solo existe < 992 px; en el PC sigue el desplegable de la campana.
+   Maqueta: .claude/movil-app/fase-5-notificaciones.md
+   ============================================================ */
+@media (max-width: 991px) {
+  .av-hoja [hidden] { display: none !important; }
+
+  .av-panel {
+    padding: 8px 0 0;
+    gap: 0;
+    overflow: hidden;
+    max-height: calc(100dvh - 96px);
+  }
+  .av-cab { display: flex; align-items: center; gap: 8px; padding: 8px 12px 10px 20px; }
+  .av-cab__txt { flex: 1; min-width: 0; }
+  .av-cab h2 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; color: var(--tx); }
+  .av-cab__sub { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--tx-muted); }
+
+  .av-cuerpo {
+    flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 4px 16px 12px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .av-sec { margin: 0 4px 6px; font-size: 13px; font-weight: 700; color: var(--tx-muted); }
+  .av-lista { display: flex; flex-direction: column; gap: 8px; }
+
+  /* Botones de la hoja */
+  .av-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; box-sizing: border-box;
+    font: 700 15px var(--font); text-decoration: none; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .av-btn:focus-visible, .av-activado:focus-visible, .av-item:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+  .av-btn[disabled] { opacity: .6; cursor: default; }
+  .av-btn--verde  { height: 48px; border-radius: 14px; border: none; background: var(--green-dark); color: #fff; }
+  .av-btn--verde:active { background: var(--green-dark-h); }
+  .av-btn--ambar  { height: 48px; border-radius: 14px; border: 1.5px solid var(--sun-tx); background: var(--surface); color: var(--sun-tx); font-size: 14px; }
+  .av-btn--borde  { height: 52px; border-radius: 16px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--green-dark); }
+  .av-btn--borde:active { background: var(--surface-3); }
+  .av-btn--peligro { height: 48px; border-radius: 14px; border: 1.5px solid var(--coral-bg); background: var(--surface); color: var(--red); font-size: 14px; }
+
+  /* Activar los avisos */
+  .av-activar { flex: none; background: var(--mint); color: var(--green-dark); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .av-activar__fila { display: flex; gap: 12px; align-items: flex-start; }
+  .av-activar__ico { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); color: var(--green-dark); display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .av-activar__txt { flex: 1; min-width: 0; }
+  .av-activar__txt p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--tx); }
+  .av-activar__txt .av-activar__tit { margin: 0; font-size: 15px; font-weight: 700; color: var(--green-dark); }
+  .av-activar__ayuda { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--tx); }
+  .av-activar__ayuda.is-error { color: var(--red); font-weight: 600; }
+
+  /* Bloqueado en Android */
+  .av-bloqueado { flex: none; background: var(--sun-bg); color: var(--sun-tx); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .av-bloqueado__tit { font-size: 15px; font-weight: 700; }
+  .av-bloqueado p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+  .av-bloqueado .av-bloqueado__nota { font-weight: 600; }
+
+  /* Línea «Avisos activados» que abre los ajustes */
+  .av-activado {
+    flex: none; width: 100%; min-height: 56px; box-sizing: border-box; padding: 6px 14px;
+    border: none; border-radius: 16px; background: var(--surface); color: var(--tx);
+    display: flex; align-items: center; gap: 10px; text-align: left; font-family: var(--font); cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .av-activado:active { background: var(--surface-3); }
+  .av-activado__ok { flex: none; width: 28px; height: 28px; border-radius: 14px; background: var(--mint); color: var(--green-dark); display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .av-activado__txt { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
+  .av-activado__flecha { flex: none; font-size: 12px; color: var(--tx-dim); }
+
+  /* Navegador sin avisos (iPhone sin instalar, etc.): una línea, sin ruido */
+  .av-sinsoporte { flex: none; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--surface); font-size: 13px; line-height: 1.4; color: var(--tx-muted); }
+
+  /* Pedidos */
+  .av-item {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 72px; box-sizing: border-box; padding: 12px 14px;
+    border-radius: 16px; color: var(--tx); text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .av-item--nuevo { background: var(--surface); }
+  .av-item--antes { background: var(--surface-3); }
+  .av-item:active { filter: brightness(.97); }
+  .av-item__ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .av-item--nuevo .av-item__ico { background: var(--lilac); color: var(--lilac-tx); }
+  .av-item--antes .av-item__ico { background: var(--surface); color: var(--tx-muted); }
+  .av-item__cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .av-item__fila { display: flex; align-items: baseline; gap: 8px; }
+  .av-item__nombre { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .av-item--nuevo .av-item__nombre { font-weight: 700; }
+  .av-item__hace { flex: none; font-size: 12px; font-weight: 600; color: var(--tx-muted); }
+  .av-item__detalle { flex: 1; min-width: 0; font-size: 13px; color: var(--tx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .av-item__fila2 { display: flex; align-items: center; gap: 8px; }
+  .av-item__punto { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--red); }
+
+  /* Todo al día */
+  .av-todo { flex: none; background: var(--surface); border-radius: 18px; padding: 22px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .av-todo__ico { width: 48px; height: 48px; border-radius: 24px; background: var(--mint); color: var(--green-dark); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .av-todo p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--tx-muted); }
+  .av-todo .av-todo__tit { font-size: 17px; font-weight: 700; color: var(--tx); }
+
+  /* Pie con el botón de abajo */
+  .av-pie { flex: none; padding: 10px 16px max(24px, calc(env(safe-area-inset-bottom, 0px) + 14px)); background: var(--surface); border-top: 1px solid var(--border); }
+  .av-pie:not(:has(.av-btn:not([hidden]))) { display: none; }
+
+  /* Hoja «Avisos en este celular» (encima de la de pedidos) */
+  .av-ajustes { z-index: 95; }
+  .av-ajustes .av-panel { max-height: none; }
+  .av-ajustes__cuerpo { padding: 4px 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .av-ajustes__tarjeta { background: var(--surface); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .av-ajustes__estado { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--green-dark); }
+  .av-ajustes__punto { width: 10px; height: 10px; border-radius: 5px; background: var(--green); }
+  .av-ajustes__txt { margin: 0; font-size: 14px; line-height: 1.45; color: var(--tx-muted); }
+  .av-ajustes__ayuda { margin: 0; font-size: 13px; line-height: 1.4; color: var(--green-dark); font-weight: 600; }
+  .av-ajustes__ayuda:empty { display: none; }
+  .av-ajustes__ayuda.is-error { color: var(--red); }
+}
+
+/* Campana del PC: cada pedido en una fila (ícono · nombre, producto y lugar · punto de «sin ver»).
+   Antes estos elementos no tenían estilo y se amontonaban en un párrafo. */
+.notif-item { display: flex; align-items: center; gap: var(--sp-3); cursor: pointer; }
+.notif-item:hover { background: var(--tabla-hover); }
+.notif-item-icon { flex: none; width: 36px; height: 36px; border-radius: var(--r-md); background: var(--lilac); color: var(--lilac-tx); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.notif-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.notif-item-name { color: var(--tx); font-size: var(--text-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-item-product, .notif-item-meta { font-size: var(--text-sm); color: var(--tx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-item-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }

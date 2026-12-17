@@ -208,6 +208,24 @@ class Pedido extends Model
         return $row ?: null;
     }
 
+    /**
+     * Los últimos pedidos para la campana del panel (nombre, producto, total y hace cuántos segundos llegó).
+     * hace_seg lo calcula la base con su propio reloj: así no depende de la zona horaria de PHP.
+     */
+    public function ultimosParaCampana(int $limite = 15): array
+    {
+        $stmt = $this->db->prepare("SELECT p.id, p.nombre, p.apellidos, p.municipio, p.cantidad_total, p.precio_total, p.estado,
+                   TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS hace_seg,
+                   pr.nombre AS producto
+            FROM pedidos p
+            LEFT JOIN productos pr ON pr.id = p.producto_id
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT :limite");
+        $stmt->bindValue(":limite", max(1, min(50, $limite)), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** Cuántos pedidos llegaron en los últimos 30 días (tarjeta de Productos en el celular). */
     public function contarUltimos30Dias(): int
     {

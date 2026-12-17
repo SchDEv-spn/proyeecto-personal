@@ -745,6 +745,10 @@ class AdminPedidosController extends Controller
     private function requireLogin()
     {
         if (empty($_SESSION['usuario_id'])) {
+            // Venía de un aviso al celular (?pedido=ID): al entrar, vuelve a ese pedido (ver AuthController::procesar)
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ctype_digit((string)($_GET['pedido'] ?? '')) && (int)$_GET['pedido'] > 0) {
+                $_SESSION['volver_a_pedido'] = ['id' => (int)$_GET['pedido'], 'wa' => (($_GET['wa'] ?? '') === '1')];
+            }
             header("Location: " . BASE_URL . "/Auth/login");
             exit;
         }
