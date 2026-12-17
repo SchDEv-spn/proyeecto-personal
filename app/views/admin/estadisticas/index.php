@@ -47,6 +47,10 @@
 
     $pageTitle       = 'Estadísticas de la landing';
     $pageSubtitle    = 'Cuánta gente entra y en qué punto se cae la intención de compra';
+    $pageTitleMovil    = 'Estadísticas';
+    $pageSubtitleMovil = 'Cómo va tu página';
+    // Solo en el celular (el CSS lo oculta en el PC): abre la hoja de filtros
+    if ($instalado) $headerCta = ['href' => '#estFiltros', 'label' => 'Filtrar', 'class' => 'est-filtro-btn', 'icon' => 'fa-filter'];
     $showRangeFilter = false;  // el rango de esta página son días, no meses
     $showSearch      = false;
 
@@ -94,7 +98,7 @@
         <main class="material-main">
             <?php require __DIR__ . '/../partials/_header.php'; ?>
 
-            <section class="material-content">
+            <section class="material-content<?= $instalado ? ' est' : '' ?>" data-est="resumen">
 
                 <?php $pixel_activo = $pixel_activo ?? false; ?>
                 <span class="pixel-status <?= $pixel_activo ? 'pixel-status--on' : 'pixel-status--off' ?>">
@@ -118,6 +122,8 @@
                 </div>
 
             <?php else: ?>
+
+                <?php require __DIR__ . '/_movil.php'; ?>
 
                 <!-- ══ Filtros ══
                      Una sola barra: el periodo como control segmentado (son
@@ -438,7 +444,7 @@
                      y el panel tiene que seguir abriéndose al instante. -->
                 <div class="panel panel--ia">
                     <div class="panel__head">
-                        <h2>Qué dicen estos números</h2>
+                        <h2><span class="hdr-pc">Qué dicen estos números</span><span class="hdr-movil">¿Qué hago con esto?</span></h2>
                         <span class="chip">Claude</span>
                     </div>
                     <div class="panel__body">
@@ -762,6 +768,8 @@
             </section>
         </main>
     </div>
+
+    <?php if ($instalado) require __DIR__ . '/_filtros_movil.php'; ?>
 
     <style>
     /* Estilos propios de esta página. Reutilizan los tokens del sistema

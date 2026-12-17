@@ -42,6 +42,31 @@ class LandingAnalytics extends Model
         'miraron'  => ['Solo miraron', 's.pedido_id IS NULL AND s.paso_max <= 2'],
     ];
 
+    /** Nombre de cada sección como la ve el dueño; el rastreo guarda el interno («price box»). */
+    private const NOMBRES_SECCION = [
+        'top' => 'Portada', 'price box' => 'Precio', 'benefits' => 'Beneficios', 'caract' => 'Características',
+        'porque' => 'Por qué elegirlo', 'para quien' => 'Para quién es', 'comparison' => 'Comparación',
+        'como funciona' => 'Cómo funciona', 'regalo' => 'Regalo', 'authority' => 'Confianza',
+        'faqs' => 'Preguntas frecuentes', 'wa testimonios' => 'Testimonios de WhatsApp',
+        'testimonios ticker' => 'Testimonios', 'pedido' => 'Formulario', 'form pedido' => 'Formulario',
+    ];
+
+    private const NOMBRES_CAMPO = [
+        'telefono' => 'Teléfono', 'direccion' => 'Dirección', 'nombre completo' => 'Nombre',
+        'tipo entrega' => 'Tipo de entrega', 'nota entrega' => 'Nota para la entrega', 'cantidad total' => 'Cantidad',
+    ];
+
+    /** Recibe la etiqueta sin el número del orden y con espacios («wa testimonios»). */
+    public static function nombreSeccion(string $etiqueta): string
+    {
+        return self::NOMBRES_SECCION[$etiqueta] ?? ucfirst($etiqueta);
+    }
+
+    public static function nombreCampo(string $etiqueta): string
+    {
+        return self::NOMBRES_CAMPO[$etiqueta] ?? ucfirst($etiqueta);
+    }
+
     /** Evento del navegador → paso del embudo que acredita. */
     private const PASO_POR_EVENTO = [
         'vista'      => 1,

@@ -7772,3 +7772,151 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .seg-ronda__listo p { margin: 0; font-size: var(--text-sm); color: var(--tx-muted); }
   .seg-ronda__listo button { margin-top: 6px; height: 48px; padding: 0 18px; border-radius: 14px; border: none; background: var(--green-dark); color: #fff; font: 700 var(--text-base) var(--font); cursor: pointer; }
 }
+
+/* ============================================================
+   Estadísticas en el celular (fase 4): cuatro pestañas, cada tarjeta
+   con su gráfico y debajo la explicación. En el PC no cambia nada.
+   ============================================================ */
+.est-movil, .est-filtro-btn, .vis-est { display: none; }
+
+@media (max-width: 599px) {
+  /* De la página de PC solo quedan el análisis con IA (Resumen) y las visitas (Visitas) */
+  .material-content.est { gap: 12px; }
+  .material-content.est > * { display: none; }
+  .material-content.est > .est-movil { display: flex; flex-direction: column; gap: 12px; }
+  .material-content.est > .stats-aviso { display: flex; margin: 0; }
+  .material-content.est[data-est="resumen"] > .panel--ia,
+  .material-content.est[data-est="visitas"] > #panelVisitas { display: block; }
+
+  .header-actions .est-filtro-btn {
+    position: relative; display: flex; align-items: center; justify-content: center; flex: none;
+    width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--green-dark); font-size: 0; text-decoration: none;
+  }
+  .est-filtro-btn i { font-size: 16px; }
+  .est-filtro-btn.tiene-filtros::after { content: ""; position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+
+  .est-periodo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .est-periodo a {
+    display: flex; align-items: center; justify-content: center; height: 44px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface); color: var(--tx); font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none;
+  }
+  .est-periodo a.is-active { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+
+  .est-viendo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 4px; font-size: 13px; color: var(--tx-muted); }
+  .est-viendo span { min-width: 0; overflow-wrap: anywhere; }
+  .est-viendo strong { color: var(--tx); }
+  .est-viendo a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--green-dark); font-weight: 700; text-decoration: underline; }
+
+  .est-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px; border-radius: 14px; background: var(--border); }
+  .est-tabs button { height: 44px; padding: 0; border: none; border-radius: 10px; background: transparent; color: var(--tx-muted); font: 700 13px var(--font); cursor: pointer; }
+  .est-tabs button[aria-selected="true"] { background: var(--surface); color: var(--green-dark); }
+
+  .est-vista { display: none; flex-direction: column; gap: 12px; }
+  .est[data-est="resumen"] #est-resumen,
+  .est[data-est="recorrido"] #est-recorrido,
+  .est[data-est="origen"] #est-origen { display: flex; }
+
+  .est-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .est-kpi { min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+  .est-kpi small { font-size: 13px; font-weight: 600; color: var(--tx-muted); }
+  .est-kpi strong { font-family: var(--font-display); font-size: 25px; font-weight: 800; line-height: 1.15; white-space: nowrap; color: var(--tx); }
+  .est-kpi strong.is-larga { font-size: 20px; line-height: 1.44; }   /* millones en 360 px */
+  .est-kpi span { font-size: 12px; font-weight: 700; color: var(--tx-muted); }
+  .est-kpi span.is-sube { color: var(--green); }
+  .est-kpi span.is-baja { color: var(--red); }
+  .est-nota { margin: -2px 4px 0; font-size: 13px; line-height: 1.45; color: var(--tx-muted); }
+
+  .est-card { padding: 16px; border-radius: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 12px; }
+  .est-card h2 { margin: 0; font-family: var(--font); font-size: 16px; font-weight: 700; letter-spacing: 0; color: var(--tx); }
+  .est-barra { display: flex; flex-direction: column; gap: 5px; }
+  .est-barra__txt { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--tx); }
+  .est-barra__txt > span:first-child { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .est-barra__cifra { flex: none; color: var(--tx-muted); font-variant-numeric: tabular-nums; }
+  .est-barra__cifra strong { color: var(--tx); }
+  .est-barra__cifra em { margin-right: 6px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--red); }
+  .est-barra__pista { height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
+  .est-barra__pista span { display: block; height: 100%; border-radius: 5px; background: var(--green-dark); }
+  .est-barra__pista span.is-buena { background: var(--green); }
+
+  .est-explica { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; gap: 3px; }
+  .est-explica__r { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--tx); overflow-wrap: anywhere; }
+  .est-explica__d { margin: 0; font-size: 13px; line-height: 1.45; color: var(--tx-muted); }
+  .est-leyenda { margin: 0; font-size: 12px; color: var(--tx-muted); }
+
+  .est-dias { display: grid; gap: 6px; align-items: end; }
+  .est-dias > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .est-dias b { font-size: 12px; font-weight: 700; color: var(--tx); }
+  .est-dias i { width: 100%; border-radius: 6px; background: var(--green-dark); }
+  .est-dias small { font-size: 12px; color: var(--tx-muted); }
+  .est-dias em { min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; font-style: normal; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; color: var(--green-dark); }
+  .est-dias em.is-on { background: var(--mint); }
+  .est-dias--muchos { gap: 3px; }
+  .est-dias--muchos i { border-radius: 3px; }
+  .est-dias--muchos em { min-width: 0; width: 100%; max-width: 20px; padding: 0; font-size: 11px; }
+  .est-dias--muchos em:empty { width: 8px; max-width: 100%; height: 8px; margin: 6px 0; }
+  .est-dias--muchos em.is-on:empty { background: var(--green); }
+  .est-dias__pie { display: flex; justify-content: space-between; margin: -8px 0 0; font-size: 12px; color: var(--tx-muted); }
+
+  .est-horas { display: grid; grid-template-columns: 42px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 12px; color: var(--tx-muted); }
+  .est-horas small { font-size: 12px; text-align: center; }
+  .est-horas b { font-weight: 400; white-space: nowrap; }
+  .est-horas i { height: 22px; border-radius: 5px; background: var(--surface-2); }
+
+  /* Análisis con IA: un solo botón grande; el modelo se escoge en el PC */
+  .est > .panel--ia { border: none; border-radius: 18px; box-shadow: none; }
+  .est > .panel--ia .panel__head { padding: 16px 16px 0; background: none; border: none; min-height: 0; }
+  .est > .panel--ia .panel__head h2,
+  #panelVisitas .panel__head h2 { font-family: var(--font); font-size: 16px; font-weight: 700; letter-spacing: 0; }
+  .est > .panel--ia .panel__head .chip,
+  .est > .panel--ia .ia-controles .stats-select { display: none; }
+  .est > .panel--ia .panel__body { padding: 12px 16px 16px; }
+  .est > .panel--ia .ia-barra { flex-direction: column; align-items: stretch; gap: 10px; }
+  .est > .panel--ia .ia-meta { margin: 0; font-size: 13px; line-height: 1.45; font-weight: 400; color: var(--tx-muted); }
+  .est > .panel--ia .ia-controles .btn-ia { width: 100%; min-height: 52px; justify-content: center; border-radius: 16px; background: var(--green); font-size: 15px; }
+
+  /* Visitas: cinco pestañas iguales y cada visita en dos renglones */
+  .est > #panelVisitas { border: none; border-radius: 0; box-shadow: none; background: transparent; }
+  #panelVisitas .panel__head { padding: 0 4px 8px; background: none; border: none; min-height: 44px; }
+  #panelVisitas .chip--accion { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); color: var(--green-dark); font-size: 13px; font-weight: 700; }
+  #panelVisitas .panel__body { padding: 0; }
+  #panelVisitas .range-btns.vis-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: none; margin-bottom: 12px; padding: 0; border: none; }
+  #panelVisitas .vis-tabs .range-btn {
+    grid-column: span 2; display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 2px; height: 56px; padding: 0 2px;
+    border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--tx); font-size: 12px; font-weight: 600; line-height: 1.2;
+  }
+  #panelVisitas .vis-tabs .range-btn:nth-child(n+4) { grid-column: span 3; }
+  #panelVisitas .vis-tabs .range-btn.is-active { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+  #panelVisitas .vis-tabs__n { opacity: 1; font-family: var(--font-display); font-size: 18px; font-weight: 800; line-height: 1; }
+  #panelVisitas .vis-tabla { display: block; padding: 4px 16px; border-radius: 18px; background: var(--surface); }
+  #panelVisitas .vis-tabla tr { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center; padding: 11px 0; }
+  #panelVisitas .vis-llego { display: contents; }
+  #panelVisitas .vis-llego .status-tag { display: none; }
+  .vis-est { display: inline-flex; grid-column: 1; grid-row: 1; justify-self: start; }
+  #panelVisitas .vis-llego small { grid-column: 1; grid-row: 2; font-size: 13px; }
+  #panelVisitas .vis-cuando { grid-column: 2; grid-row: 1; text-align: right; }
+  #panelVisitas .vis-cuando strong, #panelVisitas .vis-cuando small { display: inline; font-size: 13px; font-weight: 400; color: var(--tx-muted); }
+  #panelVisitas .vis-tiempo, #panelVisitas .vis-desde small { display: none; }
+  #panelVisitas .vis-desde { grid-column: 2; grid-row: 2; margin: 0; text-align: right; }
+  #panelVisitas .vis-desde strong { font-size: 13px; font-weight: 400; color: var(--tx-muted); }
+  #panelVisitas .vis-desde strong::after { content: none; }
+  .vis-est--pidieron { color: var(--green);    --est-p: var(--green); }
+  .vis-est--medias   { color: var(--peach-tx); --est-p: var(--orange); }
+  .vis-est--interes  { color: var(--sky-tx);   --est-p: var(--blue); }
+  #panelVisitas .vis-pager { justify-content: center; gap: 8px; margin-top: 12px; }
+  #panelVisitas .vis-pager > span:first-child { flex-basis: 100%; margin: 0; text-align: center; }
+  #panelVisitas .vis-pager__btn { flex: 1; justify-content: center; min-height: 48px; border: 1px solid var(--border-strong); border-radius: 14px; font-size: 14px; }
+
+  /* Hoja de filtros */
+  .est-op { margin: 0; padding: 0; border: none; min-width: 0; }
+  .est-op legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--tx); }
+  .est-op > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .est-op label { position: relative; display: block; cursor: pointer; }
+  .est-op input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .est-op label span { display: flex; align-items: center; justify-content: center; min-height: 48px; height: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--tx); font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+  .est-op input:checked + span { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+  .est-op input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+  .est-filtros__pie { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 8px; padding-top: 4px; background: var(--bg); }
+  .est-filtros__pie a, .est-filtros__pie button { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 16px; font: 700 15px var(--font); text-decoration: none; cursor: pointer; }
+  .est-filtros__pie a { border: 1px solid var(--border-strong); color: var(--green-dark); }
+  .est-filtros__pie button { border: none; background: var(--green); color: #fff; }
+}

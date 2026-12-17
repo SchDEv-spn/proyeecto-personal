@@ -53,6 +53,10 @@ $ultima  = min($total, $visitas['pagina'] * $visitas['por_pagina']);
             if ($pedido)                            $detalle = 'Pedido #' . $pedido;
             elseif ($grupo === 'medias' && $campo)  $detalle = 'Último campo: ' . $campo;
             else                                    $detalle = $seccion ? 'Vio hasta: ' . $seccion : '';
+            // En el celular, los nombres como los ve el dueño
+            if ($pedido)                            $detalleMovil = $detalle;
+            elseif ($grupo === 'medias' && $campo)  $detalleMovil = 'Hasta: ' . LandingAnalytics::nombreCampo($campo);
+            else                                    $detalleMovil = $seccion ? 'Vio hasta: ' . LandingAnalytics::nombreSeccion($seccion) : '';
         ?>
             <tr>
                 <td class="vis-cuando">
@@ -60,8 +64,10 @@ $ultima  = min($total, $visitas['pagina'] * $visitas['por_pagina']);
                     <small><?= date('g:i a', $cuando) ?></small>
                 </td>
                 <td class="vis-llego">
+                    <?php /* Solo en el celular: estado corto en color, como en Avisar */ ?>
+                    <span class="seg-est vis-est vis-est--<?= $grupo ?>"><span class="seg-est__p" aria-hidden="true"></span><?= ['pidieron' => 'Pidió', 'medias' => 'Dejó a medias', 'interes' => 'Se interesó', 'miraron' => 'Solo miró'][$grupo] ?></span>
                     <span class="status-tag vis-tag--<?= $grupo ?>"><?= $h(LandingAnalytics::PASOS[$paso] ?? '—') ?></span>
-                    <?php if ($detalle !== ''): ?><small><?= $h($detalle) ?></small><?php endif; ?>
+                    <?php if ($detalle !== ''): ?><small><span class="hdr-pc"><?= $h($detalle) ?></span><span class="hdr-movil"><?= $h($detalleMovil) ?></span></small><?php endif; ?>
                 </td>
                 <td class="vis-tiempo">
                     <strong><?= $duracion((int)$s['duracion_seg']) ?></strong>
