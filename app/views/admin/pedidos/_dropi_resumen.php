@@ -130,52 +130,60 @@ $cuando = static function (?string $fecha): string {
     </p>
 
 <?php
-    // Barras de órdenes por franja de tiempo, para el fondo de la tarjeta principal (adorno informativo: la cifra manda).
-    $barras = [];
-    foreach ($serie['etiquetas'] as $i => $et) {
-        $v = 0.0;
-        if ($canalSel !== 'whatsapp') $v += (float)($serie['landing']['ordenes'][$i] ?? 0);
-        if ($canalSel !== 'landing')  $v += (float)($serie['whatsapp']['ordenes'][$i] ?? 0);
-        $barras[] = [(string)$et, $v];
-    }
-    $maxBarra = max(1.0, $barras ? max(array_column($barras, 1)) : 1.0);
-    $tasaPct  = $t['tasa_entrega'] === null ? 0 : (int)round($t['tasa_entrega'] * 100);
+    // Tarjeta grande (decisión del dueño 2026-12-18): lo que se espera ganar con los pedidos montados hoy, landing y
+    // WhatsApp, sin restar devoluciones; debajo, los días anteriores para ver si la operación va mejorando.
+    // No depende del período elegido arriba (sí del canal).
+    $dias    = $dropi['ganancia_dias'] ?? [];
+    $hoyD    = $dias ? $dias[count($dias) - 1] : ['ganancia' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0];
+    $ayerD   = count($dias) > 1 ? $dias[count($dias) - 2] : null;
+    $maxDia  = max(1.0, $dias ? max(array_column($dias, 'ganancia')) : 1.0);
+    $corto   = static function (float $n): string { // $85 mil, $1,2 M: que quepa sobre la barra
+        $a = abs($n); $s = $n < 0 ? '−' : '';
+        if ($a >= 1e6) return $s . '$' . rtrim(rtrim(number_format($a / 1e6, 1, ',', '.'), '0'), ',') . ' M';
+        if ($a >= 1e3) return $s . '$' . number_format($a / 1e3, 0, ',', '.') . ' mil';
+        return $s . '$' . number_format($a, 0, ',', '.');
+    };
 ?>
     <div class="dash-kpis" id="dropiTarjetas">
         <div class="stat-card stat-card--hero glow-blue">
             <div class="stat-info">
-                <?php /* Sube con cada pedido del período (ver DashboardDropi: "Ganancia de lo vendido"). */ ?>
-                <small>Ganancia de lo vendido</small>
-                <h2><?= $money($t['ganancia_vendida_neta']) ?></h2>
-                <?php if ($t['por_entregar'] > 0): ?>
-                    <span class="target">si se entregan <?= $t['por_entregar'] === 1 ? 'la orden que falta' : 'las ' . number_format($t['por_entregar'], 0, ',', '.') . ' que faltan' ?></span>
+                <small>Ganancia esperada hoy</small>
+                <h2><?= $money($hoyD['ganancia']) ?></h2>
+                <span class="target">
+                    <?= $hoyD['pedidos'] > 0 ? 'De ' . $plural($hoyD['pedidos'], 'pedido montado hoy', 'pedidos montados hoy') . ', si se entregan' : 'Todavía no hay pedidos hoy' ?><?= $canalSel !== 'todos' ? ' · solo ' . $h($nombreCanal[$canalSel]) : '' ?>
+                </span>
+                <?php if ($ayerD !== null): ?>
+                    <span class="target">Ayer a esta hora: <b><?= $money($ayerD['a_esta_hora']) ?></b> · todo el día: <b><?= $money($ayerD['ganancia']) ?></b></span>
                 <?php endif; ?>
-                <span class="target">Ya entregado: <b><?= $money($t['ganancia']) ?></b><?= $t['flete_devolucion'] > 0 ? ' · Fletes de regreso: <b>' . $money(-$t['flete_devolucion']) . '</b>' : '' ?></span>
-                <span class="target"><?= ($renderTrend)($tr['ganancia_vendida'] ?? $flat) ?> vs per. ant.</span>
-                <?php if ($t['sin_estimacion'] > 0): ?>
-                    <span class="target dash-aviso" title="Dropi no trae el costo del proveedor de esas órdenes: no se puede saber cuánto dejan hasta que se entreguen.">
-                        <?= $plural($t['sin_estimacion'], 'orden sin costo', 'órdenes sin costo') ?>: no suman todavía
-                    </span>
-                <?php endif; ?>
-                <?php if ($t['entregadas_sin_ganancia'] > 0): ?>
-                    <span class="target dash-aviso" title="Dropi no calculó la ganancia de esas órdenes entregadas (o todavía no están en Dropi), así que no suman aquí.">
-                        <?= $plural($t['entregadas_sin_ganancia'], 'entregada sin ganancia', 'entregadas sin ganancia') ?> de Dropi
+                <?php if ($hoyD['sin_estimacion'] > 0): ?>
+                    <span class="target dash-aviso" title="Dropi no trae el costo del proveedor de esos pedidos: no se puede saber cuánto dejan.">
+                        <?= $plural($hoyD['sin_estimacion'], 'pedido sin costo', 'pedidos sin costo') ?>: no suman todavía
                     </span>
                 <?php endif; ?>
             </div>
-            <?php if (count($barras) > 1): ?>
-            <div class="hero-barras" aria-hidden="true">
-                <?php foreach ($barras as [$et, $v]): ?>
-                    <i style="--h:<?= max(4, (int)round($v / $maxBarra * 100)) ?>%" title="<?= $h($et) ?>: <?= $plural((int)$v, 'orden', 'órdenes') ?>"></i>
+            <?php if (count($dias) > 1): ?>
+            <ol class="hero-dias" aria-label="Ganancia esperada por día">
+                <?php foreach ($dias as $i => $dia): $esHoy = $i === count($dias) - 1; ?>
+                    <li class="hero-dias__dia<?= $esHoy ? ' is-hoy' : '' ?>" title="<?= $h($dia['etiqueta']) ?>: <?= $money($dia['ganancia']) ?> · <?= $plural($dia['pedidos'], 'pedido', 'pedidos') ?>">
+                        <span class="hero-dias__valor"><?= $dia['pedidos'] > 0 ? $corto($dia['ganancia']) : '—' ?></span>
+                        <span class="hero-dias__pista" aria-hidden="true"><i style="--h:<?= max(3, (int)round(max(0, $dia['ganancia']) / $maxDia * 100)) ?>%"></i></span>
+                        <span class="hero-dias__dia-txt"><?= $h($dia['etiqueta']) ?></span>
+                    </li>
                 <?php endforeach; ?>
-            </div>
-            <p class="hero-barras__pie">Órdenes por <?= $h($porPaso) ?></p>
+            </ol>
             <?php endif; ?>
+            <?php /* Del período elegido arriba, cuando ya hay pedidos cerrados (entregados o devueltos):
+                     cuánto se entrega y lo que de verdad quedó, ya restados los fletes de las devoluciones. */
+            if ($t['cerradas'] > 0): $tasaPct = (int)round(($t['tasa_entrega'] ?? 0) * 100); ?>
             <div class="hero-tasa">
-                <div class="hero-tasa__fila"><span>Tasa de entrega</span><b><?= $pct($t['tasa_entrega']) ?></b></div>
+                <div class="hero-tasa__fila"><span>Tasa de entrega · <?= $h($periodo['etiqueta']) ?></span><b><?= $pct($t['tasa_entrega']) ?></b></div>
                 <div class="hero-tasa__pista" aria-hidden="true"><span style="width:<?= $tasaPct ?>%"></span></div>
-                <span class="hero-tasa__nota">De <?= $plural($t['cerradas'], 'orden cerrada', 'órdenes cerradas') ?>: entregadas ÷ (entregadas + devueltas)</span>
+                <span class="hero-tasa__nota">
+                    <?= $plural($t['entregadas'], 'entregada', 'entregadas') ?> · <?= $plural($t['devoluciones'], 'devuelta', 'devueltas') ?>.
+                    Ganancia real: <b><?= $money($t['ganancia_neta']) ?></b><?= $t['flete_devolucion'] > 0 ? ' (entregado ' . $money($t['ganancia']) . ' − fletes de regreso ' . $money($t['flete_devolucion']) . ')' : '' ?>
+                </span>
             </div>
+            <?php endif; ?>
         </div>
 
         <div class="stat-card glow-green">

@@ -320,7 +320,6 @@ class AdminPedidosController extends Controller
                     'ordenes'       => $this->calcTrendPct((float)$act['ordenes'],         (float)($ant['ordenes'] ?? 0)),
                     'entregado'     => $this->calcTrendPct((float)$act['valor_entregado'], (float)($ant['valor_entregado'] ?? 0)),
                     'ganancia_neta' => $this->calcTrendPct((float)$act['ganancia_neta'],   (float)($ant['ganancia_neta'] ?? 0)),
-                    'ganancia_vendida' => $this->calcTrendPct((float)$act['ganancia_vendida_neta'], (float)($ant['ganancia_vendida_neta'] ?? 0)),
                 ];
             } elseif ($dropi !== null) {
                 $dropi['periodo'] = ['rango' => $periodoD['rango'], 'etiqueta' => $periodoD['etiqueta'], 'desde' => $periodoD['desde'], 'hasta' => $periodoD['hasta']];

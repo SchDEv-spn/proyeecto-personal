@@ -2915,6 +2915,30 @@ div.dt-bottom {
 }
 div.dt-container div.dt-info { font-size: var(--text-xs); color: var(--tx-muted); padding: 0; }
 
+/* «Mostrar 10 por página»: el número va en una ficha suave, como los botones del paginador */
+div.dt-container .dt-length label { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--text-xs); color: var(--tx-muted); }
+body div.dt-container .dt-length select.dt-input {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 36px;
+  margin: 0;
+  padding: 0 30px 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--tabla-cab) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234F5F56' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+  color: var(--tx);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--t), box-shadow var(--t);
+}
+body div.dt-container .dt-length select.dt-input:hover { background-color: var(--mint); }
+body div.dt-container .dt-length select.dt-input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--green-soft); }
+@media (pointer: coarse) {
+  body div.dt-container .dt-length select.dt-input { height: 44px; }
+}
+
 /* ── Paginación ───────────────────────────────────── */
 div.dt-container .dt-paging nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 /* Con una sola página no hay nada que pasar: se esconde */
@@ -6177,17 +6201,25 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .stat-card--hero .kpi-trend.down { color: var(--red); }
 .stat-card--hero .dash-aviso { color: var(--sun); }
 
-.hero-barras { display: flex; align-items: flex-end; gap: 3px; height: 76px; margin-top: auto; }
-.hero-barras i { flex: 1; min-width: 2px; height: var(--h); border-radius: 3px 3px 0 0; background: rgba(255, 182, 39, .38); }
-.hero-barras i:last-child { background: var(--sun); }
-.hero-barras__pie { margin: calc(var(--sp-3) * -1) 0 0; font-size: var(--text-xs); color: #CFE3DA; }
+/* Ganancia esperada por día (…, antier, ayer, hoy): cifra arriba, barra y el día abajo; hoy en amarillo */
+.hero-dias { display: flex; align-items: stretch; gap: clamp(4px, .8vw, 10px); min-width: 0; margin: auto 0 0; padding: var(--sp-4) 0 0; border-top: 1px solid rgba(255, 255, 255, .18); list-style: none; }
+.hero-dias__dia { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hero-dias__valor { font-size: 11px; font-weight: 700; color: #CFE3DA; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hero-dias__pista { position: relative; width: 100%; height: 72px; }
+.hero-dias__pista i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h); border-radius: 4px 4px 0 0; background: rgba(255, 182, 39, .38); }
+.hero-dias__dia-txt { font-size: var(--text-xs); color: #CFE3DA; white-space: nowrap; }
+.hero-dias__dia.is-hoy .hero-dias__pista i { background: var(--sun); }
+.hero-dias__dia.is-hoy .hero-dias__valor, .hero-dias__dia.is-hoy .hero-dias__dia-txt { color: var(--sun); }
+@media (max-width: 479px) { .hero-dias__valor { font-size: 10px; } }
 
+/* Del período elegido, cuando ya hay pedidos cerrados: tasa de entrega y ganancia real (con fletes de regreso restados) */
 .hero-tasa { display: grid; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 1px solid rgba(255, 255, 255, .18); }
-.hero-tasa__fila { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-sm); color: #CFE3DA; }
+.hero-tasa__fila { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); font-size: var(--text-sm); color: #CFE3DA; }
 .hero-tasa__fila b { font-family: var(--font-display); font-size: var(--text-xl); color: #fff; letter-spacing: -.02em; }
 .hero-tasa__pista { height: 8px; border-radius: var(--r-full); background: rgba(255, 255, 255, .18); overflow: hidden; }
 .hero-tasa__pista span { display: block; height: 100%; border-radius: var(--r-full); background: var(--sun); }
 .hero-tasa__nota { font-size: var(--text-xs); color: #CFE3DA; }
+.hero-tasa__nota b { color: #fff; }
 
 /* ── Encabezados de sección y gráficos ── */
 .dash-dropi__head h2, .dash-etiqueta { font-family: var(--font-display); font-size: var(--text-xl); letter-spacing: -.02em; }
@@ -7219,8 +7251,6 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .dash-kpis { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); } }
 .dash-kpis > .stat-card { min-width: 0; }
-.hero-barras { min-width: 0; overflow: hidden; gap: clamp(1px, .4vw, 3px); }
-.hero-barras i { min-width: 0; }
 /* La sección es una cuadrícula de una columna: sin minmax(0, 1fr) esa columna toma el ancho de su
    contenido más largo (barras, filas de filtros que se deslizan) y todo se sale de la pantalla. */
 .dash-dropi { grid-template-columns: minmax(0, 1fr); }

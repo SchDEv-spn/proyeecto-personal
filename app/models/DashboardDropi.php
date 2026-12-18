@@ -44,6 +44,10 @@ class DashboardDropi extends Model
     private const MAX_DIAS_POR_DIA = 92;
     private const MAX_DIAS_POR_SEMANA = 750;
 
+    /** Días que muestra la tarjeta «Ganancia esperada hoy» (hoy y los anteriores). */
+    private const DIAS_GANANCIA = 7;
+    private const DIAS_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
     private const ABREVIATURAS_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     private const ESTADOS = ['nuevo', 'contactado', 'confirmado', 'enviado', 'en_oficina', 'entregado', 'devolucion', 'otro', 'cancelado'];
     /** Lo que se ve de un pedido de la landing que todavía no está en Dropi. */
@@ -165,6 +169,11 @@ class DashboardDropi extends Model
             $inicioSerie = $primera !== null ? new DateTime(substr((string)$primera, 0, 10) . ' 00:00:00', $inicio->getTimezone()) : (clone $fin)->modify('-1 day');
         }
         $res['serie'] = self::serie($entradas, [], $inicioSerie, min($fin, (clone $periodo['ahora'])->modify('+1 second')));
+
+        // Tarjeta grande: lo que se espera ganar con los pedidos de hoy y de los días anteriores (no depende del período).
+        $hoy = (clone $periodo['ahora'])->setTime(0, 0, 0);
+        $desdeDias = (clone $hoy)->modify('-' . (self::DIAS_GANANCIA - 1) . ' days');
+        $res['ganancia_dias'] = self::gananciaPorDia($filtrar($this->entradas($desdeDias, (clone $hoy)->modify('+1 day'))), $hoy, self::DIAS_GANANCIA, $periodo['ahora']);
 
         $res['hay_datos'] = true;
         $res['hay_dropi'] = $dropi['n'] > 0;
@@ -529,6 +538,42 @@ class DashboardDropi extends Model
             $c = ($o['canal'] ?? ($canales[(int)$o['id']] ?? 'whatsapp')) === 'landing' ? 'landing' : 'whatsapp';
             $out[$c]['ordenes'][$indice[$k]]++;
             if (($o['estado'] ?? '') !== 'cancelado') $out[$c]['ventas'][$indice[$k]] += (float)($o['valor'] ?? 0);
+        }
+        return $out;
+    }
+
+    /**
+     * Ganancia esperada de los pedidos montados cada día (decisión del dueño 2026-12-18): por cada pedido no cancelado,
+     * lo que deja si se entrega. Es lo estimado del día: no se resta nada por devoluciones ni fletes de regreso
+     * (de una devuelta cuenta lo que se esperaba; de una entregada, la ganancia real de Dropi si la trae).
+     * Del más viejo a hoy. 'a_esta_hora' es lo de ese día hasta la misma hora de $ahora, para comparar con hoy.
+     *
+     * @return array<int, array{fecha: string, etiqueta: string, ganancia: float, a_esta_hora: float, pedidos: int, sin_estimacion: int}>
+     */
+    public static function gananciaPorDia(array $entradas, DateTime $hoy, int $dias, DateTime $ahora): array
+    {
+        $out = [];
+        $indice = [];
+        for ($i = $dias - 1; $i >= 0; $i--) {
+            $dia = (clone $hoy)->modify('-' . $i . ' days');
+            $etiqueta = [0 => 'Hoy', 1 => 'Ayer', 2 => 'Antier'][$i]
+                ?? self::DIAS_SEMANA[(int)$dia->format('w')] . ' ' . $dia->format('j');
+            $indice[$dia->format('Y-m-d')] = count($out);
+            $out[] = ['fecha' => $dia->format('Y-m-d'), 'etiqueta' => $etiqueta, 'ganancia' => 0.0, 'a_esta_hora' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0];
+        }
+        $hora = $ahora->format('H:i:s');
+        foreach ($entradas as $o) {
+            $f = (string)($o['fecha_pedido'] ?? '');
+            $k = substr($f, 0, 10);
+            if (!isset($indice[$k]) || ($o['estado'] ?? '') === 'cancelado') continue;
+            $b = &$out[$indice[$k]];
+            $b['pedidos']++;
+            $real = ($o['estado'] ?? '') !== 'devolucion' && ($o['ganancia'] ?? null) !== null && $o['ganancia'] !== '' ? (float)$o['ganancia'] : null;
+            $est  = $real ?? (($o['ganancia_estimada'] ?? null) !== null ? (float)$o['ganancia_estimada'] : null);
+            if ($est === null) { $b['sin_estimacion']++; unset($b); continue; }
+            $b['ganancia'] += $est;
+            if (substr($f, 11, 8) <= $hora) $b['a_esta_hora'] += $est;
+            unset($b);
         }
         return $out;
     }
