@@ -100,10 +100,10 @@
                 </div>
 
                 <div class="dt-filter-bar">
-                    <div class="dt-search-wrap">
-                        <i class="fas fa-search"></i>
-                        <input type="text" id="crBuscar" placeholder="Nombre, teléfono, municipio…" autocomplete="off">
-                    </div>
+                    <form class="buscador" data-buscador role="search">
+                        <input type="search" id="crBuscar" placeholder="Nombre, teléfono o ciudad" aria-label="Buscar un cliente por nombre, teléfono o municipio" autocomplete="off" enterkeyhint="search">
+                        <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+                    </form>
                 </div>
 
                 <div class="dt-table-wrap">

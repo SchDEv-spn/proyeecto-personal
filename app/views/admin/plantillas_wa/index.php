@@ -248,9 +248,9 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
 
                             <button type="button" class="state-chip seg-limpiar" id="segLimpiar" hidden><i class="fas fa-xmark" aria-hidden="true"></i> Limpiar filtros</button>
 
-                            <form class="seg-buscar" id="segBuscarForm" role="search">
+                            <form class="buscador" id="segBuscarForm" role="search">
                                 <input type="search" id="segBuscar" placeholder="Nombre, teléfono o guía" aria-label="Buscar una orden por nombre, teléfono, guía, producto o ciudad" autocomplete="off" enterkeyhint="search">
-                                <button type="submit" class="seg-buscar__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+                                <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
                             </form>
                         </div>
 
@@ -306,10 +306,10 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                                 ¿Te equivocaste? Pulsa <b>Editar</b> en esa fila.
                             </small>
                             <?php if (count($filasProductos) >= 6): ?>
-                                <label class="dt-search-wrap dropi-busca">
-                                    <i class="fas fa-search" aria-hidden="true"></i>
-                                    <input type="search" id="segEmparejarBuscar" placeholder="Buscar entre <?= count($filasProductos) ?> productos…" autocomplete="off" aria-label="Buscar un producto de Dropi o tuyo">
-                                </label>
+                                <form class="buscador dropi-busca" data-buscador role="search">
+                                    <input type="search" id="segEmparejarBuscar" placeholder="Buscar entre <?= count($filasProductos) ?> productos…" autocomplete="off" aria-label="Buscar un producto de Dropi o tuyo" enterkeyhint="search">
+                                    <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+                                </form>
                             <?php endif; ?>
                             <div class="dropi-scroll" tabindex="0" role="region" aria-label="Productos de Dropi y los tuyos">
                                 <table class="pedidos-dt" id="tablaEmparejar">

@@ -57,7 +57,7 @@
 
             // ✅ mantener searchProductos
             $searchInputId = 'searchProductos';
-            $searchPlaceholder = 'Buscar producto, slug, estado...';
+            $searchPlaceholder = 'Buscar producto…';
 
             // ✅ CTAs del header (2 botones)
             $headerCtas = [
@@ -157,10 +157,10 @@
                             </div>
                         </div>
                         <!-- En celulares angostos el buscador de arriba se esconde: aquí queda a mano -->
-                        <label class="dt-search-wrap prod-buscar-cel">
-                            <i class="fas fa-search" aria-hidden="true"></i>
-                            <input type="search" id="searchProductosCel" placeholder="Buscar producto…" aria-label="Buscar producto" autocomplete="off">
-                        </label>
+                        <form class="buscador prod-buscar-cel" data-buscador role="search">
+                            <input type="search" id="searchProductosCel" placeholder="Buscar producto…" aria-label="Buscar producto" autocomplete="off" enterkeyhint="search">
+                            <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+                        </form>
                         <div class="dt-table-wrap">
                             <table id="tablaProductos" class="pedidos-dt" style="width:100%">
                                 <thead>

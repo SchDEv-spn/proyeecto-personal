@@ -75,19 +75,19 @@
                     <span class="chip"><i class="fas fa-circle-check"></i> Conectado</span>
                 </div>
                 <div class="panel__body">
-                    <form action="<?= BASE_URL ?>/AdminProductos/importarDropi" method="GET" class="dropi-buscar">
+                    <form action="<?= BASE_URL ?>/AdminProductos/importarDropi" method="GET" class="buscador buscador--ancho" role="search">
                         <label for="q" class="sr-only">Nombre del producto</label>
-                        <input type="search" id="q" name="q" class="form-input" required autofocus
-                               value="<?= htmlspecialchars($q) ?>" placeholder="Escribe una palabra del nombre, ej: bolso">
-                        <button type="submit" class="btn-primary"><i class="fas fa-search"></i> Buscar</button>
+                        <input type="search" id="q" name="q" required autofocus
+                               value="<?= htmlspecialchars($q) ?>" placeholder="Una palabra, ej: bolso">
+                        <button type="submit" class="buscador__btn" aria-label="Buscar en Dropi"><i class="fas fa-search" aria-hidden="true"></i></button>
                     </form>
                     <small class="help">Busca la palabra tal cual dentro del nombre del producto en Dropi. Mejor una sola palabra.</small>
-                    <form action="<?= BASE_URL ?>/AdminProductos/buscarDropi" method="POST" class="dropi-buscar dropi-buscar--id">
+                    <form action="<?= BASE_URL ?>/AdminProductos/buscarDropi" method="POST" class="buscador buscador--ancho dropi-buscar--id">
                         <?= csrf_field() ?>
                         <label for="dropi_product_id" class="sr-only">ID del producto en Dropi</label>
-                        <input type="text" id="dropi_product_id" name="dropi_product_id" class="form-input" required
-                               inputmode="numeric" placeholder="O pega el ID del producto (o su enlace de Dropi)">
-                        <button type="submit" class="btn-detail"><i class="fas fa-hashtag"></i> Traer por ID</button>
+                        <input type="text" id="dropi_product_id" name="dropi_product_id" required
+                               inputmode="numeric" placeholder="O pega el ID o el enlace">
+                        <button type="submit" class="buscador__btn" aria-label="Traer por ID"><i class="fas fa-search" aria-hidden="true"></i></button>
                     </form>
                     <small class="help">El ID sale en el enlace del producto en Dropi. Puede tardar unos segundos: Dropi no deja buscar por ID directo y hay que recorrer el catálogo.</small>
                 </div>

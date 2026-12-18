@@ -192,10 +192,10 @@
                             </div>
 
                             <!-- Búsqueda -->
-                            <div class="dt-search-wrap">
-                                <i class="fas fa-search"></i>
-                                <input type="text" id="dtSearchInput" placeholder="Buscar nombre, ciudad, producto…">
-                            </div>
+                            <form class="buscador" data-buscador role="search">
+                                <input type="search" id="dtSearchInput" placeholder="Nombre, ciudad o producto" aria-label="Buscar un pedido por nombre, ciudad o producto" autocomplete="off" enterkeyhint="search">
+                                <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+                            </form>
 
                         </div><!-- /dt-filter-bar -->
 
