@@ -1804,8 +1804,18 @@
     .replace(/ de \*{producto}\*/g, '')
     .replace(/\*{producto}\*/g, 'pedido');
 
+  // Club de clientes: data.club = { enlace, regalo, vence } solo si a esa orden le toca enlace. Si no,
+  // se quita el párrafo entero que lo nombra.
+  const sinClub = (template) => template.split('\n\n').filter(p => !p.includes('{enlace_club}')).join('\n\n');
+  const getRegaloClub = (club) => club.regalo
+    ? 'Por tu compra tienes *' + club.regalo + ' de regalo* para tu próximo pedido en nuestra tienda solo para clientes, hasta el *' + club.vence + '*.'
+    : 'Ya puedes entrar a nuestra tienda solo para clientes.';
+  const conClub = (template, club) => club && club.enlace
+    ? template.replace(/{regalo_club}/g, () => getRegaloClub(club)).replace(/{enlace_club}/g, () => club.enlace)
+    : sinClub(template);
+
   const resolveMsg = (template, data) =>
-    (data.producto ? template : sinProducto(template))
+    conClub(data.producto ? template : sinProducto(template), data.club)
       .replace(/{nombre}/g,         data.nombre                        || '')
       .replace(/{apellidos}/g,       data.apellidos                     || '')
       .replace(/{producto}/g,        data.producto                      || '')

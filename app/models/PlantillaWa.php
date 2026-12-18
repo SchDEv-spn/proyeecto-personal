@@ -49,6 +49,12 @@ class PlantillaWa extends Model
      */
     private const TEMPLATES_VERSION = '2026-12-14-2';
 
+    /**
+     * El enlace al Club de clientes, al final de «Pedir foto». El compositor quita este párrafo entero cuando la
+     * orden no tiene enlace (club apagado, no entregada…), así que puede estar siempre en la plantilla.
+     */
+    private const PARRAFO_CLUB = "\n\n🎁 {regalo_club} Entra aquí 👇\n{enlace_club}";
+
     /** Plantillas que existieron y ya no se ofrecen: se borran de la tabla al refrescar. */
     private const RETIRADAS = ['contactado'];
 
@@ -83,6 +89,22 @@ class PlantillaWa extends Model
 
         $this->migrateTemplates();          // agrega estados nuevos que falten
         $this->refrescarSiDesactualizado(); // propaga cambios de copy una vez por versión
+        $this->agregarParrafoClub();
+    }
+
+    /**
+     * Agrega el párrafo del club a «Pedir foto» en las tablas ya sembradas, una sola vez y sin tocar el resto del
+     * texto (subir TEMPLATES_VERSION reescribiría todas las plantillas, incluso las cambiadas a mano).
+     */
+    private function agregarParrafoClub(): void
+    {
+        $settings = new AppSettings();
+        if ($settings->get('plantillas_wa_club') === '1') return;
+        $settings->set('plantillas_wa_club', '1');
+        if ($settings->get('plantillas_wa_club') !== '1') return;
+
+        $this->db->prepare("UPDATE plantillas_wa SET mensaje = CONCAT(mensaje, ?) WHERE estado = 'entregado' AND mensaje NOT LIKE '%{enlace_club}%'")
+            ->execute([self::PARRAFO_CLUB]);
     }
 
     /**
@@ -169,7 +191,7 @@ class PlantillaWa extends Model
             ],
             'entregado' => [
                 '¿Cómo llegó todo?',
-                "Hola {nombre} 😊 ¿Cómo te fue con tu *{producto}*?\n\n📸 Si todo llegó bien, nos alegraría mucho que nos mandes una foto.\n✅ Y si algo no está bien, dinos: tienes *garantía de 1 año* por defectos de fabricación.\n\n¡Gracias por confiar en nosotros! 🙏",
+                "Hola {nombre} 😊 ¿Cómo te fue con tu *{producto}*?\n\n📸 Si todo llegó bien, nos alegraría mucho que nos mandes una foto.\n✅ Y si algo no está bien, dinos: tienes *garantía de 1 año* por defectos de fabricación.\n\n¡Gracias por confiar en nosotros! 🙏" . self::PARRAFO_CLUB,
             ],
             'cancelado' => [
                 'Pedido cancelado',

@@ -141,7 +141,7 @@ class AdminClubController extends Controller
             $filtro = in_array($texto('f'), Club::FILTROS, true) ? $texto('f') : 'todos';
             $buscar = mb_substr(trim($texto('q')), 0, 60);
             $n      = max(30, min(1000, (int)$texto('n')));
-            $datos += ['filtro' => $filtro, 'buscar' => $buscar, 'n' => $n, 'conteo' => $club->conteo(), 'lista' => $club->accesos($filtro, $buscar, $n), 'base' => $this->baseEnlace()];
+            $datos += ['filtro' => $filtro, 'buscar' => $buscar, 'n' => $n, 'conteo' => $club->conteo(), 'lista' => $club->accesos($filtro, $buscar, $n), 'base' => Club::baseEnlace()];
         } elseif ($tab === 'resultados') {
             $datos += ['embudo' => $club->embudo()];
         }
@@ -160,12 +160,6 @@ class AdminClubController extends Controller
         $datos['errores'] = array_filter([$this->flash('club_error')]);
         header('Vary: X-Requested-With');
         $this->view('admin/club/index', $datos);
-    }
-
-    private function baseEnlace(): string
-    {
-        $host = preg_replace('/[^A-Za-z0-9\.\-:]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
-        return (es_entorno_local() ? 'http' : 'https') . '://' . $host . BASE_URL . '/club/';
     }
 
     private function esAjax(): bool

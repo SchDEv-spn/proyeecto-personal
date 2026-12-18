@@ -346,6 +346,94 @@ class Club extends Model
         return ['filas' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
     }
 
+    /** La dirección pública de la que cuelgan los enlaces: baseEnlace() + token. */
+    public static function baseEnlace(): string
+    {
+        $host = preg_replace('/[^A-Za-z0-9\.\-:]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+        return (es_entorno_local() ? 'http' : 'https') . '://' . $host . BASE_URL . '/club/';
+    }
+
+    /**
+     * El enlace que le toca a cada orden de Dropi, para ponerlo en el mensaje «Pedir foto». Aquí NO se guarda
+     * nada: el token sale siempre igual para la misma orden, y el acceso se crea cuando el mensaje se envía
+     * (registrarEnvio). Así, mirar la lista no llena el club de enlaces que nadie recibió.
+     *
+     * No hay enlace si el club está apagado, la orden no está entregada, el dueño le apagó el suyo a ese
+     * cliente, o esta orden ya gastó su regalo (usado o vencido).
+     *
+     * @param array $ordenes  filas de dropi_ordenes (id, estado, telefono)
+     * @return array<int, array{token:string, vence_at:string}>  por id de la orden
+     */
+    public function enlacesDe(array $ordenes): array
+    {
+        if (!$this->encendido()) return [];
+        $tels = [];
+        foreach ($ordenes as $o) {
+            $tel = self::telefono10((string)$o['telefono']);
+            if ($o['estado'] === 'entregado' && $tel !== '') $tels[(int)$o['id']] = $tel;
+        }
+        $secreto = $tels ? $this->secreto() : '';
+        if ($secreto === '') return [];
+
+        $unicos = array_values(array_unique($tels));
+        $marcas = static fn(array $a): string => implode(',', array_fill(0, count($a), '?'));
+        $stmt = $this->db->prepare('SELECT * FROM club_accesos WHERE dropi_orden_id IN (' . $marcas($tels) . ') OR telefono IN (' . $marcas($unicos) . ') ORDER BY id');
+        $stmt->execute([...array_keys($tels), ...$unicos]);
+        $deOrden = $ultimo = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            if ($a['dropi_orden_id'] !== null) $deOrden[(int)$a['dropi_orden_id']] = $a;
+            $ultimo[$a['telefono']] = $a;
+        }
+
+        $ahora = date('Y-m-d H:i:s');
+        $vence = date('Y-m-d 23:59:59', strtotime('+' . $this->reglas()['dias'] . ' days'));   // el último día cuenta completo
+        $out = [];
+        foreach ($tels as $id => $tel) {
+            $propio = $deOrden[$id] ?? null;
+            if (!(int)(($propio ?? $ultimo[$tel] ?? ['activo' => 1])['activo'])) continue;
+            if ($propio && ($propio['cupon_usado_pedido_id'] !== null || $propio['vence_at'] < $ahora)) continue;
+            $out[$id] = $propio
+                ? ['token' => $propio['token'], 'vence_at' => $propio['vence_at']]
+                : ['token' => substr(hash_hmac('sha256', 'club|' . $id, $secreto), 0, 32), 'vence_at' => $vence];
+        }
+        return $out;
+    }
+
+    /**
+     * El mensaje con el enlace de esta orden se envió: se abre su acceso. Solo un regalo vivo por teléfono: los
+     * anteriores sin usar vencen ahora (ese cliente sigue entrando por ellos, pero sin regalo).
+     * Repetirlo no crea otro ni alarga la fecha.
+     */
+    public function registrarEnvio(array $orden): bool
+    {
+        $enlace = $this->enlacesDe([$orden])[(int)$orden['id']] ?? null;
+        if (!$enlace) return false;
+
+        $ahora = date('Y-m-d H:i:s');
+        $tel   = self::telefono10((string)$orden['telefono']);
+        $this->db->prepare('UPDATE club_accesos SET vence_at = ? WHERE telefono = ? AND token <> ? AND cupon_usado_pedido_id IS NULL AND vence_at > ?')
+            ->execute([date('Y-m-d H:i:s', time() - 1), $tel, $enlace['token'], $ahora]);
+        return $this->db->prepare('INSERT INTO club_accesos (token, telefono, nombre, dropi_orden_id, creado_at, vence_at) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id')
+            ->execute([$enlace['token'], $tel, mb_substr(trim($orden['nombre'] . ' ' . $orden['apellidos']), 0, 150), (int)$orden['id'], $ahora, $enlace['vence_at']]);
+    }
+
+    /** Los 10 dígitos del teléfono, o '' si no alcanza. */
+    private static function telefono10(string $telefono): string
+    {
+        $d = (string)preg_replace('/\D+/', '', $telefono);
+        return strlen($d) >= 10 ? substr($d, -10) : '';
+    }
+
+    /** Con lo que se firman los tokens, para que nadie los pueda adivinar. Se crea una sola vez. */
+    private function secreto(): string
+    {
+        $s = (string)$this->ajustes->get('club_secreto', '');
+        if ($s !== '') return $s;
+        // INSERT IGNORE: si dos pantallas llegan a la vez, las dos se quedan con el primero.
+        $this->db->prepare('INSERT IGNORE INTO app_settings (`key`, `value`) VALUES (?, ?)')->execute(['club_secreto', bin2hex(random_bytes(32))]);
+        return (string)$this->ajustes->get('club_secreto', '');
+    }
+
     /** Apaga o vuelve a encender el enlace de un cliente. */
     public function activarAcceso(int $id, bool $si): bool
     {

@@ -74,6 +74,22 @@ class AdminPlantillasWaController extends Controller
             $datos[(int)$o['id']] = $dato;
         }
 
+        // Club de clientes: a las entregadas les va su enlace personal en «Pedir foto» (si el club está encendido).
+        $club    = new Club();
+        $enlaces = $club->enlacesDe($pagina['filas']);
+        if ($enlaces) {
+            $regalo = $club->reglas()['regalo'];
+            $meses  = [1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+            foreach ($enlaces as $id => $e) {
+                $vence = strtotime($e['vence_at']);
+                $datos[$id]['club'] = [
+                    'enlace' => Club::baseEnlace() . $e['token'],
+                    'regalo' => $regalo > 0 ? '$' . number_format($regalo, 0, ',', '.') : '',
+                    'vence'  => (int)date('j', $vence) . ' de ' . $meses[(int)date('n', $vence)],
+                ];
+            }
+        }
+
         echo json_encode([
             'draw'            => (int)($_GET['draw'] ?? 0),
             'recordsTotal'    => $pagina['total'],
@@ -141,6 +157,9 @@ class AdminPlantillasWaController extends Controller
 
         $ordenes = new DropiOrden();
         $orden   = $ordenes->porId($id);
+        // El mensaje llevaba el enlace del club: se abre el acceso. Va antes que el aviso para que, si falla, la orden
+        // siga pendiente y se le pueda volver a escribir (el enlace es el mismo).
+        if ($orden && !$solo && !empty($_POST['club'])) (new Club())->registrarEnvio($orden);
         if (!$orden || !$ordenes->registrarAviso($id, $estado, $guia, $tipoNovedad)) {
             echo json_encode(['ok' => false, 'error' => 'No encontré la orden']);
             exit;

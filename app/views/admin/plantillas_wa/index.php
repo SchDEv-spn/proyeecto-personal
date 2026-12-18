@@ -724,15 +724,17 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
 
     // ── Acciones de cada fila ──
     // despues: lo que se hace cuando la lista ya se actualizó (la tarjeta «Avisando» del celular pasa al siguiente).
-    const registrar = (d, estado, guia, soloMarcar, seguir, novedadTipo, despues) => {
+    // texto: lo que se envió; si llevaba el enlace del club, el servidor le abre el acceso a ese cliente.
+    const registrar = (d, estado, guia, soloMarcar, seguir, novedadTipo, despues, texto) => {
         const fd = new FormData();
         fd.append('orden_id', d.ordenId);
         fd.append('estado', estado);
         fd.append('guia', guia || '');
         if (novedadTipo) fd.append('novedad_tipo', novedadTipo);   // el motivo que se eligió al escribir por la novedad
         if (soloMarcar) fd.append('solo_marcar', '1');
+        if (d.club && !soloMarcar && String(texto || '').includes(d.club.enlace)) fd.append('club', '1');
         fd.append('csrf_token', window.__CSRF__ || '');
-        return fetch(BASE + '/AdminPlantillasWa/registrarAvisoDropi', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } })
+        return fetch(BASE + '/AdminPlantillasWa/registrarAvisoDropi', { method: 'POST', body: fd, keepalive: true, headers: { 'X-Requested-With': 'fetch' } })
             .then(r => r.json())
             .then(j => {
                 if (!j.ok) { alert(j.error || 'No se pudo guardar el aviso.'); return; }
@@ -748,7 +750,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     const abrirAviso = (d) => {
         // Sin "id": el compositor lo usa para pedidos de la landing y aquí no aplica.
         window.WaPicker.open({ ...d }, {
-            onSend: (mensaje, estado, guia, novedadTipo) => { registrar(d, estado, guia, false, enCola() && chkSiguiente.checked, novedadTipo); },
+            onSend: (mensaje, estado, guia, novedadTipo) => { registrar(d, estado, guia, false, enCola() && chkSiguiente.checked, novedadTipo, null, mensaje); },
         });
     };
     function siguienteDeLaCola() {
@@ -914,12 +916,13 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
         window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && abierta && !document.querySelector('.wa-picker-overlay')) cerrar(false); });
 
         // Anotar el aviso y pasar al siguiente cuando la lista ya se actualizó.
-        const anotar = (soloMarcar, estado, guia, novTipo) => {
+        const anotar = (soloMarcar, estado, guia, novTipo, texto) => {
             const d = actual;
             if (!d) return;
             avisados++;
             registrar(d, estado || d.siguiente, guia !== undefined ? guia : (d.numeroGuia || ''), soloMarcar, false,
-                novTipo !== undefined ? novTipo : (d.siguiente === 'novedad' ? tipoNovedad : ''), () => { if (abierta) siguiente(); });
+                novTipo !== undefined ? novTipo : (d.siguiente === 'novedad' ? tipoNovedad : ''), () => { if (abierta) siguiente(); },
+                texto !== undefined ? texto : mensaje(d));
         };
 
         enviar.addEventListener('click', (e) => {
@@ -949,7 +952,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
                 window.WaPicker.open({ ...datosConMotivo(d), estado: d.siguiente, novedadTipo: tipoNovedad || d.novedadTipo }, {
                     onSend: (m, estado, guia, novTipo) => {
                         setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), 300);   // cierra la ventana
-                        anotar(false, estado, guia, novTipo);
+                        anotar(false, estado, guia, novTipo, m);
                     },
                 });
             }
