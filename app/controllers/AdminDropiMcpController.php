@@ -89,7 +89,19 @@ class AdminDropiMcpController extends Controller
         $this->requireCsrf();
         header('Content-Type: application/json; charset=utf-8');
 
+        session_write_close(); // tarda unos segundos: que no deje esperando al resto del panel
         $r = (new DropiMcpSync())->ejecutar();
         echo json_encode($r);
+    }
+
+    /** Al buscar un número en Seguimiento: pone al día solo las órdenes de ese cliente (ver DropiMcpSync::alDia). */
+    public function alDia(): void
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+
+        session_write_close();
+        echo json_encode((new DropiMcpSync())->alDia(mb_substr((string)($_POST['numero'] ?? ''), 0, 40)), JSON_UNESCAPED_UNICODE);
     }
 }

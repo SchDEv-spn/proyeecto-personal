@@ -254,6 +254,9 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                             </form>
                         </div>
 
+                        <?php /* Al buscar un teléfono o una guía se actualiza solo desde Dropi; aquí se dice en qué va. */ ?>
+                        <p class="seg-dropi-consulta" id="segDropiConsulta" role="status" hidden></p>
+
                         <?php /* Solo en la cola de avisos: arrancar a avisar y seguir con el siguiente sin buscarlo en la lista. */ ?>
                         <div class="seg-cola" id="segCola" hidden>
                             <button type="button" class="btn-primary" id="segEmpezar"><i class="fab fa-whatsapp" aria-hidden="true"></i> Empezar a avisar<span class="seg-empezar-n"> (<span id="segEmpezarN"><?= (int)($c['por_avisar'] ?? 0) ?></span>)</span></button>
@@ -673,7 +676,40 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
         texto = texto.trim();
         if (texto === buscar) return;
         buscar = texto; marcarBusqueda(); recargar();
+        ponerAlDia();
     };
+
+    // Al consultar un número completo (teléfono o guía) se le pregunta a Dropi por las órdenes de ese cliente:
+    // primero se ve lo guardado y, si algo cambió, la lista se vuelve a cargar sin perder la búsqueda.
+    const mcpConectado = <?= !empty($mcpConectado) ? 'true' : 'false' ?>;
+    const msgConsulta = document.getElementById('segDropiConsulta');
+    const esNumeroCompleto = (t) => /^[\d\s+().-]+$/.test(t) && t.replace(/\D/g, '').length >= 10;
+    let turnoAlDia = 0; // si se busca otra cosa mientras Dropi responde, la respuesta vieja no cambia el aviso
+    const avisarConsulta = (icono, texto) => {
+        const i = document.createElement('i');
+        i.className = 'fas ' + icono; i.setAttribute('aria-hidden', 'true');
+        msgConsulta.replaceChildren(i, ' ' + texto);
+        msgConsulta.hidden = false;
+    };
+    function ponerAlDia() {
+        const mio = ++turnoAlDia;
+        if (!mcpConectado || !esNumeroCompleto(buscar)) { msgConsulta.hidden = true; return; }
+        avisarConsulta('fa-spinner fa-spin', 'Revisando en Dropi si hay algo más nuevo…');
+        const fd = new FormData();
+        fd.append('csrf_token', window.__CSRF__ || '');
+        fd.append('numero', buscar);
+        fetch(BASE + '/AdminDropiMcp/alDia', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } })
+            .then(r => r.json())
+            .catch(() => ({ ok: false, error: 'No se pudo consultar Dropi.' }))
+            .then(j => {
+                const ultima = document.getElementById('mcpUltimaTxt');
+                if (j.completa && ultima) ultima.textContent = 'actualizado justo ahora';
+                if (j.cambio) recargar(false);
+                if (mio !== turnoAlDia) return;
+                if (j.ok) avisarConsulta('fa-circle-check', 'Al día con Dropi.');
+                else avisarConsulta('fa-circle-exclamation', (j.error || 'No se pudo consultar Dropi.') + ' Esto es lo último guardado.');
+            });
+    }
     document.getElementById('segBuscar').addEventListener('input', (e) => {
         clearTimeout(temporizador);
         temporizador = setTimeout(() => aplicarBusqueda(e.target.value), 300);
@@ -733,6 +769,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
         marcarPendientes();
         clearTimeout(temporizador);
         marcarBusqueda();
+        ponerAlDia(); // sin búsqueda: solo quita el aviso
         document.getElementById('segBuscar').value = '';
         document.getElementById('segDesde').value = '';
         document.getElementById('segHasta').value = '';
