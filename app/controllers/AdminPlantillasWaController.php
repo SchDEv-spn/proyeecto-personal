@@ -13,12 +13,10 @@ class AdminPlantillasWaController extends Controller
         $ordenes    = new DropiOrden();
         $contadores = $ordenes->contadores();
         // En el PC abre sin filtro (todas las órdenes). El botón «Avisar» del celular pide ?vista=auto:
-        // ahí sí se abre la lista que tenga trabajo (por avisar, esperando, en camino).
+        // ahí sí se abre la cola de avisos, y si no hay nadie por avisar, todas.
         $vista = (string)($_GET['vista'] ?? '');
         if ($vista === 'auto') {
-            $vista = $contadores['por_avisar'] > 0 ? 'por_avisar'
-                : ($contadores['esperando'] > 0 ? 'esperando'
-                : ($contadores['en_camino'] > 0 ? 'en_camino' : 'todas'));
+            $vista = $contadores['por_avisar'] > 0 ? 'por_avisar' : 'todas';
         } elseif (!in_array($vista, DropiOrden::VISTAS, true)) {
             $vista = 'todas';
         }

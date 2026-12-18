@@ -428,6 +428,15 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     const datos     = new Map(); // id de orden → datos para armar el mensaje
     let diasCola = null, hoySrv = ''; // en la cola de avisos: cuántas órdenes hay por día, y qué día es hoy para el servidor
     let vista  = <?= json_encode($vistaInicial ?? 'todas') ?>;
+    // Los enlaces del Dashboard llegan con ?vista=…: se usa una vez y se quita de la dirección,
+    // para que al recargar la página abra sin filtros.
+    try {
+        const dir = new URL(location.href);
+        if (dir.searchParams.has('vista')) {
+            dir.searchParams.delete('vista');
+            history.replaceState(history.state, '', dir.pathname + dir.search + dir.hash);
+        }
+    } catch (e) { /* navegador viejo: el filtro se quita con «Limpiar filtros» */ }
     let buscar = '', desde = '', hasta = '', estatus = '', transp = '', pendientes = false, temporizador = null;
 
     const esMovil = () => window.matchMedia('(max-width: 599px)').matches;
