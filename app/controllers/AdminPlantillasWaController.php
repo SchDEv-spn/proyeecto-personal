@@ -339,8 +339,8 @@ class AdminPlantillasWaController extends Controller
         if (!$siguiente) [$estCorto, $estClase] = [$recTexto, $recClase];   // sin aviso pendiente: lo mismo que el PC
         $corto = self::nombreCorto((string)$o['nombre'], (string)$o['apellidos']);
         $estMovil = '<span class="seg-est seg-est--' . $estClase . '"><span class="seg-est__p" aria-hidden="true"></span>' . $e($estCorto) . '</span>';
-        $movilHtml = '<span class="seg-mov"><span class="seg-mov__nombre">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</span>' . $estMovil . '</span>';
-        $accion .= '<button type="button" class="seg-wa-red" data-act="avisar" data-id="' . (int)$o['id'] . '" aria-label="Avisar a ' . $e($nombre !== '' ? $nombre : 'este cliente') . ' por WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></button>';
+        $movilHtml = '<span class="seg-mov"><span class="ped-av" aria-hidden="true"></span><span class="seg-mov__txt"><span class="seg-mov__nombre">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</span>' . $estMovil . '</span></span>';
+        $accion .= '<button type="button" class="seg-wa-red" data-act="avisar" data-id="' . (int)$o['id'] . '" aria-label="Avisar a ' . $e($nombre !== '' ? $nombre : 'este cliente') . ' por WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i> Mensaje</button>';
 
         // Primer nombre y primer apellido para ahorrar espacio; el completo queda al pasar el mouse.
         $clienteHtml = $movilHtml . '<strong title="' . $e($nombre) . '">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>'

@@ -248,10 +248,10 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
 
                             <button type="button" class="state-chip seg-limpiar" id="segLimpiar" hidden><i class="fas fa-xmark" aria-hidden="true"></i> Limpiar filtros</button>
 
-                            <div class="dt-search-wrap">
-                                <i class="fas fa-search"></i>
-                                <input type="text" id="segBuscar" placeholder="Nombre, teléfono, guía, producto, ciudad…" autocomplete="off">
-                            </div>
+                            <form class="seg-buscar" id="segBuscarForm" role="search">
+                                <input type="search" id="segBuscar" placeholder="Nombre, teléfono o guía" aria-label="Buscar una orden por nombre, teléfono, guía, producto o ciudad" autocomplete="off" enterkeyhint="search">
+                                <button type="submit" class="seg-buscar__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+                            </form>
                         </div>
 
                         <?php /* Solo en la cola de avisos: arrancar a avisar y seguir con el siguiente sin buscarlo en la lista. */ ?>
@@ -444,7 +444,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
 
     const marcarVista = () => {
         tarjetas.forEach(t => t.classList.toggle('is-active', t.dataset.vista === vista));
-        // Celular: en la cola de avisos no se muestran los filtros (eso es para buscar en el historial).
+        // Celular: en la cola de avisos, de los filtros solo queda el buscador.
         document.getElementById('seguimientoDropi').classList.toggle('seg-vista-cola', vista === 'por_avisar');
         // En "Por avisar hoy" ya se ve solo lo pendiente: el botón "Faltan por avisar" sobra.
         btnPendientes.hidden = vista === 'por_avisar';
@@ -667,9 +667,26 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     btnPendientes.addEventListener('click', () => { pendientes = !pendientes; marcarPendientes(); recargar(); });
 
     // ── Búsqueda ──
+    // Mientras se busca se esconde «Ya avisé a todos»: marca el día entero, no solo lo encontrado.
+    const marcarBusqueda = () => document.getElementById('seguimientoDropi').classList.toggle('seg-buscando', buscar !== '');
+    const aplicarBusqueda = (texto) => {
+        texto = texto.trim();
+        if (texto === buscar) return;
+        buscar = texto; marcarBusqueda(); recargar();
+    };
     document.getElementById('segBuscar').addEventListener('input', (e) => {
         clearTimeout(temporizador);
-        temporizador = setTimeout(() => { buscar = e.target.value.trim(); recargar(); }, 300);
+        temporizador = setTimeout(() => aplicarBusqueda(e.target.value), 300);
+    });
+    // La lupa (o Enter): busca ya; en el celular esconde el teclado para ver los resultados.
+    // Con el campo vacío, la lupa solo pone el cursor en él.
+    document.getElementById('segBuscarForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const campo = document.getElementById('segBuscar');
+        clearTimeout(temporizador);
+        if (!campo.value.trim() && !buscar) { campo.focus(); return; }
+        aplicarBusqueda(campo.value);
+        if (esMovil()) campo.blur();
     });
 
     // ── Fecha del pedido ──
@@ -714,6 +731,8 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
     btnLimpiar.addEventListener('click', () => {
         vista = 'todas'; estatus = ''; transp = ''; buscar = ''; pendientes = false;
         marcarPendientes();
+        clearTimeout(temporizador);
+        marcarBusqueda();
         document.getElementById('segBuscar').value = '';
         document.getElementById('segDesde').value = '';
         document.getElementById('segHasta').value = '';

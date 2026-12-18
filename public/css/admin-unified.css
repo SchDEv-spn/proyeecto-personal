@@ -7665,6 +7665,17 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .seg-rec-fila__txt .seg-est { white-space: normal; }
 .seg-rec-fila + .seg-est--linea { margin-top: 6px; }
 
+/* Buscador de Seguimiento: campo blanco con la lupa en un botón verde */
+.seg-buscar { display: flex; align-items: center; flex: 0 1 340px; min-width: 260px; height: 44px; margin-left: auto; padding: 4px 4px 4px 16px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-xs); transition: border-color var(--t), box-shadow var(--t); }
+.seg-buscar:hover { border-color: var(--green-mid); }
+.seg-buscar:focus-within { border-color: var(--green-dark); box-shadow: 0 0 0 3px var(--green-soft); }
+.seg-buscar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: 500 var(--text-sm) var(--font); color: var(--tx); text-overflow: ellipsis; }
+.seg-buscar input::placeholder { color: var(--tx-muted); opacity: 1; }
+.seg-buscar__btn { flex: none; width: 40px; height: 100%; margin-left: 8px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: var(--green-dark); color: #fff; font-size: 14px; cursor: pointer; transition: background var(--t); }
+.seg-buscar__btn:hover { background: var(--green-mid); }
+.seg-buscar__btn:focus-visible { outline: 3px solid var(--green-mid); outline-offset: 2px; }
+#seguimientoDropi.seg-buscando .seg-grupo__ya { display: none; }
+
 @media (max-width: 599px) {
   .hdr-pc { display: none; }
   .hdr-movil { display: inline; }
@@ -7727,7 +7738,12 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   /* La lista sin el recuadro de tabla; en la cola de avisos, sin filtros */
   #seguimientoDropi .table-container { background: transparent; border: none; box-shadow: none; padding: 0; margin-top: 0 !important; overflow: visible; }
   #seguimientoDropi .table-header { display: none; }
-  #seguimientoDropi.seg-vista-cola .dt-filter-bar { display: none; }
+  #seguimientoDropi .dt-filter-bar { padding: 0 0 var(--sp-3); border-bottom: 0; }
+  #seguimientoDropi.seg-vista-cola .dt-filter-bar > :not(.seg-buscar) { display: none; }
+  #seguimientoDropi.seg-vista-cola.seg-buscando #segCola { display: none; }   /* «Empezar a avisar (N)» cuenta a todos, no a lo buscado */
+  .seg-buscar { order: -1; grid-column: 1 / -1; height: 52px; min-width: 0; margin-left: 0; border-radius: 16px; }
+  .seg-buscar input { font-size: 16px; }   /* con menos, el iPhone acerca la pantalla */
+  .seg-buscar__btn { width: 48px; border-radius: 12px; font-size: 16px; }
   #seguimientoDropi .dt-table-wrap { overflow: visible; border: none; background: transparent; padding: 0; }
   #seguimientoDropi .dt-length { display: none; }
 
@@ -7743,29 +7759,28 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   body #seguimientoDropi div.dt-container .dt-paging .dt-paging-button.disabled,
   body #seguimientoDropi div.dt-container .dt-paging .dt-paging-button.disabled:hover { background: var(--surface-2); color: var(--tx-dim) !important; }
 
-  /* Fichas: el nombre y qué decirle, botón redondo de WhatsApp; las del mismo día van unidas */
+  /* Fichas como las de Pedidos: ícono de usuario, nombre, qué decirle y «Mensaje»; se toca la ficha entera */
   #tablaOrdenesDropi, #tablaOrdenesDropi tbody { display: block; width: 100% !important; border: none; background: transparent; }
   #tablaOrdenesDropi thead { display: none; }
   #tablaOrdenesDropi tbody tr:not(.seg-grupo) {
-    display: flex; align-items: center; gap: 10px; margin-bottom: 2px; padding: 8px 8px 8px 14px;
-    background: var(--surface); border-radius: 4px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px 14px 12px var(--sp-4);
+    background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-xs); cursor: pointer;
   }
-  #tablaOrdenesDropi tbody tr:not(.seg-grupo):first-child,
-  #tablaOrdenesDropi tbody tr.seg-grupo + tr { border-top-left-radius: 16px; border-top-right-radius: 16px; }
-  #tablaOrdenesDropi tbody tr:not(.seg-grupo):last-child,
-  #tablaOrdenesDropi tbody tr:not(.seg-grupo):has(+ tr.seg-grupo) { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
   #tablaOrdenesDropi tbody tr:not(.seg-grupo) > td { display: none; padding: 0; border: none; background: transparent; }
   #tablaOrdenesDropi tbody tr:not(.seg-grupo) > td:first-child { display: block; flex: 1; min-width: 0; }
   #tablaOrdenesDropi tbody tr:not(.seg-grupo) > td:last-child { display: block; flex: none; width: auto; }
   #tablaOrdenesDropi tbody tr:not(.seg-grupo) > td:first-child > :not(.seg-mov),
   #tablaOrdenesDropi tbody tr:not(.seg-grupo) > td:last-child > :not(.seg-wa-red) { display: none; }
   #tablaOrdenesDropi tbody tr > td.dt-empty { display: block; flex: 1; padding: var(--sp-5) var(--sp-3); text-align: center; color: var(--tx-muted); }
-  .seg-mov { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+  .seg-mov { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .seg-mov__txt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
   .seg-mov__nombre { max-width: 100%; font-size: var(--text-base); font-weight: 700; color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .seg-wa-red {
-    display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%;
-    border: none; background: var(--mint); color: var(--green-dark); font-size: 22px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px;
+    border: none; border-radius: 11px; background: var(--soft-green); color: #146C34;   /* como «Escribir» de Pedidos */
+    font: 700 13px/1 var(--font); white-space: nowrap; cursor: pointer;
   }
+  .seg-wa-red i { font-size: 15px; }
 
   /* Título de cada día: en mayúsculas, rojo si está atrasado, y «Ya avisé a todos» como enlace */
   #tablaOrdenesDropi tbody tr.seg-grupo { display: block; }
