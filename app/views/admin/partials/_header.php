@@ -18,6 +18,15 @@ if (!empty($headerCta) && empty($headerCtas)) {
 <script>
 window.__CSRF__ = '<?= htmlspecialchars(csrf_token(), ENT_QUOTES) ?>';
 window.BASE_URL = '<?= BASE_URL ?>';
+// Buscadores que filtran mientras se escribe ([data-buscador]): la lupa no recarga la página. Vacío, pone el cursor
+// en el campo; con texto, en el celular esconde el teclado para ver los resultados.
+document.addEventListener('submit', function (e) {
+    if (!e.target.hasAttribute('data-buscador')) return;
+    e.preventDefault();
+    var campo = e.target.querySelector('input');
+    if (!campo.value.trim()) campo.focus();
+    else if (window.matchMedia('(pointer: coarse)').matches) campo.blur();
+});
 </script>
 
 <header class="material-header">
@@ -57,14 +66,16 @@ window.BASE_URL = '<?= BASE_URL ?>';
         <?php endif; ?>
 
         <?php if ($showSearch): ?>
-            <div class="search-bar">
-                <i class="fas fa-search"></i>
+            <form class="buscador" data-buscador role="search">
                 <input
                     id="<?= htmlspecialchars($searchInputId) ?>"
-                    type="text"
+                    type="search"
                     placeholder="<?= htmlspecialchars($searchPlaceholder) ?>"
+                    aria-label="<?= htmlspecialchars($searchPlaceholder) ?>"
+                    autocomplete="off"
                 >
-            </div>
+                <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
+            </form>
         <?php endif; ?>
 
         <!-- Usuario -->
