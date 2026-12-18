@@ -26,6 +26,7 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
     <div class="club-estado<?= $encendido ? '' : ' club-estado--off' ?>">
         <strong><span class="club-estado__punto" aria-hidden="true"></span><?= $encendido ? 'Club encendido' : 'Club apagado' ?></strong>
         <span><?= $plural($nVisibles, 'producto', 'productos') ?> <?= $encendido ? 'a la vista' : 'para mostrar' ?></span>
+        <?php if ($nVisibles): ?><a class="club-ver" href="<?= BASE_URL ?>/club/vista"><i class="fas fa-eye" aria-hidden="true"></i> Ver la tienda</a><?php endif; ?>
     </div>
     <nav class="club-tabs" aria-label="Secciones del club">
         <?php foreach ($pestanas as $k => $nombre): ?>

@@ -289,6 +289,8 @@ CREATE TABLE IF NOT EXISTS club_accesos (
     cupon_usado_at         DATETIME NULL,
     activo                 TINYINT(1) NOT NULL DEFAULT 1,
     apagado_at             DATETIME NULL,
+    carrito                TEXT NULL,   -- JSON: lo que el cliente lleva en «Tu pedido»
+    entrega                TEXT NULL,   -- JSON: a dónde se le envía
     UNIQUE KEY uq_token (token),
     KEY idx_telefono (telefono),
     KEY idx_orden (dropi_orden_id)

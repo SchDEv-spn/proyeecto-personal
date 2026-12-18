@@ -8099,9 +8099,11 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .club a:focus-visible, .club button:focus-visible, .club summary:focus-visible { outline: 3px solid var(--green-mid); outline-offset: 2px; }
 
 .club-cab { display: flex; flex-direction: column; gap: 14px; }
-.club-estado { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 52px; padding: 0 18px; border-radius: var(--r-lg); background: var(--green-dark); color: #fff; font-size: var(--text-sm); }
+.club-estado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--sp-3); min-height: 52px; padding: 8px 12px 8px 18px; border-radius: var(--r-lg); background: var(--green-dark); color: #fff; font-size: var(--text-sm); }
 .club-estado strong { display: flex; align-items: center; gap: 8px; font-size: 16px; white-space: nowrap; }
 .club-estado > span { color: #CFE3DA; }
+.club-ver { flex: 1 1 130px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface); color: var(--green-dark); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.club-estado--off .club-ver { background: var(--green-dark); color: #fff; }
 .club-estado__punto { width: 9px; height: 9px; border-radius: 50%; background: var(--green-light); }
 .club-estado--off { background: var(--surface); color: var(--tx); box-shadow: var(--shadow-sm); }
 .club-estado--off > span { color: var(--tx-muted); }

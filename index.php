@@ -61,6 +61,11 @@ if (!empty($urlParts[0]) && $urlParts[0] === 'producto' && !empty($urlParts[1]))
     $controllerName = 'LandingController';
     $method         = 'verPorSlug';
     $params         = [$urlParts[1]];
+// --- RUTA ESPECIAL: /club/{enlace personal}[/pantalla[/dato]] ---
+} elseif (strtolower($urlParts[0]) === 'club') {
+    $controllerName = 'ClubController';
+    $method         = 'abrir';
+    $params         = array_slice($urlParts, 1, 3);
 } else {
     // Controller por defecto: LandingController@index
     $controllerName = !empty($urlParts[0]) ? ucfirst($urlParts[0]) . 'Controller' : 'LandingController';

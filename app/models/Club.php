@@ -12,7 +12,7 @@
  */
 class Club extends Model
 {
-    /** La tienda pública todavía no existe (fase 4): mientras sea false el club no se puede encender. */
+    /** La tienda ya se puede ver, pero todavía no crea pedidos (fase 5): mientras sea false el club no se puede encender. */
     public const TIENDA_LISTA = false;
 
     private const REGLAS = [
@@ -58,6 +58,8 @@ class Club extends Model
                 cupon_usado_at         DATETIME NULL,
                 activo                 TINYINT(1) NOT NULL DEFAULT 1,
                 apagado_at             DATETIME NULL,
+                carrito                TEXT NULL,
+                entrega                TEXT NULL,
                 UNIQUE KEY uq_token (token),
                 KEY idx_telefono (telefono),
                 KEY idx_orden (dropi_orden_id)
