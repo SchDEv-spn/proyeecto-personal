@@ -106,7 +106,7 @@ class DropiCatalogo
     /**
      * Lleva un producto de Dropi (del MCP o de la API vieja) a una forma fija.
      * @return array{id:int, nombre:string, costo:float, sugerido:float, descripcion:string,
-     *               foto:string, stock:?int, variaciones:array, crudo:array}
+     *               foto:string, stock:?int, proveedor_id:int, variaciones:array, crudo:array}
      */
     public static function normalizar(array $p): array
     {
@@ -179,6 +179,7 @@ class DropiCatalogo
             'descripcion' => mb_substr($desc, 0, 4000),
             'foto'        => self::foto($p),
             'stock'       => $stock,
+            'proveedor_id'=> (int)$num('supplier_id', 'user_id') ?: (int)($p['user']['id'] ?? 0),
             'variaciones' => $variaciones,
             'crudo'       => $p,
         ];

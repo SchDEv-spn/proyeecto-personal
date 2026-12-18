@@ -267,5 +267,32 @@ ALTER TABLE pedidos
 ALTER TABLE landing_config
     ADD COLUMN IF NOT EXISTS section_eyebrows TEXT NULL;
 
+-- ── Club de clientes (tienda privada de quienes ya recibieron) ──
+-- También se crean solas: ver Producto::asegurarColumnasClub() y Club::crearTablas().
+ALTER TABLE productos
+    ADD COLUMN IF NOT EXISTS dropi_proveedor_id INT NULL,
+    ADD COLUMN IF NOT EXISTS club_activo        TINYINT(1) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS club_orden         INT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS club_revisado_at   DATETIME NULL;
+
+CREATE TABLE IF NOT EXISTS club_accesos (
+    id                     INT AUTO_INCREMENT PRIMARY KEY,
+    token                  VARCHAR(64)  NOT NULL,
+    telefono               VARCHAR(20)  NOT NULL,
+    nombre                 VARCHAR(150) NOT NULL DEFAULT '',
+    dropi_orden_id         INT NULL,
+    creado_at              DATETIME NOT NULL,
+    vence_at               DATETIME NOT NULL,
+    visto_at               DATETIME NULL,
+    veces_visto            INT NOT NULL DEFAULT 0,
+    cupon_usado_pedido_id  INT NULL,
+    cupon_usado_at         DATETIME NULL,
+    activo                 TINYINT(1) NOT NULL DEFAULT 1,
+    apagado_at             DATETIME NULL,
+    UNIQUE KEY uq_token (token),
+    KEY idx_telefono (telefono),
+    KEY idx_orden (dropi_orden_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- ── Fin de migración ──
 SELECT 'Migración completada OK' AS resultado;

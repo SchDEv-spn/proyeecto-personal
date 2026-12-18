@@ -274,13 +274,50 @@ class Producto extends Model
     // INTEGRACIÓN DROPI
     // =========================
 
-    public function guardarDropiProductId(int $id, ?int $dropiProductId): bool
+    /**
+     * Liga el producto con el de Dropi. El proveedor llega al importar; si se cambia a otro producto de Dropi
+     * sin saber su proveedor, el anterior se borra (el club no debe mostrar uno de otra bodega).
+     */
+    public function guardarDropiProductId(int $id, ?int $dropiProductId, ?int $proveedorId = null): bool
     {
-        $stmt = $this->db->prepare("UPDATE productos SET dropi_product_id = :did WHERE id = :id");
+        self::asegurarColumnasClub($this->db);
+        $stmt = $this->db->prepare(
+            "UPDATE productos
+             SET dropi_proveedor_id = IF(:prov IS NOT NULL, :prov2, IF(dropi_product_id <=> :did, dropi_proveedor_id, NULL)),
+                 dropi_product_id = :did2
+             WHERE id = :id"
+        );
         return $stmt->execute([
-            ':did' => $dropiProductId,
-            ':id'  => $id,
+            ':prov'  => $proveedorId,
+            ':prov2' => $proveedorId,
+            ':did'   => $dropiProductId,
+            ':did2'  => $dropiProductId,
+            ':id'    => $id,
         ]);
+    }
+
+    /** Columnas del Club de clientes: se crean solas la primera vez (mismo patrón que la descripción). */
+    public static function asegurarColumnasClub(PDO $db): void
+    {
+        static $lista = false;
+        if ($lista) return;
+        $nuevas = [
+            'dropi_proveedor_id' => 'INT NULL',
+            'club_activo'        => 'TINYINT(1) NOT NULL DEFAULT 0',
+            'club_orden'         => 'INT NOT NULL DEFAULT 0',
+            'club_revisado_at'   => 'DATETIME NULL',
+        ];
+        $cols = array_column($db->query('SHOW COLUMNS FROM productos')->fetchAll(PDO::FETCH_ASSOC), 'Field');
+        foreach ($nuevas as $col => $def) {
+            if (in_array($col, $cols, true)) continue;
+            try {
+                $db->exec("ALTER TABLE productos ADD COLUMN {$col} {$def}");
+            } catch (PDOException $e) {
+                // 1060 = la acaba de crear otra petición
+                if ((int)($e->errorInfo[1] ?? 0) !== 1060) throw $e;
+            }
+        }
+        $lista = true;
     }
 
     /**

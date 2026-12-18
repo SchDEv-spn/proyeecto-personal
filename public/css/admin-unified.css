@@ -8146,3 +8146,163 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .notif-item-name { color: var(--tx); font-size: var(--text-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notif-item-product, .notif-item-meta { font-size: var(--text-sm); color: var(--tx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notif-item-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+
+/* ============================================================
+   Club de clientes (/AdminClub): estado, cuatro pestañas y su contenido.
+   En el celular cada producto y cada cliente es una ficha; en el PC, una fila.
+   ============================================================ */
+.mas-tile--ancha { grid-column: 1 / -1; }
+@media (max-width: 991px) {
+  .mas-tile.mas-tile--ancha { min-height: 72px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+  .mas-tile__ico--peach { background: var(--peach); color: var(--peach-tx); }
+  .mas-tile__txt { flex: 1; min-width: 0; }
+  .mas-tile__txt small { display: block; font-size: 13px; font-weight: 400; color: var(--tx-muted); }
+}
+
+.club__contenido, .club-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.club__contenido[aria-busy="true"] { opacity: .6; transition: opacity .15s .15s; }
+#clubAvisos:empty { display: none; }
+.club .panel:hover { box-shadow: var(--shadow-sm); }
+.club .panel__body { display: flex; flex-direction: column; gap: 12px; }
+.club-nota { font-size: var(--text-sm); color: var(--tx-muted); line-height: 1.45; }
+.club-tit { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; letter-spacing: -.02em; line-height: 1.3; color: var(--tx); }
+.club .btn-detail, .club .btn-primary { min-height: 44px; padding: 0 var(--sp-4); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.club .btn-detail { color: var(--green-dark); }
+.club .btn-detail.club-rojo { color: var(--red); }
+.club .btn-detail.club-rojo:hover { border-color: var(--red); }
+.club .form-input, .club .form-select { min-height: 48px; font-size: 16px; }
+.club a:focus-visible, .club button:focus-visible, .club summary:focus-visible { outline: 3px solid var(--green-mid); outline-offset: 2px; }
+
+.club-cab { display: flex; flex-direction: column; gap: 14px; }
+.club-estado { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 52px; padding: 0 18px; border-radius: var(--r-lg); background: var(--green-dark); color: #fff; font-size: var(--text-sm); }
+.club-estado strong { display: flex; align-items: center; gap: 8px; font-size: 16px; white-space: nowrap; }
+.club-estado > span { color: #CFE3DA; }
+.club-estado__punto { width: 9px; height: 9px; border-radius: 50%; background: var(--green-light); }
+.club-estado--off { background: var(--surface); color: var(--tx); box-shadow: var(--shadow-sm); }
+.club-estado--off > span { color: var(--tx-muted); }
+.club-estado--off .club-estado__punto { background: var(--border-strong); }
+.club-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 4px; border-radius: 14px; background: var(--border); }
+.club-tabs a { height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--tx-muted); font-size: 13px; font-weight: 700; }
+.club-tabs a[aria-current] { background: var(--surface); color: var(--green-dark); }
+
+.club-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.club-linea { display: flex; align-items: flex-end; gap: 10px; }
+.club-linea .form-group { flex: 1; min-width: 0; }
+.club-linea .btn-detail, .club-linea .btn-primary { min-height: 48px; }
+.club-detalle summary { min-height: 44px; display: flex; align-items: center; width: fit-content; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--green-dark); text-decoration: underline; list-style: none; }
+.club-detalle summary::-webkit-details-marker { display: none; }
+.club-detalle[open] summary { margin-bottom: 4px; }
+.club-linea--mano + .club-linea--mano { margin-top: 12px; }
+.club-lista { list-style: none; }
+.club-lista li { padding: 10px 0; border-top: 1px solid var(--tabla-linea); font-size: 14px; }
+.club-lista a { font-weight: 600; }
+.club-no__cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.4; }
+.club-no__item + .club-no__item { border-top: 1px solid var(--tabla-linea); padding-top: 12px; }
+
+/* Productos: ficha */
+.club-foto { width: 60px; height: 60px; flex: none; border-radius: var(--r-md); object-fit: cover; background: var(--surface-3); color: var(--tx-dim); display: flex; align-items: center; justify-content: center; }
+.club-fila { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 12px 10px; padding: 14px 0; border-top: 1px solid var(--tabla-linea); }
+.club-fila:first-child, .club-fila--cab + .club-fila { border-top: 0; padding-top: 0; }
+.club-fila.club-fila--cab, .club-c.club-c--cab, .club-dato--pc { display: none; }
+.club-fila__prod { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.club-fila__prod > div { min-width: 0; }
+.club-fila h3, .club-c h3 { font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--tx); overflow-wrap: anywhere; }
+.club-fila__precio-movil { display: block; font-size: 14px; color: var(--tx-muted); }
+.club-fila__ver { grid-column: 3; grid-row: 1; justify-self: end; }
+.club-fila__orden { display: flex; justify-content: flex-end; gap: 4px; min-width: 92px; text-align: right; }
+.club-fila__orden .club-nota { width: 100%; }
+.club-fila__orden button { width: 44px; height: 44px; border-radius: var(--r-md); background: var(--surface-2); color: var(--green-dark); font-size: 13px; }
+.club-fila__orden button:hover:not(:disabled) { background: var(--surface-3); }
+.club-fila__orden button:disabled { color: var(--border-strong); cursor: default; }
+.club-fila--oculta .club-foto { opacity: .55; }
+.club-dato { font-size: 15px; font-weight: 700; color: var(--tx); font-variant-numeric: tabular-nums; }
+.club-dato small { display: block; font-size: 12px; font-weight: 400; color: var(--tx-muted); }
+.club-dato.is-poca { color: var(--red); }
+.club-aviso { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--sun-bg); color: var(--sun-tx); font-size: var(--text-sm); font-weight: 600; line-height: 1.35; }
+.club-aviso a { color: inherit; text-decoration: underline; }
+.club-switch { width: 52px; height: 44px; display: flex; align-items: center; justify-content: flex-end; flex: none; }
+.club-switch .toggle-track { width: 44px; height: 26px; }
+.club-switch .toggle-thumb { width: 20px; height: 20px; }
+.club-switch .toggle-track.is-on .toggle-thumb { left: 21px; }
+
+/* Reglas */
+.club .club-encender { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 16px; }
+.club-regla { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.club-regla + .club-regla { border-top: 1px solid var(--tabla-linea); padding-top: 12px; }
+.club-regla label { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.club-regla small { display: block; font-size: 13px; font-weight: 400; color: var(--tx-muted); }
+.club-regla__caja { flex: none; width: 124px; height: 48px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-md); color: var(--tx-muted); }
+.club-regla__caja:focus-within { border-color: var(--green-mid); box-shadow: 0 0 0 3px var(--green-soft); }
+.club-regla__caja input { width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; background: none; text-align: right; font: 700 16px var(--font); color: var(--tx); }
+.club-ej { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.club-ej > span:first-child { flex: none; width: 82px; }
+.club-ej b { flex: none; min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+.club-ej__barra, .club-emb__barra { flex: 1; height: 10px; border-radius: var(--r-full); background: var(--surface-3); overflow: hidden; }
+.club-ej__barra span, .club-emb__barra span { display: block; height: 100%; border-radius: inherit; }
+.club-ej__barra span { background: var(--sun); transition: width var(--t-slow); }
+.club-checks { list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.4; }
+.club-checks li { position: relative; padding-left: 28px; }
+.club-checks li::before { content: ""; position: absolute; left: 5px; top: 3px; width: 6px; height: 11px; border: solid var(--green-mid); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.club-guardar { display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.club .club-guardar .btn-primary { min-height: 52px; justify-content: center; font-size: 16px; }
+
+/* Clientes */
+.club .club-cli > .panel__body { padding-top: 16px; }
+.club-buscar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid var(--border); border-radius: 14px; color: var(--tx-muted); }
+.club-buscar:focus-within { border-color: var(--green-mid); box-shadow: 0 0 0 3px var(--green-soft); }
+.club-buscar input[type="search"] { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: 400 16px var(--font); color: var(--tx); }
+.club-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.club-filtros a { min-height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-full); color: var(--tx); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.club-filtros a[aria-current] { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+.club-c { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 14px 0; border-top: 1px solid var(--tabla-linea); font-size: 14px; line-height: 1.45; }
+.club-c__quien span { display: block; font-size: 13px; color: var(--tx-muted); }
+.club-c__paso, .club-c__regalo, .club-c__acc { grid-column: 1 / -1; }
+.club-c__paso { margin-top: 6px; }
+.club-c__regalo { color: var(--tx-muted); }
+.club-c__regalo small { font-size: inherit; }
+.club-c__acc { display: flex; gap: 8px; margin-top: 8px; }
+.club-c__acc > button { flex: 1; }
+.club-c__acc form:only-child, .club-c__acc form:only-child button { flex: 1; width: 100%; }
+.club-cli__pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--tabla-linea); padding-top: 14px; }
+.club-cli__nada { padding: 20px 0; text-align: center; }
+
+.club .club-vacio { align-items: center; text-align: center; padding: 32px 20px; }
+.club-vacio .club-nota { max-width: 44ch; }
+.club-vacio__ico { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--mint); color: var(--green-dark); font-size: 20px; }
+.club-emb > div:first-child { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }
+.club-emb__barra { height: 12px; }
+
+@media (max-width: 599px) {
+  .club .panel__head { padding: 16px 16px 0; }
+  .club .panel__body { padding: 12px 16px 16px; }
+}
+@media (min-width: 992px) {
+  .club__contenido, .club-col, .club-cols { gap: 18px; }
+  .club-cab { flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+  .club-estado { gap: 16px; }
+  .club-tabs { display: flex; }
+  .club-tabs a { padding: 0 22px; font-size: 14px; }
+  .club-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .club-guardar { width: calc(50% - 9px); }
+}
+@media (min-width: 1240px) {
+  .club-fila { grid-template-columns: minmax(0, 1fr) 84px 104px 84px 104px 92px 76px; gap: 6px 12px; padding: 12px 10px; }
+  .club-fila:first-child, .club-fila--cab + .club-fila { padding-top: 12px; }
+  .club-fila.club-fila--cab, .club-c.club-c--cab { display: grid; align-items: center; background: var(--tabla-cab); border-radius: var(--tabla-radio); border-top: 0; font-size: 12px; font-weight: 600; color: var(--tx-muted); }
+  .club-fila--cab > :not(:first-child) { text-align: right; }
+  .club-fila__prod { grid-column: 1; }
+  .club-foto { width: 48px; height: 48px; }
+  .club-fila__precio-movil, .club-dato small { display: none; }
+  .club-dato { text-align: right; font-size: 14px; font-weight: 400; }
+  .club-dato--pc { display: block; }
+  .club-dato--fuerte { font-weight: 700; }
+  .club-fila__ver { grid-column: 7; }
+  .club-c { grid-template-columns: minmax(0, 1.1fr) 130px minmax(0, 1.2fr) minmax(0, 1fr) 236px; align-items: center; gap: 12px; padding: 12px 10px; }
+  .club-c--cab + .club-c { border-top: 0; }
+  .club-c__paso, .club-c__regalo, .club-c__acc { grid-column: auto; margin: 0; }
+  .club-c__regalo small { display: none; }
+  .club-c__regalo::first-letter { text-transform: uppercase; }
+  .club-c__acc { justify-content: flex-end; }
+  .club-c__acc > button { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .club-ej__barra span { transition: none; } }

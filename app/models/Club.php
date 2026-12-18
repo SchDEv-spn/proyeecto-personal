@@ -1,0 +1,363 @@
+<?php
+
+/**
+ * Club de clientes: la tienda privada de quienes ya recibieron un pedido.
+ *
+ * Reglas del dueño:
+ *  - Todos los productos salen de UN solo proveedor de Dropi, para que un pedido sea un solo envío.
+ *  - Regalo: un monto por pedido más otro por cada artículo extra, con tope de extras. Los montos viven en
+ *    app_settings y se editan en el panel: nunca escritos en el código que cobra.
+ *  - La puerta es un enlace personal (club_accesos.token), sin usuario ni contraseña. El regalo vence a los
+ *    N días de creado el enlace; después de usarlo o de vencerse el cliente sigue entrando con precios normales.
+ */
+class Club extends Model
+{
+    /** La tienda pública todavía no existe (fase 4): mientras sea false el club no se puede encender. */
+    public const TIENDA_LISTA = false;
+
+    private const REGLAS = [
+        // clave => [valor por defecto, mínimo, máximo]
+        'regalo'    => [10000, 0, 500000],
+        'extra'     => [5000, 0, 500000],
+        'extra_max' => [2, 0, 20],
+        'dias'      => [20, 1, 365],
+        'aviso'     => [10000, 0, 1000000],
+    ];
+
+    /** Estados de un enlace, en el orden de los filtros del panel. */
+    public const FILTROS = ['todos', 'sin_abrir', 'abierto', 'usado', 'vencido', 'apagado'];
+
+    private static bool $listo = false;
+    private AppSettings $ajustes;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->ajustes = new AppSettings();
+        $this->crearTablas();
+    }
+
+    private function crearTablas(): void
+    {
+        if (self::$listo) return;
+        self::$listo = true;
+
+        Producto::asegurarColumnasClub($this->db);
+        $this->db->exec("
+            CREATE TABLE IF NOT EXISTS club_accesos (
+                id                     INT AUTO_INCREMENT PRIMARY KEY,
+                token                  VARCHAR(64)  NOT NULL,
+                telefono               VARCHAR(20)  NOT NULL,
+                nombre                 VARCHAR(150) NOT NULL DEFAULT '',
+                dropi_orden_id         INT NULL,
+                creado_at              DATETIME NOT NULL,
+                vence_at               DATETIME NOT NULL,
+                visto_at               DATETIME NULL,
+                veces_visto            INT NOT NULL DEFAULT 0,
+                cupon_usado_pedido_id  INT NULL,
+                cupon_usado_at         DATETIME NULL,
+                activo                 TINYINT(1) NOT NULL DEFAULT 1,
+                apagado_at             DATETIME NULL,
+                UNIQUE KEY uq_token (token),
+                KEY idx_telefono (telefono),
+                KEY idx_orden (dropi_orden_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+        ");
+    }
+
+    /* ─────────────────────────────  Reglas  ───────────────────────────── */
+
+    /** @return array{regalo:int, extra:int, extra_max:int, dias:int, aviso:int} */
+    public function reglas(): array
+    {
+        $r = [];
+        foreach (self::REGLAS as $k => [$defecto, $min, $max]) {
+            $v = $this->ajustes->get('club_' . $k);
+            $r[$k] = ($v === null || !is_numeric($v)) ? $defecto : max($min, min($max, (int)$v));
+        }
+        return $r;
+    }
+
+    /**
+     * Guarda las reglas que vienen del formulario (montos con puntos de miles).
+     * @throws InvalidArgumentException si un campo está vacío o fuera de rango (y entonces no guarda ninguno)
+     */
+    public function guardarReglas(array $post): void
+    {
+        $nombres = ['regalo' => 'El regalo por pedido', 'extra' => 'El regalo por artículo extra', 'extra_max' => 'Los extras que dan regalo',
+                    'dias' => 'Los días para usarlo', 'aviso' => 'El aviso de poca ganancia'];
+        $nuevas = [];
+        foreach (self::REGLAS as $k => [, $min, $max]) {
+            $v = str_replace(['.', ' ', '$'], '', trim((string)($post[$k] ?? '')));
+            if (!ctype_digit($v) || strlen($v) > 9 || (int)$v < $min || (int)$v > $max) {
+                throw new InvalidArgumentException($nombres[$k] . ' debe ser un número entre ' . number_format($min, 0, ',', '.') . ' y ' . number_format($max, 0, ',', '.') . '.');
+            }
+            $nuevas[$k] = (int)$v;
+        }
+        foreach ($nuevas as $k => $v) $this->ajustes->set('club_' . $k, (string)$v);
+    }
+
+    /** Cuánto se descuenta a un pedido de N artículos (suma de las cantidades del carrito). */
+    public static function descuento(int $articulos, array $reglas): int
+    {
+        if ($articulos < 1) return 0;
+        return $reglas['regalo'] + $reglas['extra'] * min($articulos - 1, $reglas['extra_max']);
+    }
+
+    public function encendido(): bool
+    {
+        return self::TIENDA_LISTA && $this->ajustes->get('club_activo') === '1';
+    }
+
+    /** @throws InvalidArgumentException si todavía no se puede encender */
+    public function encender(bool $si): void
+    {
+        if ($si) {
+            if (!self::TIENDA_LISTA) throw new InvalidArgumentException('La tienda del club todavía se está construyendo: se podrá encender cuando esté lista.');
+            if ($this->proveedor()['id'] <= 0) throw new InvalidArgumentException('Primero elige el proveedor del club, en Productos.');
+            if (!$this->visibles()) throw new InvalidArgumentException('Primero muestra al menos un producto, en Productos.');
+        }
+        $this->ajustes->set('club_activo', $si ? '1' : '0');
+    }
+
+    /* ─────────────────────────────  Proveedor  ───────────────────────────── */
+
+    /** El proveedor del club (0 = sin elegir) y el nombre que le puso el dueño (Dropi solo da el número). */
+    public function proveedor(): array
+    {
+        return ['id' => (int)$this->ajustes->get('club_proveedor_id', '0'), 'nombre' => (string)$this->ajustes->get('club_proveedor_nombre', '')];
+    }
+
+    public function guardarProveedor(int $id, string $nombre): void
+    {
+        if ($id <= 0) throw new InvalidArgumentException('Elige el proveedor del club.');
+        if ($id !== $this->proveedor()['id']) {
+            $stmt = $this->db->prepare('SELECT 1 FROM productos WHERE dropi_proveedor_id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Ningún producto tuyo es de ese proveedor.');
+        }
+        $this->ajustes->set('club_proveedor_id', (string)$id);
+        $this->ajustes->set('club_proveedor_nombre', mb_substr(trim($nombre), 0, 60));
+    }
+
+    /** Proveedores que aparecen en tus productos: [id => cuántos productos]. */
+    public function proveedoresConocidos(): array
+    {
+        return array_map('intval', $this->db->query(
+            'SELECT dropi_proveedor_id, COUNT(*) FROM productos WHERE dropi_proveedor_id IS NOT NULL GROUP BY dropi_proveedor_id ORDER BY COUNT(*) DESC, dropi_proveedor_id'
+        )->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
+    /** El proveedor de un producto escrito a mano (cuando Dropi no lo entrega). */
+    public function ponerProveedor(int $productoId, int $proveedorId): bool
+    {
+        if ($productoId <= 0 || $proveedorId <= 0 || $proveedorId > 2147483647) return false;
+        $stmt = $this->db->prepare('UPDATE productos SET dropi_proveedor_id = ? WHERE id = ? AND dropi_product_id IS NOT NULL');
+        $stmt->execute([$proveedorId, $productoId]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /* ─────────────────────────────  Productos  ───────────────────────────── */
+
+    /**
+     * Los productos repartidos como los muestra el panel.
+     * @return array{club: array, otros: array, sin: array} club = del proveedor elegido, visibles primero y en su orden
+     */
+    public function productos(): array
+    {
+        $prov   = $this->proveedor()['id'];
+        $reglas = $this->reglas();
+        $un     = self::descuento(1, $reglas); // el peor caso: pedirlo solo carga el regalo completo
+        $out    = ['club' => [], 'otros' => [], 'sin' => []];
+
+        $filas = $this->db->query(
+            'SELECT id, nombre, imagen_principal, precio_venta, precio_proveedor, costo_envio, activo,
+                    dropi_product_id, dropi_proveedor_id, club_activo, club_orden
+             FROM productos ORDER BY club_activo DESC, club_orden, id'
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($filas as $p) {
+            $p['id']           = (int)$p['id'];
+            $p['club_activo']  = (int)$p['club_activo'] === 1;
+            $p['proveedor']    = (int)$p['dropi_proveedor_id'];
+            $p['costo']        = (float)$p['precio_proveedor'] + (float)$p['costo_envio'];
+            $p['ganancia']     = (float)$p['precio_venta'] - $p['costo'];
+            $p['con_regalo']   = $p['ganancia'] - $un;
+            $p['poca']         = $p['con_regalo'] < $reglas['aviso'];
+            $p['falta_costo']  = (float)$p['precio_proveedor'] <= 0 || (float)$p['costo_envio'] <= 0;
+            if ($p['proveedor'] <= 0) $out['sin'][] = $p;
+            elseif ($p['proveedor'] === $prov) $out['club'][] = $p;
+            else $out['otros'][] = $p;
+        }
+        return $out;
+    }
+
+    /** Ids de los productos que se ven en la tienda, en su orden. */
+    public function visibles(): array
+    {
+        $stmt = $this->db->prepare('SELECT id FROM productos WHERE club_activo = 1 AND dropi_proveedor_id = ? ORDER BY club_orden, id');
+        $stmt->execute([$this->proveedor()['id']]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** Muestra u oculta un producto. Al mostrarlo queda de último. */
+    public function mostrar(int $id, bool $si): bool
+    {
+        $orden = $this->visibles();
+        if ($si) {
+            if (in_array($id, $orden, true)) return true;
+            $stmt = $this->db->prepare('SELECT 1 FROM productos WHERE id = ? AND dropi_proveedor_id = ?');
+            $stmt->execute([$id, $this->proveedor()['id']]);
+            if (!$stmt->fetchColumn()) return false;
+            $orden[] = $id;
+            $this->db->prepare('UPDATE productos SET club_activo = 1 WHERE id = ?')->execute([$id]);
+        } else {
+            $this->db->prepare('UPDATE productos SET club_activo = 0 WHERE id = ?')->execute([$id]);
+            $orden = array_values(array_diff($orden, [$id]));
+        }
+        $this->guardarOrden($orden);
+        return true;
+    }
+
+    /** Sube (-1) o baja (+1) un producto visible una posición. */
+    public function mover(int $id, int $paso): void
+    {
+        $orden = $this->visibles();
+        $i = array_search($id, $orden, true);
+        if ($i === false) return;
+        $j = $i + ($paso < 0 ? -1 : 1);
+        if (!isset($orden[$j])) return;
+        [$orden[$i], $orden[$j]] = [$orden[$j], $orden[$i]];
+        $this->guardarOrden($orden);
+    }
+
+    private function guardarOrden(array $ids): void
+    {
+        $stmt = $this->db->prepare('UPDATE productos SET club_orden = ? WHERE id = ?');
+        foreach ($ids as $i => $id) $stmt->execute([$i + 1, $id]);
+    }
+
+    /**
+     * Busca en Dropi el proveedor de los productos que no lo tienen. El conector no busca por id, así que prueba
+     * con el nombre que Dropi usa en las órdenes y con el de la ficha, completo y sus primeras palabras.
+     * Con tope de tiempo: si no alcanza, se vuelve a tocar el botón y sigue con los que falten.
+     *
+     * @return array{ok: bool, puestos: int, faltan: int, error?: string}
+     */
+    public function traerProveedores(?DropiCatalogo $cat = null, float $segundos = 25): array
+    {
+        $cat = $cat ?? new DropiCatalogo();
+        if (!$cat->conectado()) return ['ok' => false, 'puestos' => 0, 'faltan' => 0, 'error' => 'Conecta Dropi primero, en Productos, «Importar de Dropi».'];
+
+        new DropiOrden(); // crea dropi_productos si falta
+        $filas = $this->db->query(
+            'SELECT p.id, p.nombre, p.dropi_product_id, d.dropi_nombre
+             FROM productos p LEFT JOIN dropi_productos d ON d.dropi_product_id = p.dropi_product_id
+             WHERE p.dropi_proveedor_id IS NULL AND p.dropi_product_id IS NOT NULL ORDER BY p.club_revisado_at IS NOT NULL, p.club_revisado_at, p.id'
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $inicio = microtime(true);
+        $puestos = 0;
+        $revisado = $this->db->prepare('UPDATE productos SET club_revisado_at = NOW() WHERE id = ?');
+        foreach ($filas as $p) {
+            if (microtime(true) - $inicio > $segundos) break;
+            foreach (self::textosDeBusqueda((string)$p['dropi_nombre'], (string)$p['nombre']) as $texto) {
+                $r = $cat->buscar($texto, 100);
+                if (!$r['ok']) return ['ok' => false, 'puestos' => $puestos, 'faltan' => count($filas) - $puestos, 'error' => $r['error'] ?? 'Dropi no respondió.'];
+                foreach ($r['productos'] as $d) {
+                    if ($d['id'] === (int)$p['dropi_product_id'] && $d['proveedor_id'] > 0) {
+                        if ($this->ponerProveedor((int)$p['id'], $d['proveedor_id'])) $puestos++;
+                        break 2;
+                    }
+                }
+                if (microtime(true) - $inicio > $segundos) break;
+            }
+            $revisado->execute([$p['id']]);
+        }
+        return ['ok' => true, 'puestos' => $puestos, 'faltan' => count($filas) - $puestos];
+    }
+
+    /** @return string[] */
+    public static function textosDeBusqueda(string ...$nombres): array
+    {
+        $textos = [];
+        foreach ($nombres as $n) {
+            $n = trim(preg_replace('/\s+/u', ' ', $n));
+            if ($n === '') continue;
+            $palabras = explode(' ', $n);
+            $textos[] = $n;
+            if (count($palabras) > 2) $textos[] = implode(' ', array_slice($palabras, 0, 2));
+        }
+        return array_values(array_unique($textos));
+    }
+
+    /* ─────────────────────────────  Enlaces de los clientes  ───────────────────────────── */
+
+    /** El estado de un enlace en SQL, en orden de importancia. */
+    private const ESTADO_SQL = "CASE
+        WHEN activo = 0 THEN 'apagado'
+        WHEN cupon_usado_pedido_id IS NOT NULL THEN 'usado'
+        WHEN vence_at < :ahora THEN 'vencido'
+        WHEN visto_at IS NOT NULL THEN 'abierto'
+        ELSE 'sin_abrir' END";
+
+    /** Cuántos enlaces hay en cada estado (siempre todas las claves de FILTROS). */
+    public function conteo(): array
+    {
+        $stmt = $this->db->prepare('SELECT ' . self::ESTADO_SQL . ' AS e, COUNT(*) FROM club_accesos GROUP BY e');
+        $stmt->execute([':ahora' => date('Y-m-d H:i:s')]);
+        $porEstado = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        $out = array_fill_keys(self::FILTROS, 0);
+        foreach ($porEstado as $e => $n) $out[$e] = (int)$n;
+        $out['todos'] = array_sum(array_map('intval', $porEstado));
+        return $out;
+    }
+
+    /** @return array{filas: array, total: int} los más nuevos primero */
+    public function accesos(string $filtro = 'todos', string $buscar = '', int $cuantos = 30): array
+    {
+        $donde = [];
+        $p = [':ahora' => date('Y-m-d H:i:s')];
+        if ($filtro !== 'todos' && in_array($filtro, self::FILTROS, true)) {
+            $donde[] = 'x.estado = :estado';
+            $p[':estado'] = $filtro;
+        }
+        $buscar = trim($buscar);
+        if ($buscar !== '') {
+            $like = static fn(string $t): string => '%' . addcslashes($t, '%_\\') . '%';
+            $digitos = preg_replace('/\D+/', '', $buscar);
+            if ($digitos !== '' && preg_match('/^[\d\s+().-]+$/', $buscar)) {
+                // Pegado con +57 delante: en la tabla van los 10 dígitos.
+                $donde[] = 'x.telefono LIKE :q';
+                $p[':q'] = $like(strlen($digitos) > 10 ? substr($digitos, -10) : $digitos);
+            } else {
+                $donde[] = 'x.nombre LIKE :q';
+                $p[':q'] = $like($buscar);
+            }
+        }
+        $sub = 'FROM (SELECT a.*, ' . self::ESTADO_SQL . ' AS estado FROM club_accesos a) x' . ($donde ? ' WHERE ' . implode(' AND ', $donde) : '');
+
+        $stmt = $this->db->prepare('SELECT COUNT(*) ' . $sub);
+        $stmt->execute($p);
+        $total = (int)$stmt->fetchColumn();
+
+        $stmt = $this->db->prepare('SELECT x.* ' . $sub . ' ORDER BY x.creado_at DESC, x.id DESC LIMIT ' . max(1, min(1000, $cuantos)));
+        $stmt->execute($p);
+        return ['filas' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
+    }
+
+    /** Apaga o vuelve a encender el enlace de un cliente. */
+    public function activarAcceso(int $id, bool $si): bool
+    {
+        $stmt = $this->db->prepare('UPDATE club_accesos SET activo = ?, apagado_at = ? WHERE id = ?');
+        $stmt->execute([$si ? 1 : 0, $si ? null : date('Y-m-d H:i:s'), $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /** Del enlace al pedido (las ventas y la ganancia llegan con los pedidos del club). */
+    public function embudo(): array
+    {
+        $r = $this->db->query('SELECT COUNT(*) AS enviados, COALESCE(SUM(visto_at IS NOT NULL), 0) AS abiertos, COALESCE(SUM(cupon_usado_pedido_id IS NOT NULL), 0) AS pedidos FROM club_accesos')->fetch(PDO::FETCH_ASSOC);
+        return array_map('intval', $r);
+    }
+}

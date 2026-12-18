@@ -16,6 +16,8 @@ if (strpos($currentPath, '/AdminProductos/') !== false) {
     $activeNav = 'plantillas';
 } elseif (strpos($currentPath, '/AdminVendedoras/') !== false) {
     $activeNav = 'vendedoras';
+} elseif (strpos($currentPath, '/AdminClub/') !== false) {
+    $activeNav = 'club';
 } elseif (strpos($currentPath, '/AdminPerfil/') !== false) {
     $activeNav = 'perfil';
 } elseif (strpos($currentPath, '/AdminConfiguracion/') !== false) {
@@ -91,6 +93,11 @@ $bnItem = function (string $clave) use ($barraActiva): string {
             <span>Vendedoras</span>
         </a>
 
+        <a href="<?= BASE_URL ?>/AdminClub/index" class="<?= $activeNav === 'club' ? 'active' : '' ?>">
+            <i class="fas fa-gift"></i>
+            <span>Club de clientes</span>
+        </a>
+
         <a href="<?= BASE_URL ?>/AdminPerfil/index" class="<?= $activeNav === 'perfil' ? 'active' : '' ?>">
             <i class="fas fa-user-circle"></i>
             <span>Mi Perfil</span>
@@ -155,6 +162,11 @@ $bnItem = function (string $clave) use ($barraActiva): string {
             </a>
             <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="mas-tile">
                 <span class="mas-tile__ico mas-tile__ico--mint"><i class="fas fa-file-import" aria-hidden="true"></i></span>Importar Excel de Dropi
+            </a>
+            <a href="<?= BASE_URL ?>/AdminClub/index" class="mas-tile mas-tile--ancha<?= $activeNav === 'club' ? ' is-active' : '' ?>">
+                <span class="mas-tile__ico mas-tile__ico--peach"><i class="fas fa-gift" aria-hidden="true"></i></span>
+                <span class="mas-tile__txt">Club de clientes<small>La tienda de quienes ya te compraron</small></span>
+                <i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i>
             </a>
         </div>
         <div class="mas-sheet__lista">

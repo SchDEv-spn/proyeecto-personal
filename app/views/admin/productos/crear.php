@@ -312,6 +312,7 @@
                                     Vacío = este producto no se envía a Dropi al confirmar un pedido.
                                 </small>
                             </div>
+                            <input type="hidden" name="dropi_proveedor" value="<?= htmlspecialchars($old['dropi_proveedor'] ?? '') ?>">
                             <input type="hidden" id="imagen_principal_actual" name="imagen_principal_actual"
                                    value="<?= htmlspecialchars($imagenUrlActual) ?>">
 

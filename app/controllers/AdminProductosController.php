@@ -369,6 +369,8 @@ class AdminProductosController extends Controller
             'activo'                 => 1,
             'colores'                => $colores,
             'dropi_product_id'       => (string)$n['id'],
+            // Proveedor con el id al que pertenece: si el admin cambia el id, el proveedor ya no vale.
+            'dropi_proveedor'        => $n['proveedor_id'] > 0 ? $n['id'] . ':' . $n['proveedor_id'] : '',
             'dropi_variation'        => $variacionesDropi,
             'imagen_principal_actual'=> $n['foto'],
 
@@ -468,6 +470,7 @@ class AdminProductosController extends Controller
             'activo'           => $activo,
             'colores'          => $colores,
             'dropi_product_id' => $dropiProductIdRaw,
+            'dropi_proveedor'  => (string)($_POST['dropi_proveedor'] ?? ''),
             'imagen_principal_actual' => $imagenUrlDropi,
             'dropi_variation'  => $variacionesDropi,
 
@@ -547,7 +550,8 @@ class AdminProductosController extends Controller
 
         $productoModel->syncColoresProducto((int)$productoId, $colores);
         if (isset($_POST['descripcion'])) $productoModel->guardarDescripcion((int)$productoId, (string)$_POST['descripcion']);
-        $productoModel->guardarDropiProductId((int)$productoId, $dropiProductId);
+        $provDropi = preg_match('/^(\d{1,10}):(\d{1,9})$/', (string)($_POST['dropi_proveedor'] ?? ''), $mp) && (int)$mp[1] === $dropiProductId ? (int)$mp[2] : null;
+        $productoModel->guardarDropiProductId((int)$productoId, $dropiProductId, $provDropi);
 
         if (!empty($variacionesDropi)) {
             $productoModel->guardarVariacionesDropi((int)$productoId, $variacionesDropi);
