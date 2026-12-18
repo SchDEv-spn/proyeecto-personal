@@ -130,13 +130,17 @@ $cuando = static function (?string $fecha): string {
     </p>
 
 <?php
-    // Tarjeta grande (decisión del dueño 2026-12-18): lo que se espera ganar con los pedidos montados hoy, landing y
-    // WhatsApp, sin restar devoluciones; debajo, los días anteriores para ver si la operación va mejorando.
-    // No depende del período elegido arriba (sí del canal).
-    $dias    = $dropi['ganancia_dias'] ?? [];
-    $hoyD    = $dias ? $dias[count($dias) - 1] : ['ganancia' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0];
-    $ayerD   = count($dias) > 1 ? $dias[count($dias) - 2] : null;
-    $maxDia  = max(1.0, $dias ? max(array_column($dias, 'ganancia')) : 1.0);
+    // Tarjeta grande (decisiones del dueño 2026-12-18): lo que se espera ganar con los pedidos montados en el período
+    // elegido arriba (hoy, ayer, este mes…), landing y WhatsApp, sin restar devoluciones. Las barras dejan ver si la
+    // operación va mejorando: Hoy y Ayer junto a los 6 días anteriores; los demás períodos por día, semana o mes.
+    $ge      = $dropi['ganancia_esperada'] ?? ['valor' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0, 'barras' => [], 'actual' => null, 'comparar' => null];
+    $barrasG = $ge['barras'];
+    $nBarras = count($barrasG);
+    $resaltar = $ge['actual'] ?? (in_array($periodo['rango'], ['semana', 'mes', 'trimestre', 'siempre'], true) ? $nBarras - 1 : -1);
+    $muchas  = $nBarras > 7;   // con muchas barras las cifras no caben: se ven al pasar el mouse o al tocar
+    $maxG    = max(1.0, $nBarras ? max(array_column($barrasG, 'ganancia')) : 1.0);
+    $cuandoG = ['hoy' => 'hoy', 'ayer' => 'ayer', 'semana' => 'esta semana', 'mes' => 'este mes', 'mes_pasado' => 'el mes pasado',
+                'trimestre' => 'este trimestre', 'siempre' => 'desde siempre'][$periodo['rango']] ?? $periodo['etiqueta'];
     $corto   = static function (float $n): string { // $85 mil, $1,2 M: que quepa sobre la barra
         $a = abs($n); $s = $n < 0 ? '−' : '';
         if ($a >= 1e6) return $s . '$' . rtrim(rtrim(number_format($a / 1e6, 1, ',', '.'), '0'), ',') . ' M';
@@ -147,27 +151,31 @@ $cuando = static function (?string $fecha): string {
     <div class="dash-kpis" id="dropiTarjetas">
         <div class="stat-card stat-card--hero glow-blue">
             <div class="stat-info">
-                <small>Ganancia esperada hoy</small>
-                <h2><?= $money($hoyD['ganancia']) ?></h2>
+                <small>Ganancia esperada <?= $h($cuandoG) ?></small>
+                <h2><?= $money($ge['valor']) ?></h2>
                 <span class="target">
-                    <?= $hoyD['pedidos'] > 0 ? 'De ' . $plural($hoyD['pedidos'], 'pedido montado hoy', 'pedidos montados hoy') . ', si se entregan' : 'Todavía no hay pedidos hoy' ?><?= $canalSel !== 'todos' ? ' · solo ' . $h($nombreCanal[$canalSel]) : '' ?>
+                    <?= $ge['pedidos'] > 0 ? 'De ' . $plural($ge['pedidos'], 'pedido montado', 'pedidos montados') . ', si se entregan' : 'Todavía no hay pedidos ' . $h($cuandoG) ?><?= $canalSel !== 'todos' ? ' · solo ' . $h($nombreCanal[$canalSel]) : '' ?>
                 </span>
-                <?php if ($ayerD !== null): ?>
-                    <span class="target">Ayer a esta hora: <b><?= $money($ayerD['a_esta_hora']) ?></b> · todo el día: <b><?= $money($ayerD['ganancia']) ?></b></span>
+                <?php if (!empty($ge['comparar'])): ?>
+                    <span class="target"><?= $h($ge['comparar'][0]) ?>: <b><?= $money($ge['comparar'][1]) ?></b></span>
                 <?php endif; ?>
-                <?php if ($hoyD['sin_estimacion'] > 0): ?>
-                    <span class="target dash-aviso" title="Dropi no trae el costo del proveedor de esos pedidos: no se puede saber cuánto dejan.">
-                        <?= $plural($hoyD['sin_estimacion'], 'pedido sin costo', 'pedidos sin costo') ?>: no suman todavía
+                <?php if ($ge['sin_estimacion'] > 0): ?>
+                    <span class="target dash-aviso" title="Ni Dropi trae el costo del proveedor ni el producto está emparejado con uno tuyo con precio de proveedor (Seguimiento › Emparejar productos).">
+                        <?= $plural($ge['sin_estimacion'], 'pedido sin costo', 'pedidos sin costo') ?>: no suman todavía
                     </span>
                 <?php endif; ?>
             </div>
-            <?php if (count($dias) > 1): ?>
-            <ol class="hero-dias" aria-label="Ganancia esperada por día">
-                <?php foreach ($dias as $i => $dia): $esHoy = $i === count($dias) - 1; ?>
-                    <li class="hero-dias__dia<?= $esHoy ? ' is-hoy' : '' ?>" title="<?= $h($dia['etiqueta']) ?>: <?= $money($dia['ganancia']) ?> · <?= $plural($dia['pedidos'], 'pedido', 'pedidos') ?>">
-                        <span class="hero-dias__valor"><?= $dia['pedidos'] > 0 ? $corto($dia['ganancia']) : '—' ?></span>
-                        <span class="hero-dias__pista" aria-hidden="true"><i style="--h:<?= max(3, (int)round(max(0, $dia['ganancia']) / $maxDia * 100)) ?>%"></i></span>
-                        <span class="hero-dias__dia-txt"><?= $h($dia['etiqueta']) ?></span>
+            <?php if ($nBarras > 1): ?>
+            <ol class="hero-dias<?= $muchas ? ' hero-dias--muchas' : '' ?>" aria-label="Ganancia esperada en el tiempo">
+                <?php foreach ($barrasG as $i => $b):
+                    $lado = $i < $nBarras / 3 ? ' is-izq' : ($i >= $nBarras * 2 / 3 ? ' is-der' : '');
+                    $ext  = $i === 0 || $i === $nBarras - 1 ? ' is-extremo' : '';
+                    $txt  = $b['titulo'] . ': ' . $money($b['ganancia']) . ' · ' . $plural($b['pedidos'], 'pedido', 'pedidos'); ?>
+                    <li class="hero-dias__dia<?= $i === $resaltar ? ' is-hoy' : '' ?><?= $lado . $ext ?>" tabindex="0" aria-label="<?= $h($txt) ?>">
+                        <?php if (!$muchas): ?><span class="hero-dias__valor" aria-hidden="true"><?= $b['pedidos'] > 0 ? $corto($b['ganancia']) : '—' ?></span><?php endif; ?>
+                        <span class="hero-dias__pista" aria-hidden="true"><i style="--h:<?= max(3, (int)round(max(0, $b['ganancia']) / $maxG * 100)) ?>%"></i></span>
+                        <span class="hero-dias__dia-txt" aria-hidden="true"><?= $h($muchas && !in_array($b['etiqueta'], ['Hoy', 'Ayer', 'Antier'], true) ? $b['fecha'] : $b['etiqueta']) ?></span>
+                        <span class="hero-dias__tip" aria-hidden="true"><b><?= $money($b['ganancia']) ?></b> <?= $h($b['titulo']) ?> · <?= $plural($b['pedidos'], 'pedido', 'pedidos') ?></span>
                     </li>
                 <?php endforeach; ?>
             </ol>

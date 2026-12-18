@@ -6211,6 +6211,22 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .hero-dias__dia.is-hoy .hero-dias__pista i { background: var(--sun); }
 .hero-dias__dia.is-hoy .hero-dias__valor, .hero-dias__dia.is-hoy .hero-dias__dia-txt { color: var(--sun); }
 @media (max-width: 479px) { .hero-dias__valor { font-size: 10px; } }
+.hero-dias__dia { position: relative; outline: none; cursor: default; }
+/* La cifra de cada barra al pasar el mouse o tocarla (con muchas barras es la única forma de verla) */
+.hero-dias__tip { position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 2; display: none; padding: 6px 10px; border-radius: var(--r-md); background: #fff; color: var(--tx); font-size: var(--text-xs); white-space: nowrap; box-shadow: var(--shadow-xl); transform: translateX(-50%); pointer-events: none; }
+.hero-dias__tip b { display: block; font-size: var(--text-sm); color: var(--green-dark); }
+.hero-dias__dia.is-izq .hero-dias__tip { left: 0; transform: none; }
+.hero-dias__dia.is-der .hero-dias__tip { left: auto; right: 0; transform: none; }
+.hero-dias__dia:hover .hero-dias__tip, .hero-dias__dia:focus-visible .hero-dias__tip, .hero-dias__dia:focus .hero-dias__tip { display: block; }
+.hero-dias__dia:hover .hero-dias__pista i, .hero-dias__dia:focus .hero-dias__pista i { background: rgba(255, 182, 39, .7); }
+.hero-dias__dia.is-hoy:hover .hero-dias__pista i, .hero-dias__dia.is-hoy:focus .hero-dias__pista i { background: var(--sun); }
+/* Muchas barras (un mes por día, un año por semana): barras finas, sin cifras encima y solo la primera y la última fecha */
+.hero-dias--muchas { gap: 2px; }
+.hero-dias--muchas .hero-dias__pista { height: 88px; }
+.hero-dias--muchas .hero-dias__dia-txt { visibility: hidden; }
+.hero-dias--muchas .hero-dias__dia.is-extremo .hero-dias__dia-txt { visibility: visible; overflow: visible; }
+.hero-dias--muchas .hero-dias__dia.is-extremo:first-child { align-items: flex-start; }
+.hero-dias--muchas .hero-dias__dia.is-extremo:last-child { align-items: flex-end; }
 
 /* Del período elegido, cuando ya hay pedidos cerrados: tasa de entrega y ganancia real (con fletes de regreso restados) */
 .hero-tasa { display: grid; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 1px solid rgba(255, 255, 255, .18); }

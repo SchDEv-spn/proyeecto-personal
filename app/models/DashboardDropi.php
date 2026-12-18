@@ -170,10 +170,8 @@ class DashboardDropi extends Model
         }
         $res['serie'] = self::serie($entradas, [], $inicioSerie, min($fin, (clone $periodo['ahora'])->modify('+1 second')));
 
-        // Tarjeta grande: lo que se espera ganar con los pedidos de hoy y de los días anteriores (no depende del período).
-        $hoy = (clone $periodo['ahora'])->setTime(0, 0, 0);
-        $desdeDias = (clone $hoy)->modify('-' . (self::DIAS_GANANCIA - 1) . ' days');
-        $res['ganancia_dias'] = self::gananciaPorDia($filtrar($this->entradas($desdeDias, (clone $hoy)->modify('+1 day'))), $hoy, self::DIAS_GANANCIA, $periodo['ahora']);
+        // Tarjeta grande: ganancia esperada del período elegido (Hoy, Ayer, Mes…), sin restar devoluciones, con sus barras.
+        $res['ganancia_esperada'] = $this->gananciaEsperada($periodo, $filtrar, $entradas, $anteriores, $hayPrev, $inicioSerie);
 
         $res['hay_datos'] = true;
         $res['hay_dropi'] = $dropi['n'] > 0;
@@ -552,37 +550,115 @@ class DashboardDropi extends Model
     }
 
     /**
-     * Ganancia esperada de los pedidos montados cada día (decisión del dueño 2026-12-18): por cada pedido no cancelado,
-     * lo que deja si se entrega. Es lo estimado del día: no se resta nada por devoluciones ni fletes de regreso
-     * (de una devuelta cuenta lo que se esperaba; de una entregada, la ganancia real de Dropi si la trae).
-     * Del más viejo a hoy. 'a_esta_hora' es lo de ese día hasta la misma hora de $ahora, para comparar con hoy.
+     * Tarjeta grande (decisiones del dueño 2026-12-18): lo que se espera ganar con los pedidos montados en el período
+     * elegido. Es lo estimado: no se resta nada por devoluciones ni fletes de regreso. Hoy y Ayer se ven junto a los
+     * 6 días anteriores; los demás períodos, por día, semana o mes según lo largos que sean.
      *
-     * @return array<int, array{fecha: string, etiqueta: string, ganancia: float, a_esta_hora: float, pedidos: int, sin_estimacion: int}>
+     * @return array{valor: float, pedidos: int, sin_estimacion: int, barras: array, actual: ?int, comparar: ?array{0: string, 1: float}}
      */
-    public static function gananciaPorDia(array $entradas, DateTime $hoy, int $dias, DateTime $ahora): array
+    private function gananciaEsperada(array $periodo, callable $filtrar, array $entradas, array $anteriores, bool $hayPrev, DateTime $inicioSerie): array
     {
+        $ahora = $periodo['ahora'];
+        $hoy   = (clone $ahora)->setTime(0, 0, 0);
+
+        if (in_array($periodo['rango'], ['hoy', 'ayer'], true)) {
+            $dia   = $periodo['rango'] === 'hoy' ? $hoy : (clone $hoy)->modify('-1 day');
+            $desde = (clone $dia)->modify('-' . (self::DIAS_GANANCIA - 1) . ' days');
+            $hasta = (clone $dia)->modify('+1 day');
+            $barras = self::franjasGanancia($filtrar($this->entradas($desde, $hasta)), $desde, $hasta, 'dia', $hoy, $ahora);
+            $n = count($barras);
+            $act = $barras[$n - 1];
+            $ant = $barras[$n - 2];
+            return [
+                'valor' => $act['ganancia'], 'pedidos' => $act['pedidos'], 'sin_estimacion' => $act['sin_estimacion'],
+                'barras' => $barras, 'actual' => $n - 1,
+                // Hoy va a medias: se compara con ayer hasta la misma hora.
+                'comparar' => $periodo['rango'] === 'hoy' ? ['Ayer a esta hora', $ant['a_esta_hora']] : ['Antier', $ant['ganancia']],
+            ];
+        }
+
+        $hasta = min($periodo['fin'], (clone $ahora)->modify('+1 second'));
+        $dias  = max(1, (int)ceil(($hasta->getTimestamp() - $inicioSerie->getTimestamp()) / 86400));
+        $paso  = $dias <= self::MAX_DIAS_POR_DIA ? 'dia' : ($dias <= self::MAX_DIAS_POR_SEMANA ? 'semana' : 'mes');
+        $barras = self::franjasGanancia($filtrar($entradas), $inicioSerie, $hasta, $paso, $hoy, $ahora);
+
+        $total = ['ganancia' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0];
+        foreach ($barras as $b) foreach ($total as $k => $_) $total[$k] += $b[$k];
+        $anterior = null;
+        if ($hayPrev) {
+            $anterior = 0.0;
+            foreach ($filtrar($anteriores) as $o) {
+                if (($o['estado'] ?? '') === 'cancelado') continue;
+                $anterior += self::esperadoDe($o) ?? 0.0;
+            }
+        }
+        return [
+            'valor' => $total['ganancia'], 'pedidos' => $total['pedidos'], 'sin_estimacion' => $total['sin_estimacion'],
+            'barras' => $barras, 'actual' => null,
+            'comparar' => $anterior !== null ? [$periodo['rango'] === 'mes' || $periodo['rango'] === 'semana' || $periodo['rango'] === 'trimestre' ? 'Mismo tramo del período anterior' : 'Período anterior', $anterior] : null,
+        ];
+    }
+
+    /** Lo que se espera de un pedido: la ganancia real de Dropi si la trae (menos en devoluciones), si no la estimada. */
+    private static function esperadoDe(array $o): ?float
+    {
+        if (($o['estado'] ?? '') !== 'devolucion' && ($o['ganancia'] ?? null) !== null && $o['ganancia'] !== '') return (float)$o['ganancia'];
+        return ($o['ganancia_estimada'] ?? null) !== null ? (float)$o['ganancia_estimada'] : null;
+    }
+
+    /**
+     * Ganancia esperada por franja (día, semana o mes) de $inicio a $hasta, sin los cancelados.
+     * 'etiqueta' es la corta (Hoy, Ayer, Antier, lun 14…), 'fecha' la que lleva el mes (14 dic) y 'titulo' la que se
+     * muestra al pasar por encima.
+     * 'a_esta_hora' (solo por día) es lo de ese día hasta la hora de $ahora, para comparar con hoy.
+     *
+     * @return array<int, array{etiqueta: string, titulo: string, ganancia: float, a_esta_hora: float, pedidos: int, sin_estimacion: int}>
+     */
+    public static function franjasGanancia(array $entradas, DateTime $inicio, DateTime $hasta, string $paso, DateTime $hoy, DateTime $ahora): array
+    {
+        $clave = static function (DateTime $t) use ($paso): string {
+            if ($paso === 'semana') return (clone $t)->modify('monday this week')->format('Y-m-d');
+            return $t->format($paso === 'mes' ? 'Y-m' : 'Y-m-d');
+        };
+        $t = (clone $inicio)->setTime(0, 0, 0);
+        if ($paso === 'semana') $t->modify('monday this week');
+        if ($paso === 'mes')    $t->modify('first day of this month');
+        $salto = ['dia' => '+1 day', 'semana' => '+1 week', 'mes' => '+1 month'][$paso] ?? '+1 day';
+
         $out = [];
         $indice = [];
-        for ($i = $dias - 1; $i >= 0; $i--) {
-            $dia = (clone $hoy)->modify('-' . $i . ' days');
-            $etiqueta = [0 => 'Hoy', 1 => 'Ayer', 2 => 'Antier'][$i]
-                ?? self::DIAS_SEMANA[(int)$dia->format('w')] . ' ' . $dia->format('j');
-            $indice[$dia->format('Y-m-d')] = count($out);
-            $out[] = ['fecha' => $dia->format('Y-m-d'), 'etiqueta' => $etiqueta, 'ganancia' => 0.0, 'a_esta_hora' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0];
+        $limite = 0;
+        while ($t < $hasta && $limite++ < 400) {
+            $mes = self::ABREVIATURAS_MES[(int)$t->format('n') - 1];
+            if ($paso === 'dia') {
+                $atras = (int)round(($hoy->getTimestamp() - $t->getTimestamp()) / 86400);
+                $titulo = self::DIAS_SEMANA[(int)$t->format('w')] . ' ' . $t->format('j') . ' ' . $mes;
+                $etiqueta = [0 => 'Hoy', 1 => 'Ayer', 2 => 'Antier'][$atras] ?? self::DIAS_SEMANA[(int)$t->format('w')] . ' ' . $t->format('j');
+                if ($atras >= 0 && $atras <= 2) $titulo = $etiqueta . ' · ' . $titulo;
+            } elseif ($paso === 'semana') {
+                $etiqueta = $t->format('j') . ' ' . $mes;
+                $titulo = 'Semana del ' . $t->format('j') . ' ' . $mes;
+            } else {
+                $etiqueta = $mes . ' ' . $t->format('y');
+                $titulo = $mes . ' ' . $t->format('Y');
+            }
+            $indice[$clave($t)] = count($out);
+            $out[] = ['etiqueta' => $etiqueta, 'titulo' => $titulo, 'fecha' => $paso === 'mes' ? $etiqueta : $t->format('j') . ' ' . $mes, 'ganancia' => 0.0, 'a_esta_hora' => 0.0, 'pedidos' => 0, 'sin_estimacion' => 0];
+            $t->modify($salto);
         }
+
         $hora = $ahora->format('H:i:s');
         foreach ($entradas as $o) {
+            if (($o['estado'] ?? '') === 'cancelado') continue;
             $f = (string)($o['fecha_pedido'] ?? '');
-            $k = substr($f, 0, 10);
-            if (!isset($indice[$k]) || ($o['estado'] ?? '') === 'cancelado') continue;
-            $b = &$out[$indice[$k]];
-            $b['pedidos']++;
-            $real = ($o['estado'] ?? '') !== 'devolucion' && ($o['ganancia'] ?? null) !== null && $o['ganancia'] !== '' ? (float)$o['ganancia'] : null;
-            $est  = $real ?? (($o['ganancia_estimada'] ?? null) !== null ? (float)$o['ganancia_estimada'] : null);
-            if ($est === null) { $b['sin_estimacion']++; unset($b); continue; }
-            $b['ganancia'] += $est;
-            if (substr($f, 11, 8) <= $hora) $b['a_esta_hora'] += $est;
-            unset($b);
+            try { $k = $clave(new DateTime($f)); } catch (Exception $e) { continue; }
+            if (!isset($indice[$k])) continue;
+            $i = $indice[$k];
+            $out[$i]['pedidos']++;
+            $est = self::esperadoDe($o);
+            if ($est === null) { $out[$i]['sin_estimacion']++; continue; }
+            $out[$i]['ganancia'] += $est;
+            if (substr($f, 11, 8) <= $hora) $out[$i]['a_esta_hora'] += $est;
         }
         return $out;
     }
