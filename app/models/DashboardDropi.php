@@ -255,11 +255,20 @@ class DashboardDropi extends Model
     {
         try {
             $stmt = $this->db->prepare('
-                SELECT id, dropi_id, telefono, fecha_pedido, estado, transportadora, producto, valor, ganancia, flete_devolucion,
-                       costo_proveedor, flete, comision
-                FROM dropi_ordenes
-                WHERE fecha_pedido >= :inicio AND fecha_pedido < :fin
-                ORDER BY fecha_pedido, id
+                SELECT o.id, o.dropi_id, o.telefono, o.fecha_pedido, o.estado, o.transportadora, o.producto, o.valor, o.ganancia, o.flete_devolucion,
+                       o.costo_proveedor, o.flete, o.comision,
+                       IF(t.faltan = 0, t.prov_tienda, NULL) AS prov_tienda, IF(t.faltan = 0, t.envio_tienda, NULL) AS envio_tienda
+                FROM dropi_ordenes o
+                LEFT JOIN (
+                    -- Costo según tus productos (los emparejados en Seguimiento), para cuando Dropi no trae el del proveedor.
+                    SELECT l.orden_id, SUM(p.precio_proveedor * GREATEST(1, l.cantidad)) AS prov_tienda, MAX(p.costo_envio) AS envio_tienda,
+                           SUM(p.id IS NULL OR p.precio_proveedor IS NULL OR p.precio_proveedor <= 0) AS faltan
+                    FROM dropi_orden_lineas l
+                    LEFT JOIN productos p ON p.id = l.producto_id
+                    GROUP BY l.orden_id
+                ) t ON t.orden_id = o.id
+                WHERE o.fecha_pedido >= :inicio AND o.fecha_pedido < :fin
+                ORDER BY o.fecha_pedido, o.id
             ');
             $stmt->execute([':inicio' => $inicio->format('Y-m-d H:i:s'), ':fin' => $fin->format('Y-m-d H:i:s')]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -586,15 +595,24 @@ class DashboardDropi extends Model
     }
 
     /**
-     * Lo que deja una orden si se entrega. Orden de Dropi: valor − costo del proveedor − flete − comisión
-     * (sin costo del proveedor no se puede saber: null). Pedido de la landing que aún no está en Dropi:
+     * Lo que deja una orden si se entrega. Orden de Dropi: valor − costo del proveedor − flete − comisión.
+     * Desde dic 2026 Dropi ya no trae el costo del proveedor: entonces se usa el de tus productos emparejados
+     * (precio de proveedor × cantidad y su costo de envío, el mismo cálculo de la utilidad de la landing).
+     * Sin ninguno de los dos no se puede saber: null. Pedido de la landing que aún no está en Dropi:
      * su utilidad guardada al crearlo. La ganancia real de Dropi, cuando existe, manda en sumar().
      */
     private static function gananciaEstimada(array $o): ?float
     {
         if (array_key_exists('utilidad_landing', $o)) return $o['utilidad_landing'] !== null ? (float)$o['utilidad_landing'] : null;
-        if ((float)($o['costo_proveedor'] ?? 0) <= 0) return null;
-        return (float)($o['valor'] ?? 0) - (float)$o['costo_proveedor'] - (float)($o['flete'] ?? 0) - (float)($o['comision'] ?? 0);
+        $valor = (float)($o['valor'] ?? 0);
+        if ((float)($o['costo_proveedor'] ?? 0) > 0) {
+            return $valor - (float)$o['costo_proveedor'] - (float)($o['flete'] ?? 0) - (float)($o['comision'] ?? 0);
+        }
+        if (($o['prov_tienda'] ?? null) !== null && (float)$o['prov_tienda'] > 0) {
+            $flete = (float)($o['flete'] ?? 0) > 0 ? (float)$o['flete'] : (float)($o['envio_tienda'] ?? 0);
+            return $valor - (float)$o['prov_tienda'] - $flete - (float)($o['comision'] ?? 0);
+        }
+        return null;
     }
 
     private static function vacio(): array
@@ -604,7 +622,7 @@ class DashboardDropi extends Model
             'entregadas' => 0, 'valor_entregado' => 0.0, 'ganancia' => 0.0, 'entregadas_sin_ganancia' => 0,
             'devoluciones' => 0, 'valor_devuelto' => 0.0, 'flete_devolucion' => 0.0,
             'en_proceso' => 0, 'valor_en_proceso' => 0.0,
-            'ganancia_vendida' => 0.0, 'sin_estimacion' => 0,
+            'ganancia_vendida' => 0.0, 'sin_estimacion' => 0, 'ganancia_entregada' => 0.0,
             'por_confirmar' => 0, 'valor_por_confirmar' => 0.0,
             'estados' => array_fill_keys(self::ESTADOS, 0),
         ];
@@ -633,6 +651,8 @@ class DashboardDropi extends Model
             $b['valor_entregado'] += $valor;
             if (($o['ganancia'] ?? null) === null || $o['ganancia'] === '') $b['entregadas_sin_ganancia']++;
             else $b['ganancia'] += (float)$o['ganancia'];
+            // Para la tarjeta grande: la real de Dropi o, si no la trae, la calculada con el costo de tus productos.
+            $b['ganancia_entregada'] += (($o['ganancia'] ?? null) !== null && $o['ganancia'] !== '') ? (float)$o['ganancia'] : (float)($o['ganancia_estimada'] ?? 0);
         } elseif ($estado === 'devolucion') {
             $b['devoluciones']++;
             $b['valor_devuelto'] += $valor;
@@ -659,6 +679,7 @@ class DashboardDropi extends Model
         $b['tasa_devolucion']  = $cerradas > 0 ? $b['devoluciones'] / $cerradas : null;
         $b['ganancia_neta']    = $b['ganancia'] - $b['flete_devolucion'];
         $b['ganancia_vendida_neta'] = $b['ganancia_vendida'] - $b['flete_devolucion'];
+        $b['ganancia_entregada_neta'] = $b['ganancia_entregada'] - $b['flete_devolucion'];
         $b['por_entregar']     = $b['en_proceso'] + $b['por_confirmar'];
 
         $e = $b['estados'];

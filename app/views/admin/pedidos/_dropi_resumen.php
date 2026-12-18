@@ -180,7 +180,7 @@ $cuando = static function (?string $fecha): string {
                 <div class="hero-tasa__pista" aria-hidden="true"><span style="width:<?= $tasaPct ?>%"></span></div>
                 <span class="hero-tasa__nota">
                     <?= $plural($t['entregadas'], 'entregada', 'entregadas') ?> · <?= $plural($t['devoluciones'], 'devuelta', 'devueltas') ?>.
-                    Ganancia real: <b><?= $money($t['ganancia_neta']) ?></b><?= $t['flete_devolucion'] > 0 ? ' (entregado ' . $money($t['ganancia']) . ' − fletes de regreso ' . $money($t['flete_devolucion']) . ')' : '' ?>
+                    Ganancia de lo entregado: <b><?= $money($t['ganancia_entregada_neta']) ?></b><?= $t['flete_devolucion'] > 0 ? ' (' . $money($t['ganancia_entregada']) . ' − fletes de regreso ' . $money($t['flete_devolucion']) . ')' : '' ?>
                 </span>
             </div>
             <?php endif; ?>
