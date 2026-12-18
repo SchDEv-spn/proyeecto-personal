@@ -554,8 +554,24 @@
         }
     };
 
+    // Al pasar de página la tabla no se encoge: si la página nueva es más corta (o sus filas más bajas),
+    // el paginador se queda donde estaba y la página no brinca. Buscar, filtrar u ordenar sí la deja encoger.
+    function sinBrincosAlPaginar(t) {
+        var caja = t.table().container();
+        var porPagina = false;
+        t.on('page', function () {
+            porPagina = true;
+            caja.style.minHeight = caja.offsetHeight + 'px';
+        });
+        t.on('draw', function () {
+            if (!porPagina) caja.style.minHeight = '';
+            porPagina = false;
+        });
+    }
+
     function crearTabla() {
         var t = new DataTable('#tablaPedidos', OPCIONES_TABLA);
+        sinBrincosAlPaginar(t);
         window.__dtTable = t;
         window.__DT_PEDIDOS__ = t;
         return t;

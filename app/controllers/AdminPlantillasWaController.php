@@ -12,11 +12,15 @@ class AdminPlantillasWaController extends Controller
         // Órdenes de Dropi: tarjetas de resumen y vista con la que se abre la página.
         $ordenes    = new DropiOrden();
         $contadores = $ordenes->contadores();
+        // En el PC abre sin filtro (todas las órdenes). El botón «Avisar» del celular pide ?vista=auto:
+        // ahí sí se abre la lista que tenga trabajo (por avisar, esperando, en camino).
         $vista = (string)($_GET['vista'] ?? '');
-        if (!in_array($vista, DropiOrden::VISTAS, true)) {
+        if ($vista === 'auto') {
             $vista = $contadores['por_avisar'] > 0 ? 'por_avisar'
                 : ($contadores['esperando'] > 0 ? 'esperando'
                 : ($contadores['en_camino'] > 0 ? 'en_camino' : 'todas'));
+        } elseif (!in_array($vista, DropiOrden::VISTAS, true)) {
+            $vista = 'todas';
         }
 
         // Productos de Dropi que aún no se emparejan con uno de la tienda (con una sugerencia por el nombre)

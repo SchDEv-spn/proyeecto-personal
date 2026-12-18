@@ -3116,6 +3116,22 @@ body div.dt-container .dt-paging .dt-paging-button.disabled:hover { background: 
   .ped-btn { height: 44px; }
 }
 
+/* Sin brincos al pasar de página: las columnas no cambian de ancho según los nombres de cada página
+   y el paginador queda abajo aunque la página sea más corta (el JS fija la altura al paginar). */
+.dt-container:has(> #tablaPedidos) { display: flex; flex-direction: column; }
+.dt-container:has(> #tablaPedidos) > .dt-bottom { margin-top: auto; }
+@container pedidos (min-width: 680px) {
+  #tablaPedidos { table-layout: fixed; width: 100%; }
+  #tablaPedidos > thead > tr > th:nth-child(1) { width: 92px; }
+  #tablaPedidos > thead > tr > th:nth-child(2) { width: 30%; }
+  #tablaPedidos > thead > tr > th:nth-child(4) { width: 172px; }
+  #tablaPedidos > thead > tr > th:nth-child(5) { width: 204px; }
+  #tablaPedidos .ped-cli__texto, #tablaPedidos .ped-producto { overflow-wrap: anywhere; }
+}
+@container pedidos (min-width: 680px) and (max-width: 899px) {
+  #tablaPedidos > thead > tr > th:nth-child(5) { width: 128px; }
+}
+
 /* Aviso de abajo tras cambiar un estado */
 .aviso-estado { position: fixed; left: 50%; bottom: 20px; z-index: 1200; display: flex; align-items: center; gap: var(--sp-4); width: max-content; max-width: calc(100vw - 24px); padding: 8px 8px 8px 20px; border-radius: var(--r-xl); background: var(--tx); color: #fff; box-shadow: var(--shadow-xl); font-size: var(--text-sm); font-weight: 600; transform: translateX(-50%); animation: aviso-sube .25s ease-out both; }
 .aviso-estado span { padding: 9px 12px 9px 0; }

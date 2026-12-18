@@ -120,7 +120,7 @@ $bnItem = function (string $clave) use ($barraActiva): string {
         <span class="bn-ico"><i class="fas fa-box" aria-hidden="true"></i></span>
         <span class="bn-txt">Pedidos</span>
     </a>
-    <a href="<?= BASE_URL ?>/AdminPlantillasWa/index" class="bn-item<?= $bnItem('avisar') ?>">
+    <a href="<?= BASE_URL ?>/AdminPlantillasWa/index?vista=auto" class="bn-item<?= $bnItem('avisar') ?>">
         <span class="bn-ico"><i class="fab fa-whatsapp" aria-hidden="true"></i></span>
         <span class="bn-txt">Avisar</span>
         <span class="bn-globo" data-seg-badge title="Clientes que faltan por avisar"<?= $porAvisarMenu > 0 ? '' : ' hidden' ?>><?= (int)$porAvisarMenu ?></span>

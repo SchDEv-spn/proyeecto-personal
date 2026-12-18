@@ -155,78 +155,6 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
 
                     <?= $bloqueMcp ?>
 
-                    <?php if (!empty($sinEmparejar) || !empty($emparejados)):
-                        $h = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-                        $idsTienda = array_map(static fn($p) => (int)$p['id'], $productosTienda);
-                        $nombresTienda = [];
-                        foreach ($productosTienda as $pt) $nombresTienda[(int)$pt['id']] = $pt['nombre'] . ((int)$pt['activo'] ? '' : ' (inactivo)');
-
-                        // Una fila por producto de Dropi: [producto, elección actual, sugerido]. La elección actual es
-                        // 'ninguno', el id de tu producto, o '' si todavía no hay (o si ese producto ya no existe en la tienda).
-                        $filasProductos = [];
-                        foreach ($sinEmparejar as $s) $filasProductos[] = [$s, '', $s['sugerido']];
-                        foreach ($emparejados as $s) {
-                            $actual = $s['producto_id'] === null ? 'ninguno' : (in_array($s['producto_id'], $idsTienda, true) ? (string)$s['producto_id'] : '');
-                            $filasProductos[] = [$s, $actual, null];
-                        }
-                        $nPend = count(array_filter($filasProductos, static fn($f) => $f[1] === ''));
-                    ?>
-                    <details class="panel" id="segEmparejar" <?= $nPend > 0 ? 'open' : '' ?> style="margin-bottom:var(--sp-4);">
-                        <summary class="panel__head" style="cursor:pointer;">
-                            <h2><i class="fas fa-link" aria-hidden="true"></i> Emparejar productos de Dropi con los tuyos<span data-pend-wrap <?= $nPend > 0 ? '' : 'hidden' ?>> (<span data-pend><?= $nPend ?></span> por emparejar)</span></h2>
-                        </summary>
-                        <div class="panel__body">
-                            <small class="help" style="display:block;margin-bottom:var(--sp-3)">
-                                Elige cuál de tus productos es cada uno de Dropi: las órdenes (también las ya importadas) pasan a mostrar el nombre del tuyo.
-                                Si dice <b>sugerido</b>, es por el parecido del nombre: confírmalo. Si no lo tienes, elige "No lo tengo en mi tienda".
-                                ¿Te equivocaste? Pulsa <b>Editar</b> en esa fila.
-                            </small>
-                            <?php if (count($filasProductos) >= 6): ?>
-                                <label class="dt-search-wrap dropi-busca">
-                                    <i class="fas fa-search" aria-hidden="true"></i>
-                                    <input type="search" id="segEmparejarBuscar" placeholder="Buscar entre <?= count($filasProductos) ?> productos…" autocomplete="off" aria-label="Buscar un producto de Dropi o tuyo">
-                                </label>
-                            <?php endif; ?>
-                            <div class="dropi-scroll" tabindex="0" role="region" aria-label="Productos de Dropi y los tuyos">
-                                <table class="pedidos-dt" id="tablaEmparejar">
-                                    <thead><tr><th>Producto en Dropi</th><th>Tu producto</th></tr></thead>
-                                    <tbody>
-                                    <?php foreach ($filasProductos as [$s, $actual, $sugerido]): $pend = $actual === ''; ?>
-                                        <tr data-dropi="<?= $h($s['id']) ?>" data-actual="<?= $h($actual) ?>" <?= $pend ? 'class="is-pendiente" data-pendiente' : '' ?>>
-                                            <td>
-                                                <div class="dropi-prod__nombre"><?= $h($s['nombre']) ?></div>
-                                                <div class="dropi-prod__meta">ID en Dropi <?= $h($s['id']) ?> · <?= (int)$s['ordenes'] ?> <?= (int)$s['ordenes'] === 1 ? 'orden' : 'órdenes' ?><?= (isset($s['producto_id']) && $actual === '') ? '<span data-huerfano> · el producto que tenía ya no existe en tu tienda</span>' : '' ?></div>
-                                            </td>
-                                            <td>
-                                                <div class="dropi-cel dropi-cel--lectura" <?= $pend ? 'hidden' : '' ?>>
-                                                    <span class="dropi-cel__actual<?= $actual === 'ninguno' ? ' is-ninguno' : '' ?>" data-actual-txt><?= $h($actual === 'ninguno' ? 'No lo tengo en mi tienda' : ($nombresTienda[(int)$actual] ?? '')) ?></span>
-                                                    <span class="dropi-cel__ok" role="status" hidden><i class="fas fa-check" aria-hidden="true"></i> Guardado</span>
-                                                    <button type="button" class="btn-ghost" data-act="editar"><i class="fas fa-pen" aria-hidden="true"></i> Editar</button>
-                                                </div>
-                                                <div class="dropi-cel dropi-cel--edicion" <?= $pend ? '' : 'hidden' ?>>
-                                                    <select class="form-select-sm" aria-label="Producto de tu tienda para <?= $h($s['nombre']) ?>">
-                                                        <option value="">Elige tu producto…</option>
-                                                        <?php foreach ($productosTienda as $pt): $esSug = $sugerido === (int)$pt['id']; $esActual = $actual === (string)(int)$pt['id']; ?>
-                                                            <option value="<?= (int)$pt['id'] ?>" <?= ($esSug || $esActual) ? 'selected' : '' ?>>
-                                                                <?= $h($pt['nombre']) ?><?= (int)$pt['activo'] ? '' : ' (inactivo)' ?><?= $esSug ? ' — sugerido' : '' ?>
-                                                            </option>
-                                                        <?php endforeach; ?>
-                                                        <option value="ninguno" <?= $actual === 'ninguno' ? 'selected' : '' ?>>No lo tengo en mi tienda</option>
-                                                    </select>
-                                                    <button type="button" class="btn-primary btn-primary--sm" data-act="emparejar">Guardar</button>
-                                                    <button type="button" class="btn-ghost" data-act="cancelar">Cancelar</button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p class="help" data-sin-resultados hidden style="margin:var(--sp-3) 0 0">Ningún producto coincide con tu búsqueda.</p>
-                        </div>
-                    </details>
-                    <?php endif; ?>
-
                     <?php /* Novedades que el MCP vio pero cuyo motivo no trae (solo el Excel lo trae): se avisa para no dejarlas pasar. */
                     $novSinMotivo = (int)($c['novedad_sin_motivo'] ?? 0); ?>
                     <div id="segNovSinMotivo" <?= $novSinMotivo > 0 ? '' : 'hidden' ?>>
@@ -349,6 +277,79 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                             </table>
                         </div>
                     </div>
+
+                    <?php /* Debajo de la tabla: lo de todos los días son los pedidos; emparejar es de vez en cuando. */ ?>
+                    <?php if (!empty($sinEmparejar) || !empty($emparejados)):
+                        $h = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+                        $idsTienda = array_map(static fn($p) => (int)$p['id'], $productosTienda);
+                        $nombresTienda = [];
+                        foreach ($productosTienda as $pt) $nombresTienda[(int)$pt['id']] = $pt['nombre'] . ((int)$pt['activo'] ? '' : ' (inactivo)');
+
+                        // Una fila por producto de Dropi: [producto, elección actual, sugerido]. La elección actual es
+                        // 'ninguno', el id de tu producto, o '' si todavía no hay (o si ese producto ya no existe en la tienda).
+                        $filasProductos = [];
+                        foreach ($sinEmparejar as $s) $filasProductos[] = [$s, '', $s['sugerido']];
+                        foreach ($emparejados as $s) {
+                            $actual = $s['producto_id'] === null ? 'ninguno' : (in_array($s['producto_id'], $idsTienda, true) ? (string)$s['producto_id'] : '');
+                            $filasProductos[] = [$s, $actual, null];
+                        }
+                        $nPend = count(array_filter($filasProductos, static fn($f) => $f[1] === ''));
+                    ?>
+                    <details class="panel" id="segEmparejar" <?= $nPend > 0 ? 'open' : '' ?> style="margin:var(--sp-4) 0;">
+                        <summary class="panel__head" style="cursor:pointer;">
+                            <h2><i class="fas fa-link" aria-hidden="true"></i> Emparejar productos de Dropi con los tuyos<span data-pend-wrap <?= $nPend > 0 ? '' : 'hidden' ?>> (<span data-pend><?= $nPend ?></span> por emparejar)</span></h2>
+                        </summary>
+                        <div class="panel__body">
+                            <small class="help" style="display:block;margin-bottom:var(--sp-3)">
+                                Elige cuál de tus productos es cada uno de Dropi: las órdenes (también las ya importadas) pasan a mostrar el nombre del tuyo.
+                                Si dice <b>sugerido</b>, es por el parecido del nombre: confírmalo. Si no lo tienes, elige "No lo tengo en mi tienda".
+                                ¿Te equivocaste? Pulsa <b>Editar</b> en esa fila.
+                            </small>
+                            <?php if (count($filasProductos) >= 6): ?>
+                                <label class="dt-search-wrap dropi-busca">
+                                    <i class="fas fa-search" aria-hidden="true"></i>
+                                    <input type="search" id="segEmparejarBuscar" placeholder="Buscar entre <?= count($filasProductos) ?> productos…" autocomplete="off" aria-label="Buscar un producto de Dropi o tuyo">
+                                </label>
+                            <?php endif; ?>
+                            <div class="dropi-scroll" tabindex="0" role="region" aria-label="Productos de Dropi y los tuyos">
+                                <table class="pedidos-dt" id="tablaEmparejar">
+                                    <thead><tr><th>Producto en Dropi</th><th>Tu producto</th></tr></thead>
+                                    <tbody>
+                                    <?php foreach ($filasProductos as [$s, $actual, $sugerido]): $pend = $actual === ''; ?>
+                                        <tr data-dropi="<?= $h($s['id']) ?>" data-actual="<?= $h($actual) ?>" <?= $pend ? 'class="is-pendiente" data-pendiente' : '' ?>>
+                                            <td>
+                                                <div class="dropi-prod__nombre"><?= $h($s['nombre']) ?></div>
+                                                <div class="dropi-prod__meta">ID en Dropi <?= $h($s['id']) ?> · <?= (int)$s['ordenes'] ?> <?= (int)$s['ordenes'] === 1 ? 'orden' : 'órdenes' ?><?= (isset($s['producto_id']) && $actual === '') ? '<span data-huerfano> · el producto que tenía ya no existe en tu tienda</span>' : '' ?></div>
+                                            </td>
+                                            <td>
+                                                <div class="dropi-cel dropi-cel--lectura" <?= $pend ? 'hidden' : '' ?>>
+                                                    <span class="dropi-cel__actual<?= $actual === 'ninguno' ? ' is-ninguno' : '' ?>" data-actual-txt><?= $h($actual === 'ninguno' ? 'No lo tengo en mi tienda' : ($nombresTienda[(int)$actual] ?? '')) ?></span>
+                                                    <span class="dropi-cel__ok" role="status" hidden><i class="fas fa-check" aria-hidden="true"></i> Guardado</span>
+                                                    <button type="button" class="btn-ghost" data-act="editar"><i class="fas fa-pen" aria-hidden="true"></i> Editar</button>
+                                                </div>
+                                                <div class="dropi-cel dropi-cel--edicion" <?= $pend ? '' : 'hidden' ?>>
+                                                    <select class="form-select-sm" aria-label="Producto de tu tienda para <?= $h($s['nombre']) ?>">
+                                                        <option value="">Elige tu producto…</option>
+                                                        <?php foreach ($productosTienda as $pt): $esSug = $sugerido === (int)$pt['id']; $esActual = $actual === (string)(int)$pt['id']; ?>
+                                                            <option value="<?= (int)$pt['id'] ?>" <?= ($esSug || $esActual) ? 'selected' : '' ?>>
+                                                                <?= $h($pt['nombre']) ?><?= (int)$pt['activo'] ? '' : ' (inactivo)' ?><?= $esSug ? ' — sugerido' : '' ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                        <option value="ninguno" <?= $actual === 'ninguno' ? 'selected' : '' ?>>No lo tengo en mi tienda</option>
+                                                    </select>
+                                                    <button type="button" class="btn-primary btn-primary--sm" data-act="emparejar">Guardar</button>
+                                                    <button type="button" class="btn-ghost" data-act="cancelar">Cancelar</button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="help" data-sin-resultados hidden style="margin:var(--sp-3) 0 0">Ningún producto coincide con tu búsqueda.</p>
+                        </div>
+                    </details>
+                    <?php endif; ?>
 
                     <?php /* Celular (2026-12-16): «Avisando», una persona a la vez con el mensaje ya armado.
                              Se abre con «Empezar a avisar» o al tocar una ficha; el JS de abajo la llena.
