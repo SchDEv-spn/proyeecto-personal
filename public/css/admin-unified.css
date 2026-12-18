@@ -7645,6 +7645,30 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .seg-est--urgente    { color: var(--red);      --est-p: var(--red); }
 .seg-est--linea { display: flex; width: max-content; margin-top: 4px; font-size: var(--text-xs); }   /* avisos bajo el estado (recordatorio, última oportunidad…) */
 
+/* Recorrido del pedido (propuesta C, 2026-12-18): bodega → camión → oficina o casa → entregado.
+   Lo recorrido toma el color del estado (--est-p de .seg-est--*); la parada actual va grande, rellena y latiendo. */
+.seg-rec { --rec-p: 20px; --rec-ahora: 30px; display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.seg-rec__p { position: relative; flex: none; width: var(--rec-p); height: var(--rec-p); display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-2); color: var(--border-strong); }
+.seg-rec__p svg { width: 11px; height: 11px; }
+.seg-rec__p.is-hecho { background: var(--tabla-cab); color: var(--est-p, var(--tx-dim)); }
+.seg-rec__p.is-ahora { width: var(--rec-ahora); height: var(--rec-ahora); background: var(--est-p, var(--tx-dim)); color: #fff; }
+.seg-rec__p.is-ahora svg { width: 15px; height: 15px; }
+.seg-rec__p.is-ahora::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--est-p, var(--tx-dim)); animation: seg-rec-late 2s ease-out infinite; }
+.seg-rec.is-quieto .seg-rec__p.is-ahora::after { display: none; }
+@keyframes seg-rec-late { 0% { transform: scale(.75); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .seg-rec__p.is-ahora::after { animation: none; opacity: .5; } }
+.seg-rec__l { flex: none; width: 10px; height: 0; border-top: 2px dotted var(--border); }
+.seg-rec__l.is-hecho { border-top-style: solid; border-top-color: var(--est-p, var(--tx-dim)); }
+.seg-rec.is-atras .seg-rec__l.is-hecho { border-top-style: dashed; }
+.seg-rec-fila { display: flex; align-items: center; gap: var(--sp-3); }
+.seg-rec-fila__txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.seg-rec-fila__txt .seg-est { white-space: normal; }
+.seg-rec-fila + .seg-est--linea { margin-top: 6px; }
+.seg-mov__est { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.seg-mov__est .seg-rec { --rec-p: 18px; --rec-ahora: 26px; gap: 3px; }
+.seg-mov__est .seg-rec__l { width: 7px; }
+.seg-mov__est .seg-est { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 @media (max-width: 599px) {
   .hdr-pc { display: none; }
   .hdr-movil { display: inline; }

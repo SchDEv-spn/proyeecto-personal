@@ -309,14 +309,16 @@ class AdminPlantillasWaController extends Controller
         if ($siguiente && $siguiente['estado'] === 'ultimo_aviso_oficina')  $insignias .= '<span class="seg-est seg-est--urgente seg-est--linea"><span class="seg-est__p" aria-hidden="true"></span>Última oportunidad</span>';
         if (!empty($o['sin_actualizar'])) $insignias .= '<span class="seg-est seg-est--linea" title="No apareció en tus últimas descargas de Dropi"><span class="seg-est__p" aria-hidden="true"></span>Sin actualizar</span>';
 
-        // Estado de la orden como en el celular: texto de color con un punto que respira (sin pastilla).
-        $estColor = ['confirmado' => 'confirmado', 'enviado' => 'enviado', 'en_oficina' => 'oficina', 'entregado' => 'entregado',
-                     'cancelado' => 'urgente', 'devolucion' => 'urgente'][$estado] ?? 'otro';
-        $estadoHtml = '<span class="seg-est seg-est--' . $estColor . '"><span class="seg-est__p" aria-hidden="true"></span>' . $e($etiquetas[$estado] ?? $estado) . '</span>'
+        // Estado (propuesta C, 2026-12-18): el recorrido bodega → camión → oficina o casa → entregado, con la parada
+        // actual grande, de color y latiendo; al lado, el estado en texto y lo que dice Dropi.
+        [$recHtml, $recTexto, $recClase] = $this->recorrido($o);
+        $estadoHtml = '<div class="seg-rec-fila">' . $recHtml . '<span class="seg-rec-fila__txt">'
+            . '<b class="seg-est seg-est--' . $recClase . '">' . $e($recTexto) . '</b>'
             . '<small class="seg-sub">Dropi: ' . $e($o['estatus'] !== '' ? $o['estatus'] : '—') . '</small>'
-            . ($o['novedad'] !== '' ? '<small class="seg-sub" style="color:var(--gold);font-weight:700">Novedad'
-                . (isset(DropiOrden::NOVEDAD_ETIQUETAS[$o['novedad_tipo']]) ? ' · ' . $e(DropiOrden::NOVEDAD_ETIQUETAS[$o['novedad_tipo']]) : '')
-                . ': ' . $e($o['novedad']) . '</small>' : '');
+            . ($o['novedad'] !== '' ? '<small class="seg-sub" style="color:var(--lilac-tx);font-weight:700">'
+                . (isset(DropiOrden::NOVEDAD_ETIQUETAS[$o['novedad_tipo']]) ? $e(DropiOrden::NOVEDAD_ETIQUETAS[$o['novedad_tipo']]) . ': ' : '')
+                . $e($o['novedad']) . '</small>' : '')
+            . '</span></div>';
 
         $precioTxt = (float)$o['valor'] > 0 ? '$' . number_format((float)$o['valor'], 0, ',', '.') : '';
 
@@ -333,14 +335,17 @@ class AdminPlantillasWaController extends Controller
             $accion = '<button type="button" class="btn-primary btn-primary--soft" data-act="avisar" data-id="' . (int)$o['id'] . '"><i class="fab fa-whatsapp" aria-hidden="true"></i> Mensaje</button>';
         }
 
-        // Celular: la ficha muestra solo el nombre y qué toca decirle, en texto de color con un punto
-        // que respira (sin pastilla). Sin aviso pendiente, el estado de la orden.
+        // Celular: la ficha muestra el nombre corto, el recorrido y qué toca decirle
+        // (sin aviso pendiente, el mismo estado del PC).
         [$estCorto, $estClase] = $this->estadoCorto($o, $siguiente);
-        $estMovil = '<span class="seg-est seg-est--' . $estClase . '"><span class="seg-est__p" aria-hidden="true"></span>' . $e($estCorto) . '</span>';
-        $movilHtml = '<span class="seg-mov"><span class="seg-mov__nombre">' . $e($nombre !== '' ? $nombre : 'Sin nombre') . '</span>' . $estMovil . '</span>';
+        if (!$siguiente) [$estCorto, $estClase] = [$recTexto, $recClase];   // sin aviso pendiente: lo mismo que el PC
+        $corto = self::nombreCorto((string)$o['nombre'], (string)$o['apellidos']);
+        $estMovil = '<span class="seg-mov__est">' . $recHtml . '<span class="seg-est seg-est--' . $estClase . '">' . $e($estCorto) . '</span></span>';
+        $movilHtml = '<span class="seg-mov"><span class="seg-mov__nombre">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</span>' . $estMovil . '</span>';
         $accion .= '<button type="button" class="seg-wa-red" data-act="avisar" data-id="' . (int)$o['id'] . '" aria-label="Avisar a ' . $e($nombre !== '' ? $nombre : 'este cliente') . ' por WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></button>';
 
-        $clienteHtml = $movilHtml . '<strong>' . $e($nombre !== '' ? $nombre : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>'
+        // Primer nombre y primer apellido para ahorrar espacio; el completo queda al pasar el mouse.
+        $clienteHtml = $movilHtml . '<strong title="' . $e($nombre) . '">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>'
             . riesgo_cliente_chip($o['riesgo'] ?? null)
             . '<span class="seg-m"><small class="seg-sub">' . $e($o['producto']) . ' · ' . $e($o['municipio']) . '</small>'
             . $estadoHtml . '<small class="seg-sub"><b>' . $e($tiempo) . '</b></small>' . $avisoHtml . $insignias . '</span>';
@@ -393,6 +398,84 @@ class AdminPlantillasWaController extends Controller
         }
 
         return [$fila, $dato];
+    }
+
+    /** Íconos de las cuatro paradas del recorrido: bodega, camión, oficina o casa, entregado. */
+    private const RECORRIDO_ICONOS = [
+        '<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/>',
+        '<path d="M2 6h12v10H2z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
+        '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+        '<path d="M5 12l5 5 9-10"/>',
+    ];
+
+    /**
+     * Recorrido de la orden (propuesta C que eligió el dueño, 2026-12-18): bodega → camión → oficina o casa →
+     * entregado. Lo recorrido queda del color del estado y la parada actual va grande, rellena y latiendo.
+     * Novedad: se queda en su parada, en morado. Devolución: rojo y punteado, de regreso. Cancelada: sin latido.
+     *
+     * @return array{0: string, 1: string, 2: string}  [html, texto del estado, clave de color .seg-est--*]
+     */
+    private function recorrido(array $o): array
+    {
+        $estado  = (string)$o['estado'];
+        $reparto = clave_color((string)($o['estatus'] ?? '')) === 'enreparto';
+        $novedad = trim((string)($o['novedad'] ?? '')) !== '' && !in_array($estado, ['entregado', 'cancelado', 'devolucion'], true);
+
+        $mapa = [
+            'confirmado' => [0, 'En bodega', 'confirmado'],
+            'enviado'    => $reparto ? [2, 'En reparto', 'reparto'] : [1, 'En camino', 'enviado'],
+            'en_oficina' => [2, 'En la oficina', 'oficina'],
+            'entregado'  => [3, 'Entregado', 'entregado'],
+            'devolucion' => [1, 'Devolución', 'urgente'],
+            'cancelado'  => [0, 'Cancelado', 'urgente'],
+        ];
+        if (isset($mapa[$estado])) {
+            [$paso, $texto, $clase] = $mapa[$estado];
+        } else {
+            // Sin clasificar: se muestra lo que dice Dropi ("Pendiente", "En transporte"); si ya salió de la bodega, va en camino.
+            $est  = trim((string)($o['estatus'] ?? ''));
+            $paso = $est !== '' && !preg_match('/pendiente|procesamiento|gu[ií]a|bodega origen/iu', $est) ? 1 : 0;
+            $texto = $est === '' ? 'Sin clasificar'
+                : mb_strtoupper(mb_substr($est, 0, 1, 'UTF-8'), 'UTF-8') . mb_strtolower(str_replace('_', ' ', mb_substr($est, 1, null, 'UTF-8')), 'UTF-8');
+            $clase = 'otro';
+        }
+        if ($novedad) [$texto, $clase] = ['Novedad', 'novedad'];
+
+        $atras = $estado === 'devolucion';
+        $html = '<span class="seg-rec seg-est--' . $clase . ($atras ? ' is-atras' : '') . ($estado === 'cancelado' ? ' is-quieto' : '') . '" aria-hidden="true">';
+        foreach (self::RECORRIDO_ICONOS as $i => $svg) {
+            if ($i > 0) $html .= '<span class="seg-rec__l' . (($atras ? $i <= 2 : $i <= $paso) ? ' is-hecho' : '') . '"></span>';
+            $cls = $i === $paso ? ' is-ahora' : (($atras ? $i <= 2 : $i < $paso) ? ' is-hecho' : '');
+            $html .= '<span class="seg-rec__p' . $cls . '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' . $svg . '</svg></span>';
+        }
+        return [$html . '</span>', $texto, $clase];
+    }
+
+    /**
+     * Primer nombre y primer apellido: "María Fernanda" + "Rodríguez Pérez" → "María Rodríguez". Si todo vino en el
+     * nombre, con cuatro palabras o más se toma la penúltima (el primer apellido); con menos, la última.
+     */
+    private static function nombreCorto(string $nombre, string $apellidos): string
+    {
+        $part = ['de', 'del', 'la', 'las', 'los', 'y', 'da'];
+        $esPart = static fn(string $w): bool => in_array(mb_strtolower($w, 'UTF-8'), $part, true);
+        $n = preg_split('/\s+/u', trim($nombre), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $a = preg_split('/\s+/u', trim($apellidos), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (!$n) { $n = $a; $a = []; }
+        if (!$n) return '';
+        if (!$a) {
+            // Todo vino en el nombre: con cuatro palabras o más el primer apellido es la penúltima; con menos, la última.
+            $c = count($n);
+            if ($c === 1) return $n[0];
+            $a = [$n[$c >= 4 ? $c - 2 : $c - 1]];
+            $n = array_slice($n, 0, $c >= 4 ? $c - 2 : $c - 1);
+        }
+        // Dropi a veces corta dentro de un apellido compuesto ("Brayan De" | "La Cruz…"): las partículas van con el apellido.
+        $pre = [];
+        for ($i = count($n) - 1; $i > 0 && $esPart($n[$i]); $i--) array_unshift($pre, $n[$i]);
+        $ap = [];
+        foreach ($a as $w) { $ap[] = $w; if (!$esPart($w)) break; }
+        return trim($n[0] . ' ' . implode(' ', array_merge($pre, $ap)));
     }
 
     /**
