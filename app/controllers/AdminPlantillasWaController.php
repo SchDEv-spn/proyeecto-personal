@@ -305,11 +305,14 @@ class AdminPlantillasWaController extends Controller
         }
 
         $insignias = '';
-        if ($siguiente && $siguiente['estado'] === 'recordatorio_oficina') $insignias .= ' <span class="status-tag status-contactado">Toca recordatorio</span>';
-        if ($siguiente && $siguiente['estado'] === 'ultimo_aviso_oficina')  $insignias .= ' <span class="status-tag status-cancelado">Última oportunidad</span>';
-        if (!empty($o['sin_actualizar'])) $insignias .= ' <span class="status-tag" style="background:var(--surface-3);color:var(--tx-muted)" title="No apareció en tus últimas descargas de Dropi">Sin actualizar</span>';
+        if ($siguiente && $siguiente['estado'] === 'recordatorio_oficina') $insignias .= '<span class="seg-est seg-est--oficina seg-est--linea"><span class="seg-est__p" aria-hidden="true"></span>Toca recordatorio</span>';
+        if ($siguiente && $siguiente['estado'] === 'ultimo_aviso_oficina')  $insignias .= '<span class="seg-est seg-est--urgente seg-est--linea"><span class="seg-est__p" aria-hidden="true"></span>Última oportunidad</span>';
+        if (!empty($o['sin_actualizar'])) $insignias .= '<span class="seg-est seg-est--linea" title="No apareció en tus últimas descargas de Dropi"><span class="seg-est__p" aria-hidden="true"></span>Sin actualizar</span>';
 
-        $estadoHtml = '<span class="status-tag status-' . (['otro' => 'contactado', 'devolucion' => 'cancelado'][$estado] ?? $e($estado)) . '">' . $e($etiquetas[$estado] ?? $estado) . '</span>'
+        // Estado de la orden como en el celular: texto de color con un punto que respira (sin pastilla).
+        $estColor = ['confirmado' => 'confirmado', 'enviado' => 'enviado', 'en_oficina' => 'oficina', 'entregado' => 'entregado',
+                     'cancelado' => 'urgente', 'devolucion' => 'urgente'][$estado] ?? 'otro';
+        $estadoHtml = '<span class="seg-est seg-est--' . $estColor . '"><span class="seg-est__p" aria-hidden="true"></span>' . $e($etiquetas[$estado] ?? $estado) . '</span>'
             . '<small class="seg-sub">Dropi: ' . $e($o['estatus'] !== '' ? $o['estatus'] : '—') . '</small>'
             . ($o['novedad'] !== '' ? '<small class="seg-sub" style="color:var(--gold);font-weight:700">Novedad'
                 . (isset(DropiOrden::NOVEDAD_ETIQUETAS[$o['novedad_tipo']]) ? ' · ' . $e(DropiOrden::NOVEDAD_ETIQUETAS[$o['novedad_tipo']]) : '')

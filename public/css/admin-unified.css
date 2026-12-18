@@ -7597,6 +7597,7 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .seg-est--entregado  { color: #0B3D2E;         --est-p: var(--green); }
 .seg-est--confirmado { color: var(--green-dark); --est-p: var(--green-light); }
 .seg-est--urgente    { color: var(--red);      --est-p: var(--red); }
+.seg-est--linea { display: flex; width: max-content; margin-top: 4px; font-size: var(--text-xs); }   /* avisos bajo el estado (recordatorio, última oportunidad…) */
 
 @media (max-width: 599px) {
   .hdr-pc { display: none; }
