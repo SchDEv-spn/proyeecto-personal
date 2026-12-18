@@ -333,12 +333,12 @@ class AdminPlantillasWaController extends Controller
             $accion = '<button type="button" class="btn-primary btn-primary--soft" data-act="avisar" data-id="' . (int)$o['id'] . '"><i class="fab fa-whatsapp" aria-hidden="true"></i> Mensaje</button>';
         }
 
-        // Celular: la ficha muestra el nombre corto, el recorrido y qué toca decirle
+        // Celular: la ficha muestra el nombre corto y qué toca decirle, con un punto que respira (sin el recorrido: el dueño lo quiere solo en PC)
         // (sin aviso pendiente, el mismo estado del PC).
         [$estCorto, $estClase] = $this->estadoCorto($o, $siguiente);
         if (!$siguiente) [$estCorto, $estClase] = [$recTexto, $recClase];   // sin aviso pendiente: lo mismo que el PC
         $corto = self::nombreCorto((string)$o['nombre'], (string)$o['apellidos']);
-        $estMovil = '<span class="seg-mov__est">' . $recHtml . '<span class="seg-est seg-est--' . $estClase . '">' . $e($estCorto) . '</span></span>';
+        $estMovil = '<span class="seg-est seg-est--' . $estClase . '"><span class="seg-est__p" aria-hidden="true"></span>' . $e($estCorto) . '</span>';
         $movilHtml = '<span class="seg-mov"><span class="seg-mov__nombre">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</span>' . $estMovil . '</span>';
         $accion .= '<button type="button" class="seg-wa-red" data-act="avisar" data-id="' . (int)$o['id'] . '" aria-label="Avisar a ' . $e($nombre !== '' ? $nombre : 'este cliente') . ' por WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></button>';
 

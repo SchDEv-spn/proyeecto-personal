@@ -539,7 +539,16 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
         searching: false,
         ordering: false,
         autoWidth: false,
-        pageLength: 25,
+        // Celular: de a 10 para que la lista no sea eterna, con «‹ Página 2 de 17 ›» en vez de la fila de números.
+        pageLength: esMovil() ? 10 : 25,
+        pagingType: esMovil() ? 'simple' : 'full_numbers',
+        infoCallback: function (settings, inicio, fin, max, total, texto) {
+            if (!esMovil() || !total) return texto.replace(/^1 órdenes/, '1 orden');
+            const p = this.api().page.info();
+            const num = (n) => Number(n).toLocaleString('es-CO');
+            if (p.pages <= 1) return '<span>' + num(total) + (total === 1 ? ' orden' : ' órdenes') + '</span>';
+            return '<b>Página ' + num(p.page + 1) + ' de ' + num(p.pages) + '</b><span>' + num(inicio) + '–' + num(fin) + ' de ' + num(total) + ' órdenes</span>';
+        },
         lengthMenu: [[10, 25, 50, 100], ['10', '25', '50', '100']],
         ajax: {
             url: BASE + '/AdminPlantillasWa/ordenesDropi',
@@ -564,13 +573,26 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             info:         '_TOTAL_ órdenes',
             infoEmpty:    'Sin órdenes',
             infoFiltered: '(de _MAX_ en esta lista)',
-            infoCallback: (settings, start, end, max, total, pre) => pre.replace(/^1 órdenes/, '1 orden'),
             zeroRecords:  'No hay órdenes que coincidan.',
             emptyTable:   'No hay órdenes en esta lista.',
             paginate:     { first: '«', last: '»', next: '›', previous: '‹' },
         },
         dom: 't<"dt-bottom"lip>',
         drawCallback: function () { agruparPorDia(this.api()); actualizarCola(); },
+    });
+
+    // Al pasar de página en el celular se vuelve al comienzo de la lista (el paginador queda abajo).
+    // Y si la última página se quedó vacía (se avisó a todos los de ahí), se muestra la anterior.
+    const enRonda = () => document.body.classList.contains('seg-ronda-abierta');
+    let cambioPagina = false;
+    dt.on('page', () => { cambioPagina = true; });
+    dt.on('draw', () => {
+        const subir = cambioPagina && esMovil() && !enRonda();
+        cambioPagina = false;
+        if (enRonda()) return;
+        const p = dt.page.info();
+        if (p.recordsDisplay > 0 && p.start >= p.recordsDisplay) { setTimeout(() => dt.page('last').draw('page'), 0); return; }
+        if (subir && tabla.getBoundingClientRect().top < 76) tabla.scrollIntoView({ block: 'start' });
     });
 
     const recargar = (volverAlInicio = true) => { btnLimpiar.hidden = !hayFiltros(); return dt.ajax.reload(null, volverAlInicio); };
@@ -847,7 +869,28 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             el.querySelector('.seg-ronda__cuerpo').scrollTop = 0;
         };
         // El siguiente después de este: el que sigue en la lista ya actualizada, sin los saltados.
-        const siguiente = () => ir(pendientesDeLaLista().find(x => !saltados.has(x.ordenId) && (!actual || x.ordenId !== actual.ordenId)));
+        // Si en esta página ya no queda nadie, se busca en las demás antes de decir «Listo».
+        let buscando = false;
+        const candidato = () => pendientesDeLaLista().find(x => !saltados.has(x.ordenId) && (!actual || x.ordenId !== actual.ordenId));
+        const siguiente = () => {
+            if (buscando) return;
+            const x = candidato();
+            const pag = dt.page.info();
+            if (x || (pag.pages <= 1 && pag.start === 0)) { ir(x); return; }
+            buscando = true;
+            const probar = (i) => {
+                if (!abierta) { buscando = false; return; }
+                if (i >= dt.page.info().pages) { buscando = false; ir(undefined); return; }
+                dt.one('draw', () => {
+                    const y = candidato();
+                    if (!y) { probar(i + 1); return; }
+                    buscando = false;
+                    if (abierta) ir(y);
+                });
+                dt.page(i).draw('page');
+            };
+            probar(0);
+        };
 
         const cerrar = (desdeAtras) => {
             if (!abierta) return;
@@ -857,7 +900,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             if (!desdeAtras && history.state && history.state.segRonda) history.back();
         };
         const abrir = (d) => {
-            saltados = new Set(); avisados = 0;
+            saltados = new Set(); avisados = 0; buscando = false;
             total = Math.max(Number(ultimosContadores.por_avisar) || 0, pendientesDeLaLista().length);
             if (vista !== 'por_avisar') total = pendientesDeLaLista().length;
             ir(d);
@@ -880,6 +923,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
         };
 
         enviar.addEventListener('click', (e) => {
+            if (buscando) { e.preventDefault(); return; }
             if (enviar.dataset.faltaGuia && !confirm('Esta orden no tiene número de guía. ¿Enviar así de todas formas?')) { e.preventDefault(); return; }
             anotar(false);   // el enlace abre WhatsApp; aquí solo se anota
         });
@@ -891,7 +935,7 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             if (!b) return;
             const acc = b.dataset.ronda;
             if (acc === 'volver') { cerrar(false); return; }
-            if (!actual) return;
+            if (!actual || buscando) return;
             if (acc === 'saltar') { saltados.add(actual.ordenId); siguiente(); return; }
             if (acc === 'ya') { anotar(true); return; }
             if (acc === 'copiar') {

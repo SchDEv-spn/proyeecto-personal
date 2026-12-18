@@ -7664,10 +7664,6 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .seg-rec-fila__txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .seg-rec-fila__txt .seg-est { white-space: normal; }
 .seg-rec-fila + .seg-est--linea { margin-top: 6px; }
-.seg-mov__est { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.seg-mov__est .seg-rec { --rec-p: 18px; --rec-ahora: 26px; gap: 3px; }
-.seg-mov__est .seg-rec__l { width: 7px; }
-.seg-mov__est .seg-est { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 599px) {
   .hdr-pc { display: none; }
@@ -7734,6 +7730,18 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   #seguimientoDropi.seg-vista-cola .dt-filter-bar { display: none; }
   #seguimientoDropi .dt-table-wrap { overflow: visible; border: none; background: transparent; padding: 0; }
   #seguimientoDropi .dt-length { display: none; }
+
+  /* Paginador: una ficha blanca como las de la lista, ‹ a la izquierda, › a la derecha y la página en el centro */
+  #tablaOrdenesDropi { scroll-margin-top: 76px; }
+  #seguimientoDropi div.dt-bottom { display: grid; grid-template-columns: 100%; align-items: center; margin-top: 10px; padding: 6px; border: none; border-radius: 16px; background: var(--surface); }
+  #seguimientoDropi div.dt-bottom > * { grid-area: 1 / 1; min-width: 0; margin: 0; }
+  #seguimientoDropi div.dt-bottom div.dt-info { justify-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; text-align: center; font-size: var(--text-xs); line-height: 1.35; white-space: nowrap; }
+  #seguimientoDropi div.dt-bottom div.dt-info b { font-size: var(--text-sm); font-weight: 700; color: var(--tx); }
+  #seguimientoDropi div.dt-bottom .dt-paging { width: 100%; }
+  #seguimientoDropi div.dt-bottom .dt-paging nav { justify-content: space-between; flex-wrap: nowrap; }
+  body #seguimientoDropi div.dt-container .dt-paging .dt-paging-button { width: 48px; min-width: 48px; height: 48px; padding: 0 0 3px; border-radius: 50%; background: var(--mint); color: var(--green-dark) !important; font-size: 24px; line-height: 1; }
+  body #seguimientoDropi div.dt-container .dt-paging .dt-paging-button.disabled,
+  body #seguimientoDropi div.dt-container .dt-paging .dt-paging-button.disabled:hover { background: var(--surface-2); color: var(--tx-dim) !important; }
 
   /* Fichas: el nombre y qué decirle, botón redondo de WhatsApp; las del mismo día van unidas */
   #tablaOrdenesDropi, #tablaOrdenesDropi tbody { display: block; width: 100% !important; border: none; background: transparent; }
