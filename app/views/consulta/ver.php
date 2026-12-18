@@ -52,6 +52,7 @@ $clasesEstado = ['devolucion' => 'cancelado', 'otro' => 'contactado'];
         <small id="consultaAyuda" class="help">El número completo, con los 10 dígitos.</small>
     </form>
 
+    <p id="consultaDropi" class="consulta__dropi help" role="status" hidden></p>
     <div id="consultaResultados" class="consulta__resultados" aria-live="polite">
         <?php require __DIR__ . '/_resultados.php'; ?>
     </div>
@@ -67,6 +68,50 @@ $clasesEstado = ['devolucion' => 'cancelado', 'otro' => 'contactado'];
     // Consultar sin recargar: el resultado se cambia en su sitio y el campo queda listo para otro número.
     var form = document.querySelector('.consulta__form');
     var caja = document.getElementById('consultaResultados');
+    var dropi = document.getElementById('consultaDropi');
+    var turno = 0; // si se consulta otro número mientras Dropi responde, la respuesta vieja no pisa la nueva
+
+    var pedir = function (datos) {
+        return window.fetch(form.getAttribute('action'), {
+            method: 'POST',
+            body: datos,
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' }
+        });
+    };
+    var avisar = function (icono, texto) {
+        dropi.innerHTML = '<i class="fas ' + icono + '" aria-hidden="true"></i> ';
+        dropi.appendChild(document.createTextNode(texto));
+        dropi.hidden = false;
+    };
+    // Ya se ve lo guardado; ahora se le pregunta a Dropi y, si algo cambió, se vuelve a mostrar el pedido al día.
+    var revisarEnDropi = function (telefono, mio) {
+        avisar('fa-spinner fa-spin', 'Revisando en Dropi si hay algo más nuevo…');
+        var pide = new FormData();
+        pide.append('actualizar', '1');
+        pide.append('telefono', telefono);
+        pedir(pide).then(function (r) { return r.json(); }).then(function (j) {
+            if (mio !== turno) return null;
+            if (!j.ok) throw new Error('Dropi');
+            if (!j.cambio) return true;
+            var otra = new FormData();
+            otra.append('telefono', telefono);
+            return pedir(otra).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            }).then(function (k) {
+                if (mio !== turno) return null;
+                if (typeof k.html !== 'string') throw new Error('respuesta sin resultado');
+                caja.innerHTML = k.html;
+                return true;
+            });
+        }).then(function (listo) {
+            if (listo) avisar('fa-circle-check', 'Al día con Dropi.');
+        }).catch(function () {
+            if (mio === turno) avisar('fa-circle-exclamation', 'No se pudo revisar en Dropi en este momento: esto es lo último guardado.');
+        });
+    };
+
     if (form && caja && window.fetch && window.FormData) {
         form.addEventListener('submit', function (ev) {
             if (ev.defaultPrevented) return;
@@ -76,18 +121,17 @@ $clasesEstado = ['devolucion' => 'cancelado', 'otro' => 'contactado'];
             var textoBoton = boton ? boton.innerHTML : '';
             if (boton) { boton.disabled = true; boton.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Consultando…'; }
             caja.setAttribute('aria-busy', 'true');
-            window.fetch(form.getAttribute('action'), {
-                method: 'POST',
-                body: new FormData(form),
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' }
-            }).then(function (r) {
+            var mio = ++turno;
+            var telefono = campo ? campo.value : '';
+            dropi.hidden = true;
+            pedir(new FormData(form)).then(function (r) {
                 // 429 (muchas consultas) también trae su aviso en el JSON
                 if (!r.ok && r.status !== 429) throw new Error('HTTP ' + r.status);
                 return r.json();
             }).then(function (j) {
                 if (typeof j.html !== 'string') throw new Error('respuesta sin resultado');
                 caja.innerHTML = j.html;
+                if (j.revisar) revisarEnDropi(telefono, mio);
                 if (campo) { campo.focus(); campo.select(); }
                 if (caja.scrollIntoView) caja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }).catch(function () {

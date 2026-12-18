@@ -1294,6 +1294,52 @@ class DropiOrden extends Model
         return $r ?: null;
     }
 
+    /**
+     * Las órdenes de ese teléfono o guía que todavía pueden cambiar (ni entregadas ni canceladas), las más nuevas primero.
+     * 'hace': segundos desde la última vez que se vieron en Dropi.
+     *
+     * @return array<int, array{dropi_id: string, hace: ?int}>
+     */
+    public function enCursoDeNumero(string $numero): array
+    {
+        $digitos = (string)preg_replace('/\D+/', '', $numero);
+        if (strlen($digitos) < 10) return [];
+        $stmt = $this->db->prepare("
+            SELECT dropi_id, TIMESTAMPDIFF(SECOND, visto_at, :ahora) AS hace FROM dropi_ordenes
+            WHERE (RIGHT(telefono, 10) = :tel OR guia = :guia) AND estado NOT IN ('entregado', 'cancelado')
+            ORDER BY fecha_pedido DESC, id DESC LIMIT 3
+        ");
+        $stmt->execute([':ahora' => date('Y-m-d H:i:s'), ':tel' => ConsultaPedidos::normalizarTelefono($digitos) ?? '-', ':guia' => $digitos]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Hace cuántos segundos terminó la última actualización en vivo (null si nunca se ha hecho). */
+    public function segundosDesdeMcp(): ?int
+    {
+        $s = $this->db->query("
+            SELECT TIMESTAMPDIFF(SECOND, creado_en, NOW()) FROM dropi_importaciones
+            WHERE archivo = 'via-mcp' ORDER BY id DESC LIMIT 1
+        ")->fetchColumn();
+        return $s === false || $s === null ? null : (int)$s;
+    }
+
+    /**
+     * Turno para actualizar desde Dropi: una sola actualización a la vez (el dueño, las vendedoras, el botón y el
+     * cron pueden coincidir). Espera hasta $segundos a que termine la que esté corriendo. El turno vive en la
+     * conexión de ESTE objeto: se suelta con soltarTurnoMcp() o solo, al terminar la petición.
+     */
+    public function tomarTurnoMcp(int $segundos): bool
+    {
+        $stmt = $this->db->prepare("SELECT GET_LOCK(CONCAT(DATABASE(), '.dropi_mcp'), ?)");
+        $stmt->execute([$segundos]);
+        return (int)$stmt->fetchColumn() === 1;
+    }
+
+    public function soltarTurnoMcp(): void
+    {
+        $this->db->query("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '.dropi_mcp'))")->fetchColumn();
+    }
+
     /* ─────────────────────────  Refresco rápido por MCP (cron_dropi_mcp_sync.php)  ───────────────────────── */
 
     /**

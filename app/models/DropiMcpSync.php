@@ -1,7 +1,7 @@
 <?php
 
 /**
- * "Actualizar ahora" de Seguimiento (y cron_dropi_mcp_sync.php): trae de Dropi, por su
+ * "Actualizar ahora" de Seguimiento y cron_dropi_mcp_sync.php: trae de Dropi, por su
  * conector MCP, las órdenes de los últimos 30 días y
  *   - a las que YA están guardadas les pone al día estatus y guía (DropiOrden::
  *     actualizarEstadoDesdeMcp — solo esos dos campos, nunca novedad/dinero/departamento);
@@ -10,6 +10,8 @@
  * Así no hace falta subir el Excel todos los días. El Excel sigue siendo la fuente completa:
  * trae lo que el MCP no (texto de la novedad, último movimiento, costo/flete/comisión/
  * ganancia, departamento) y al subirlo completa estas órdenes sin duplicarlas.
+ *
+ * Al consultar un número no se hace todo esto: solo se pone al día lo de ese cliente (alDia).
  *
  * De paso, los pedidos de la landing toman el estado de su orden (DropiPedidosSync).
  *
@@ -30,16 +32,111 @@ class DropiMcpSync
      */
     private const MAX_NUEVAS = 30;
 
+    /** Al consultar un número no se vuelve a preguntar por una orden que se vio hace menos de esto. */
+    public const SEGUNDOS_AL_DIA = 60;
+
+    /** Si Dropi falló hace menos de esto, las consultas no lo reintentan (el botón "Actualizar ahora" sí). */
+    private const SEGUNDOS_TRAS_FALLO = 60;
+    private const CLAVE_FALLO = 'dropi_mcp_ultimo_fallo';
+
+    /**
+     * La actualización que se dispara sola al consultar un número (Seguimiento y la consulta de las vendedoras):
+     * le pregunta a Dropi SOLO por las órdenes en curso de ese teléfono o guía. La general la hacen el cron y el botón.
+     *
+     * Si ese número no tiene ninguna orden en curso guardada puede ser un pedido nuevo, y Dropi no deja pedirlo sin su
+     * ID: ahí sí se trae la lista completa (salvo que esté recién traída).
+     *
+     * @return array{ok: bool, cambio?: bool, completa?: bool, error?: string}  completa: se trajo la lista entera
+     */
+    public function alDia(string $numero): array
+    {
+        $ajustes = new AppSettings();
+        if (!(new DropiMcpAuth())->conectado()) return ['ok' => false, 'error' => 'Dropi en vivo no está conectado.'];
+        if (time() - (int)$ajustes->get(self::CLAVE_FALLO, '0') < self::SEGUNDOS_TRAS_FALLO) {
+            return ['ok' => false, 'error' => 'Dropi no respondió hace un momento.'];
+        }
+        try {
+            $ordenes = (new DropiOrden())->enCursoDeNumero($numero);
+            $r = $ordenes ? $this->actualizarOrdenes($ordenes) : null;
+            if ($r === null) $r = $this->completaSiHaceFalta();
+        } catch (Throwable $e) {
+            error_log('[DropiMcpSync] al consultar: ' . $e->getMessage());
+            $r = ['ok' => false, 'error' => 'No se pudo actualizar desde Dropi.'];
+        }
+        if (!$r['ok'] && empty($r['ocupado'])) $ajustes->set(self::CLAVE_FALLO, (string)time());
+        return $r;
+    }
+
+    /**
+     * Pone al día estas órdenes con un get_order por cada una.
+     *
+     * @param  array<int, array{dropi_id: string, hace: ?int}> $ordenes
+     * @return array|null null si Dropi no dio el estado de alguna (hay que ir por la lista completa)
+     */
+    private function actualizarOrdenes(array $ordenes): ?array
+    {
+        $viejas = array_filter($ordenes, fn($o) => $o['hace'] === null || (int)$o['hace'] >= self::SEGUNDOS_AL_DIA);
+        if (!$viejas) return ['ok' => true, 'cambio' => false];
+
+        $tok = (new DropiMcpAuth())->tokenVigente();
+        if (!$tok['ok']) return ['ok' => false, 'error' => $tok['error']];
+        $cliente = new DropiMcpCliente($tok['token']);
+        $modelo = new DropiOrden();
+        $cambio = false;
+        $falta = false;
+        foreach ($viejas as $o) {
+            $d = $cliente->llamar('get_order', ['id' => (string)$o['dropi_id']]);
+            if (!$d['ok'] && strpos($d['error'] ?? '', 'Dropi rechazó') === false) return $d;
+            $datos = (array)($d['datos'] ?? []);
+            if (!isset($datos['status']) && is_array($datos['order'] ?? null)) $datos = $datos['order'];
+            $estatus = is_string($datos['status'] ?? null) ? trim($datos['status']) : '';
+            if ($estatus === '') { $falta = true; continue; }
+            $guia = is_scalar($datos['tracking_code'] ?? null) ? (string)$datos['tracking_code'] : '';
+            if ($modelo->actualizarEstadoDesdeMcp((string)$o['dropi_id'], $estatus, $guia) === 'actualizada') $cambio = true;
+        }
+        if ($cambio) DropiPedidosSync::ejecutarSinRomper(); // el pedido de la landing toma el estado de su orden
+        return $falta ? null : ['ok' => true, 'cambio' => $cambio];
+    }
+
+    private function completaSiHaceFalta(): array
+    {
+        $hace = (new DropiOrden())->segundosDesdeMcp();
+        if ($hace !== null && $hace < self::SEGUNDOS_AL_DIA) return ['ok' => true, 'cambio' => true];
+        $r = $this->ejecutar(null, self::SEGUNDOS_AL_DIA);
+        if (!$r['ok']) return $r;
+        return ['ok' => true, 'completa' => true, 'cambio' => !empty($r['reciente']) || ($r['nuevas'] ?? 0) > 0 || ($r['actualizadas'] ?? 0) > 0];
+    }
+
     /**
      * Al final se pone al día el estado de los pedidos de la landing (DropiPedidosSync); 'pedidos' es cuántos
      * cambiaron de estado, o null si eso falló (las órdenes quedan actualizadas igual).
      *
-     * @return array{ok: bool, error?: string, total?: int, nuevas?: int, actualizadas?: int, iguales?: int, omitidas?: int, pendientes?: int, pedidos?: ?int, sin_clasificar?: array<string,int>}
+     * Solo corre una a la vez (DropiOrden::tomarTurnoMcp). Con $siPasaronSegundos > 0 no hace nada si ya se actualizó
+     * hace menos de eso, p. ej. porque la que estaba corriendo acaba de terminar.
+     *
+     * @return array{ok: bool, error?: string, ocupado?: bool, reciente?: bool, total?: int, nuevas?: int, actualizadas?: int, iguales?: int, omitidas?: int, pendientes?: int, pedidos?: ?int, sin_clasificar?: array<string,int>}
      */
-    public function ejecutar(?DropiMcpCliente $cliente = null): array
+    public function ejecutar(?DropiMcpCliente $cliente = null, int $siPasaronSegundos = 0): array
     {
         set_time_limit(280);
 
+        $turno = new DropiOrden();
+        if (!$turno->tomarTurnoMcp(45)) {
+            return ['ok' => false, 'ocupado' => true, 'error' => 'Ya hay una actualización de Dropi en curso. Espera un momento.'];
+        }
+        try {
+            if ($siPasaronSegundos > 0) {
+                $hace = $turno->segundosDesdeMcp();
+                if ($hace !== null && $hace < $siPasaronSegundos) return ['ok' => true, 'reciente' => true];
+            }
+            return $this->sincronizar($cliente);
+        } finally {
+            $turno->soltarTurnoMcp();
+        }
+    }
+
+    private function sincronizar(?DropiMcpCliente $cliente): array
+    {
         if ($cliente === null) {
             $tok = (new DropiMcpAuth())->tokenVigente();
             if (!$tok['ok']) return ['ok' => false, 'error' => $tok['error']];

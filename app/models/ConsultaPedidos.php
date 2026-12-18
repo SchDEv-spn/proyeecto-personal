@@ -150,11 +150,11 @@ class ConsultaPedidos extends Model
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Fecha de la última importación de Dropi, para decir qué tan al día están los datos. */
+    /** Fecha de la última actualización general de Dropi (Excel o en vivo), para decir qué tan al día están los datos. */
     public function datosAl(): ?string
     {
         try {
-            $f = $this->db->query('SELECT MAX(visto_at) FROM dropi_ordenes')->fetchColumn();
+            $f = $this->db->query('SELECT MAX(creado_en) FROM dropi_importaciones')->fetchColumn();
             return $f ?: null;
         } catch (PDOException $e) {
             return null;

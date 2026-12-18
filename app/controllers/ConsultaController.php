@@ -26,7 +26,21 @@ class ConsultaController extends Controller
         header('Referrer-Policy: no-referrer');
 
         $datos = ['clave' => (string)$clave, 'telefono' => '', 'ordenes' => null, 'aviso' => '', 'datosAl' => $consulta->datosAl()];
+        $esFetch = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
 
+        // Tras mostrar lo guardado, la página pide aparte que se actualice ese número desde Dropi. Esta respuesta no lleva ningún
+        // dato de pedidos (por eso no cuenta como consulta): si algo cambió, la página vuelve a consultar el número.
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && $esFetch && !empty($_POST['actualizar'])) {
+            session_write_close();
+            $tel = ConsultaPedidos::normalizarTelefono((string)($_POST['telefono'] ?? ''));
+            $r = $tel !== null && $consulta->permitido((string)($_SERVER['REMOTE_ADDR'] ?? ''))
+                ? (new DropiMcpSync())->alDia($tel) : ['ok' => false];
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => $r['ok'], 'cambio' => !empty($r['cambio'])]);
+            exit;
+        }
+
+        $revisar = false;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $texto = (string)($_POST['telefono'] ?? '');
             $datos['telefono'] = mb_substr($texto, 0, 30);
@@ -39,6 +53,11 @@ class ConsultaController extends Controller
                 http_response_code(429);
                 $datos['aviso'] = 'Hiciste muchas consultas seguidas. Espera unos minutos y vuelve a intentar.';
             } else {
+                $revisar = (new DropiMcpAuth())->conectado();
+                if ($revisar && !$esFetch) { // sin JavaScript no hay segunda petición: se actualiza antes de buscar
+                    session_write_close();
+                    (new DropiMcpSync())->alDia($tel);
+                }
                 $ordenes = $consulta->buscar($tel);
                 $consulta->registrar($ip, $tel, count($ordenes));
                 $datos['telefono'] = $tel;
@@ -62,13 +81,13 @@ class ConsultaController extends Controller
         }
 
         // Si se consultó sin recargar (fetch), solo se devuelve el resultado; si no, la página completa.
-        if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch') {
+        if ($esFetch) {
             header('Content-Type: application/json; charset=utf-8');
             $aviso = $datos['aviso'];
             $ordenes = $datos['ordenes'];
             ob_start();
             require __DIR__ . '/../views/consulta/_resultados.php';
-            echo json_encode(['html' => ob_get_clean()], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['html' => ob_get_clean(), 'revisar' => $revisar], JSON_UNESCAPED_UNICODE);
             exit;
         }
 

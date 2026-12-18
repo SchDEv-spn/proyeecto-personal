@@ -1242,6 +1242,10 @@ body.sidebar-open .material-sidebar { transform: translateX(0); box-shadow: var(
 .btn-danger--sm { padding: 4px var(--sp-3); font-size: var(--text-xs); box-shadow: none; }
 
 .dropi-mcp-estado__msg { font-weight: 700; }
+/* Al buscar un número: «Revisando en Dropi…» / «Al día con Dropi». */
+.seg-dropi-consulta { margin: var(--sp-2) 0; font-size: var(--text-sm); color: var(--tx-muted); }
+@media (min-width: 769px) { .seg-dropi-consulta { padding-left: var(--sp-4); } }
+.seg-dropi-consulta[hidden], .consulta__dropi[hidden] { display: none; }
 .dropi-mcp-estado__msg--ok    { color: var(--green-mid); }
 .dropi-mcp-estado__msg--error { color: var(--red); }
 
