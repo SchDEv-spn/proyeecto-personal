@@ -450,6 +450,70 @@
         if (window.dropiActualizarEnlaces) window.dropiActualizarEnlaces();
     }
 
+    // Llegó un pedido (lo avisa la campana): entra solo a la tabla, sin recargar y sin perder la página, la
+    // búsqueda ni los filtros. Si algo falla no pasa nada: aparece al recargar, como siempre.
+    window.addEventListener('pedidos:llegaron', function (ev) {
+        if (!window.fetch || !window.__dtTable) return;
+        var numero = cargasRango, partes = rangoActual.split('|');
+        var qs = 'rango=' + encodeURIComponent(partes[0]);
+        if (partes.length === 3) qs += '&desde=' + encodeURIComponent(partes[1]) + '&hasta=' + encodeURIComponent(partes[2]);
+        window.fetch('<?= BASE_URL ?>/AdminPedidos/vistaRango?' + qs, {
+            credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' }
+        }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(function (j) {
+            if (numero !== cargasRango) return; // mientras tanto cambió de rango: esa carga ya los trae
+            meterPedidosNuevos(j, ev.detail.ids);
+        }).catch(function () {});
+        // «Pedidos nuevos» de «Para hoy»
+        var tarjeta = document.querySelector('[data-hoy-nuevos]');
+        if (tarjeta) window.fetch('<?= BASE_URL ?>/AdminPedidos/contadores', { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); }).then(function (c) {
+                var n = Number(c.pedidos_nuevos) || 0, num = tarjeta.querySelector('.hoy-card__num');
+                if (!n || num.textContent === String(n)) return;
+                num.textContent = n;
+                tarjeta.classList.remove('is-cero');
+                tarjeta.querySelector('.hoy-card__sub').textContent = 'de la landing sin contactar';
+                window.brillar(num);
+            }).catch(function () {});
+    });
+
+    function meterPedidosNuevos(j, ids) {
+        var t = window.__dtTable, caja = document.createElement('tbody');
+        caja.innerHTML = j.filas;
+        var nuevas = Array.prototype.filter.call(caja.querySelectorAll('tr[data-pedido-id]'), function (tr) {
+            var id = tr.getAttribute('data-pedido-id');
+            return ids.indexOf(id) >= 0 && !t.rows().nodes().toArray().some(function (x) { return x.getAttribute('data-pedido-id') === id; });
+        });
+        if (!nuevas.length) return; // no son del período que se está viendo
+
+        var lista = window.__PEDIDOS__;
+        lista.length = 0;
+        j.pedidos.forEach(function (p) { lista.push(p); });
+        var tarjetas = document.getElementById('dashTarjetas');
+        if (tarjetas) tarjetas.innerHTML = j.tarjetas;
+
+        if (t.rows().count() === 0) {
+            // Tabla vacía: se arma de nuevo, porque DataTables aprende de las filas iniciales cómo ordenar la fecha
+            var busqueda = t.search();
+            t.destroy();
+            document.querySelector('#tablaPedidos tbody').replaceChildren.apply(document.querySelector('#tablaPedidos tbody'), nuevas);
+            t = crearTabla();
+            if (busqueda) t.search(busqueda);
+        } else {
+            nuevas.forEach(function (tr) { t.row.add(tr); });
+        }
+        window.dispatchEvent(new CustomEvent('range:change', { detail: { range: window.__RANGE_SELECTED || 'month' } }));
+        t.draw(false);
+        actualizarLabelEstado();
+        nuevas.forEach(function (tr) {
+            if (!tr.isConnected) return; // quedó en otra página o la tapa un filtro
+            tr.classList.add('is-recien');
+            tr.addEventListener('animationend', function (e) { if (e.animationName === 'ped-brilla') tr.classList.remove('is-recien'); });
+        });
+    }
+
     // Atrás y adelante del navegador: se muestra el rango de esa dirección (sin recargar, y solo si cambió).
     window.addEventListener('popstate', function () {
         if (claveRango(new URLSearchParams(window.location.search)) !== rangoActual) cargarRango(window.location.href, false);

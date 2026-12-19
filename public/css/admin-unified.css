@@ -7257,9 +7257,10 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .pd-paso { position: relative; }
 .pd-paso:not(:last-child)::after {
   content: ''; position: absolute; left: 10px; top: 33px; width: 2px; height: 22px;
-  background: var(--border);
+  background: linear-gradient(var(--green-dark), var(--green-dark)) top / 100% 0 no-repeat var(--border);
+  transition: background-size .2s ease-out var(--espera, 0ms);
 }
-.pd-paso.is-hecho:not(:last-child)::after { background: var(--green-dark); }
+.pd-paso.is-hecho:not(:last-child)::after { background-size: 100% 100%; }
 .pd-paso__btn {
   width: 100%; min-height: 44px; border: none; background: transparent; padding: 0;
   display: flex; align-items: center; gap: var(--sp-3); text-align: left; cursor: pointer;
@@ -7268,13 +7269,19 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .pd-paso__punto {
   flex: none; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box;
   background: var(--surface); border: 2px solid var(--border-strong);
-  transition: background var(--t), border-color var(--t);
+  transition: background var(--t) var(--espera, 0ms), border-color var(--t) var(--espera, 0ms);
 }
 .pd-paso.is-hecho .pd-paso__btn,
 .pd-paso.is-actual .pd-paso__btn { color: var(--tx); }
 .pd-paso.is-hecho .pd-paso__punto { background: var(--green-dark); border-color: var(--green-dark); }
 .pd-paso.is-actual .pd-paso__btn { font-weight: 800; }
 .pd-paso.is-actual .pd-paso__punto { background: var(--mint); border-color: var(--green-dark); box-shadow: 0 0 0 4px var(--green-soft); }
+.pd-paso.is-llegando .pd-paso__punto { animation: pd-rebota .42s ease-out var(--espera, 0ms) backwards; }
+@keyframes pd-rebota {
+  0%   { transform: scale(.7); box-shadow: 0 0 0 0 var(--green-soft); }
+  55%  { transform: scale(1.22); box-shadow: 0 0 0 8px var(--green-soft); }
+  100% { transform: none; box-shadow: 0 0 0 4px var(--green-soft); }
+}
 .pd-paso__btn:hover .pd-paso__punto { border-color: var(--green-dark); }
 .pd-paso__btn:focus-visible, .pd-cancelar:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; border-radius: var(--r-sm); }
 .pd-cancelar {
@@ -7282,7 +7289,9 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
   background: var(--coral-bg); color: var(--coral-tx); font: 700 var(--text-sm) var(--font); cursor: pointer;
 }
 .pd-cancelar.is-actual { width: 100%; }
-.pd.is-guardando .pd-pasos, .pd.is-guardando .pd-cancelar { opacity: .6; pointer-events: none; }
+/* Se apaga solo si tarda (al confirmar se habla con Dropi): así no tapa el avance de los pasos */
+.pd-pasos, .pd-cancelar { transition: opacity .2s ease-out; }
+.pd.is-guardando .pd-pasos, .pd.is-guardando .pd-cancelar { opacity: .6; pointer-events: none; transition-delay: 1s; }
 
 /* Producto: «Cambiar color» dentro de la tarjeta */
 .pd-colores { border-bottom: 1px solid var(--border); }
@@ -8331,3 +8340,35 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .club-c__acc > button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .club-ej__barra span { transition: none; } }
+
+/* ── Pequeñas animaciones del panel: cada una dice algo (2026-12-18) ── */
+/* Los botones se hunden al tocarlos */
+.btn-primary, .btn-save-inline, .ped-btn, .prod-btn, .pd-accion, .pd-copiar, .pd-cancelar, .pd-color span, .pd-cant button {
+  transition: background var(--t), color var(--t), border-color var(--t), filter var(--t), opacity .2s ease-out, scale .12s ease-out;
+}
+.btn-primary:active:not(:disabled), .btn-save-inline:active:not(:disabled), .ped-btn:active, .prod-btn:active,
+.pd-accion:active, .pd-cancelar:active, .pd-color:active span { scale: .96; }
+.pd-copiar:active, .pd-cant button:active:not(:disabled) { scale: .88; }
+
+/* Guardando… → Guardado, con un chulito que se dibuja */
+.btn-primary.is-ocupado, .btn-primary.is-ocupado:disabled { justify-content: center; opacity: 1; cursor: default; }
+.btn-primary.is-guardado, .btn-primary.is-guardado:hover { background: var(--mint); color: var(--green-dark); }
+.chulito { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chulito path { stroke-dasharray: 22; animation: chulito-dibuja .35s ease-out .05s backwards; }
+@keyframes chulito-dibuja { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+
+/* El dato que acaba de cambiar */
+.dato-brilla { border-radius: var(--r-sm); animation: dato-brilla 1.2s ease-out; }
+@keyframes dato-brilla { 0%, 30% { background-color: var(--mint); box-shadow: 0 0 0 4px var(--mint); } 100% { background-color: transparent; box-shadow: 0 0 0 4px transparent; } }
+
+/* Pedido que acaba de llegar: entra deslizándose y su brillo se apaga */
+#tablaPedidos > tbody > tr.is-recien { animation: ped-entra .4s ease-out, ped-brilla 3.5s ease-out; }
+@keyframes ped-entra { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes ped-brilla { 0%, 45% { background-color: var(--mint); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-paso::after, .pd-paso__punto { transition: none !important; }
+  .pd-paso.is-llegando .pd-paso__punto, .chulito path { animation: none; }
+  #tablaPedidos > tbody > tr.is-recien { animation: ped-brilla 3.5s step-end; }
+  .btn-primary, .btn-save-inline, .ped-btn, .prod-btn, .pd-accion, .pd-copiar, .pd-cancelar, .pd-color span, .pd-cant button { scale: none !important; }
+}

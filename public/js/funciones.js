@@ -1424,7 +1424,16 @@
   };
   function pintarPasos(wrap, estado) {
     const idx = ORDEN_PASOS.indexOf(estado);
-    wrap.querySelectorAll('.pd-paso').forEach((li, i) => {
+    const pasos = [...wrap.querySelectorAll('.pd-paso')];
+    // La línea avanza paso por paso hasta el nuevo, y ese punto rebota al llegar
+    const antes = Math.max(0, pasos.findIndex(li => li.classList.contains('is-actual')));
+    const cambia = idx >= 0 && !pasos[idx]?.classList.contains('is-actual');
+    pasos.forEach((li, i) => {
+      if (cambia) {
+        const espera = idx >= antes ? (i - antes) * 130 : (antes - 1 - i) * 70;
+        li.style.setProperty('--espera', Math.max(0, espera) + 'ms');
+        li.classList.toggle('is-llegando', i === idx);
+      }
       li.classList.toggle('is-hecho', idx >= 0 && i < idx);
       li.classList.toggle('is-actual', i === idx);
       li.querySelector('.js-pd-paso')?.setAttribute('aria-pressed', i === idx ? 'true' : 'false');
@@ -1700,7 +1709,7 @@
         if (display) display.textContent = json.telefono;
         window.consultarClienteDropi?.(form.closest('.pedido-modal-wrap')?.querySelector('.js-cliente-dropi'));
         form.style.display = 'none';
-        if (display) display.style.display = '';
+        if (display) { display.style.display = ''; window.brillar(display); }
         const btn = wrap?.querySelector('.btn-edit-field');
         if (btn) btn.style.display = '';
 
@@ -2630,7 +2639,12 @@
       const llegaron = cargado ? sinVer.filter(i => !previos.has(String(i.id))) : [];
       cargado = true;
       render();
-      if (llegaron.length) { ringBell(); avisoDelNavegador(llegaron.length); }
+      if (llegaron.length) {
+        ringBell();
+        avisoDelNavegador(llegaron.length);
+        // La tabla de Pedidos, si está en pantalla, los trae sola
+        window.dispatchEvent(new CustomEvent('pedidos:llegaron', { detail: { ids: llegaron.map(i => String(i.id)) } }));
+      }
     } catch { /* red no disponible */ }
   };
 
@@ -2698,6 +2712,44 @@ document.addEventListener('click', async (e) => {
   }
 });
 
+// ── Botón de guardar: «Guardando…» y luego un chulito que se dibuja solo ──
+window.botonGuardando = function (btn, alVolver) {
+  if (!btn) return { listo() {}, fallo() {} };
+  if (btn._volver) btn._volver(); // todavía mostraba el «Guardado» de antes
+  const html = btn.innerHTML;
+  let reloj = null;
+  const volver = () => {
+    clearTimeout(reloj);
+    btn._volver = null;
+    btn.innerHTML = html;
+    btn.style.minWidth = '';
+    btn.disabled = false;
+    btn.classList.remove('is-ocupado', 'is-guardado');
+    if (alVolver) alVolver();
+  };
+  btn.style.minWidth = btn.offsetWidth + 'px'; // que no se encoja al cambiar el texto
+  btn.disabled = true;
+  btn.classList.add('is-ocupado');
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Guardando…';
+  return {
+    listo() {
+      btn.classList.add('is-guardado');
+      btn.innerHTML = '<svg class="chulito" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Guardado';
+      btn._volver = volver;
+      reloj = setTimeout(volver, 1600);
+    },
+    fallo: volver,
+  };
+};
+// Un brillo corto sobre el dato que acaba de cambiar
+window.brillar = function (el) {
+  if (!el) return;
+  el.classList.remove('dato-brilla');
+  void el.offsetWidth;
+  el.classList.add('dato-brilla');
+  el.addEventListener('animationend', () => el.classList.remove('dato-brilla'), { once: true });
+};
+
 // ── «Cambiar color» en el detalle del pedido ──
 // Ajusta los botones − / + y dice cuántas unidades faltan. Devuelve si ya se puede guardar.
 function revisarColores(form) {
@@ -2750,24 +2802,26 @@ document.addEventListener('submit', async (e) => {
   datos.set('csrf_token', window.__CSRF__ || '');
   const base = document.querySelector('form.status-form')?.action.replace(/\/AdminPedidos\/cambiarEstado.*$/, '') || '';
   const decir = (texto, clase) => { msg.textContent = texto; msg.classList.toggle('is-listo', clase === 'is-listo'); msg.classList.toggle('is-error', clase === 'is-error'); };
-  const btn = form.querySelector('[type=submit]');
-  btn.disabled = true;
-  decir('Guardando…');
+  // Al volver a la normalidad se revisa otra vez, por si ya movió los colores
+  const boton = window.botonGuardando(form.querySelector('[type=submit]'), () => {
+    if (!msg.classList.contains('is-listo') && !msg.classList.contains('is-error')) revisarColores(form);
+  });
+  decir('');
   try {
     const r = await fetch(base + '/AdminPedidos/actualizarColores', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: datos });
     const d = await r.json();
-    if (!d.ok) { decir(d.error || 'No se pudo guardar.', 'is-error'); return; }
+    if (!d.ok) { decir(d.error || 'No se pudo guardar.', 'is-error'); boton.fallo(); return; }
+    boton.listo();
     decir('Guardado: ' + d.color, 'is-listo');
     // Refleja el cambio en la fila de la tabla y en el detalle.
     const id = form.querySelector('[name=id]').value;
     const sub = document.querySelector('tr[data-pedido-id="' + id + '"] .ped-producto + .dt-cell-sub');
     if (sub) sub.textContent = sub.textContent.replace(/·.*$/, '· ' + d.color);
-    form.closest('.pedido-modal-wrap')?.querySelectorAll('.js-color-valor').forEach((el) => { el.textContent = d.color; });
+    form.closest('.pedido-modal-wrap')?.querySelectorAll('.js-color-valor').forEach((el) => { el.textContent = d.color; window.brillar(el); });
     form.closest('.pedido-modal-wrap')?.querySelectorAll('.mii__extra').forEach((el) => { el.textContent = el.textContent.replace(/· [^·]*$/, '· ' + d.color); });
   } catch (err) {
     decir('Error de red. Intenta de nuevo.', 'is-error');
-  } finally {
-    btn.disabled = false;
+    boton.fallo();
   }
 });
 
@@ -2990,7 +3044,8 @@ document.addEventListener('submit', async (e) => {
     const msg = form.querySelector('.js-env-msg');
     const sel = form.querySelector('.js-env-trans');
     const ofi = form.querySelector('.js-env-oficina');
-    msg.textContent = 'Guardando…';
+    msg.textContent = '';
+    const boton = window.botonGuardando(form.querySelector('[type=submit]'));
     try {
       const d = await post('guardarEnvio', {
         id: form.dataset.id,
@@ -2998,7 +3053,8 @@ document.addEventListener('submit', async (e) => {
         transportadora: sel.options[sel.selectedIndex]?.textContent || '',
         oficina: ofi ? ofi.value : '',
       });
-      if (!d.ok) { msg.textContent = d.error || 'No se pudo guardar.'; return; }
+      if (!d.ok) { msg.textContent = d.error || 'No se pudo guardar.'; boton.fallo(); return; }
+      boton.listo();
       msg.textContent = d.mensaje || 'Guardado.';
       if (ofi) pintarOficinas(form, d.oficinas || []);
       const zona = form.querySelector('.js-env-enviar');
@@ -3014,6 +3070,7 @@ document.addEventListener('submit', async (e) => {
       }
     } catch (err) {
       msg.textContent = 'Error de red. Intenta de nuevo.';
+      boton.fallo();
     }
   }
 })();
