@@ -8209,6 +8209,13 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .av-ajustes__ayuda { margin: 0; font-size: 13px; line-height: 1.4; color: var(--green-dark); font-weight: 600; }
   .av-ajustes__ayuda:empty { display: none; }
   .av-ajustes__ayuda.is-error { color: var(--red); }
+  .av-sonido { display: flex; flex-direction: column; gap: 12px; }
+  .av-sonido h3 { margin: 0; font: 700 15px var(--font); color: var(--tx); }
+  .av-son { display: flex; align-items: center; gap: 10px; }
+  .av-son__oir { flex: none; width: 44px; height: 44px; border: none; border-radius: 22px; background: var(--mint); color: var(--green-dark); }
+  .av-son__oir:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+  .av-son__nombre { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+  .av-son__guardar { flex: none; width: 108px; height: 44px; border-radius: 14px; font-size: 14px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 }
 
 /* Campana del PC: cada pedido en una fila (ícono · nombre, producto y lugar · punto de «sin ver»).

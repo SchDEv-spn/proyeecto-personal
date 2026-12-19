@@ -497,6 +497,10 @@ class LandingController extends Controller
             'cantidad'     => $cantidadTotal,
             'precio_total' => $precioTotal,
             'producto'     => $producto['nombre'] ?? '',
+            'producto_id'  => $productoId,
+            'telefono'     => $telefono,
+            'tipo_entrega' => $tipoEntrega,
+            'colores'      => $items,
             'imagen'       => $producto['imagen_principal'] ?? '',
         ]);
 

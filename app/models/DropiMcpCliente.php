@@ -19,9 +19,11 @@ class DropiMcpCliente
     private ?string $sesion = null;
     private bool $iniciado = false;
     private int $siguienteId = 1;
+    private int $limite;
 
-    public function __construct(string $token, string $url = DropiMcpAuth::SERVER_URL)
+    public function __construct(string $token, string $url = DropiMcpAuth::SERVER_URL, int $limite = 60)
     {
+        $this->limite = $limite;
         $this->token = $token;
         $this->url = $url;
     }
@@ -103,8 +105,8 @@ class DropiMcpCliente
             CURLOPT_POSTFIELDS     => json_encode($mensaje, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $cabeceras,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT        => 60,
+            CURLOPT_CONNECTTIMEOUT => min(10, $this->limite),
+            CURLOPT_TIMEOUT        => $this->limite,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HEADERFUNCTION => function ($c, string $linea) use (&$tipo) {

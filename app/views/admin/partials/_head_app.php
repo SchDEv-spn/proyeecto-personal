@@ -10,6 +10,6 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Panel">
-    <link rel="apple-touch-icon" href="<?= BASE_URL ?>/public/icons/icon-192.png">
+    <meta name="apple-mobile-web-app-title" content="Promociones">
+    <link rel="apple-touch-icon" href="<?= BASE_URL ?>/public/icons/tienda-192.png">
     <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('<?= BASE_URL ?>/sw.js');</script>

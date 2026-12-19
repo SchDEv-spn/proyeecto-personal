@@ -53,13 +53,13 @@ const aRuta = (ruta) => new URL(ruta, self.registration.scope).href;
 self.addEventListener('push', e => {
     let d = {};
     try { d = e.data ? e.data.json() : {}; }
-    catch (_) { d = { titulo: 'Panel Admin', cuerpo: e.data ? e.data.text() : '' }; }
+    catch (_) { d = { titulo: 'Tienda Promociones Colombia', cuerpo: e.data ? e.data.text() : '' }; }
 
     const esPedido = d.tipo === 'pedido' && d.id;
     const opciones = {
         body:  d.cuerpo || '',
-        icon:  d.icono || aRuta('public/icons/icon-192.png'),
-        badge: aRuta('public/icons/badge.png'),
+        icon:  d.icono || aRuta('public/icons/tienda-192.png'),
+        badge: aRuta('public/icons/badge-tienda.png'),
         tag:   esPedido ? 'pedido-' + d.id : 'prueba',
         data:  { url: d.url || '', urlWa: d.urlWa || '' },
     };
@@ -68,7 +68,7 @@ self.addEventListener('push', e => {
         { action: 'abrir', title: 'Abrir pedido' },
         { action: 'wa',    title: 'WhatsApp' },
     ];
-    e.waitUntil(self.registration.showNotification(d.titulo || 'Panel Admin', opciones));
+    e.waitUntil(self.registration.showNotification(d.titulo || 'Tienda Promociones Colombia', opciones));
 });
 
 self.addEventListener('notificationclick', e => {

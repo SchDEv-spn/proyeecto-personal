@@ -2235,6 +2235,8 @@
   const $ = (id) => document.getElementById(id);
   const hoja      = $('avHoja');
   const ajustes   = $('avAjustes');
+  const sonido    = $('avSonido');
+  const hojaDe    = (n) => n === 'sonido' ? sonido : n === 'ajustes' ? ajustes : hoja;
 
   // ---- Utilidades
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g,
@@ -2412,7 +2414,7 @@
       window.addEventListener('popstate', () => fn(), { once: true });
       history.back();
     } else {
-      pila.slice().forEach(n => cerrarH(n === 'ajustes' ? ajustes : hoja, n, true));
+      pila.slice().forEach(n => cerrarH(hojaDe(n), n, true));
       fn();
     }
   };
@@ -2436,21 +2438,34 @@
     hoja.querySelectorAll('[data-av-cerrar]').forEach(el => el.addEventListener('click', () => cerrarHoja()));
     ajustes?.querySelectorAll('[data-av-cerrar-ajustes]').forEach(el =>
       el.addEventListener('click', () => cerrarH(ajustes, 'ajustes')));
+    sonido?.querySelectorAll('[data-av-cerrar-sonido]').forEach(el =>
+      el.addEventListener('click', () => cerrarH(sonido, 'sonido')));
+    $('avSonidoBtn')?.addEventListener('click', () => abrirH(sonido, 'sonido'));
+    let audio = null;
+    sonido?.addEventListener('click', e => {
+      const b = e.target.closest('[data-son]');
+      if (!b) return;
+      if (audio) audio.pause();
+      audio = new Audio(b.dataset.son);
+      audio.play().catch(() => {});
+    });
 
     window.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
-      if (pila.indexOf('ajustes') >= 0) cerrarH(ajustes, 'ajustes');
+      if (pila.indexOf('sonido') >= 0) cerrarH(sonido, 'sonido');
+      else if (pila.indexOf('ajustes') >= 0) cerrarH(ajustes, 'ajustes');
       else if (pila.indexOf('hoja') >= 0) cerrarHoja();
       else if (panelOpen) closePanel();
     });
     window.addEventListener('popstate', () => {
       if (retrocesosPropios > 0) { retrocesosPropios--; return; }
       const ultimo = pila[pila.length - 1];
-      if (ultimo === 'ajustes') cerrarH(ajustes, 'ajustes', true);
+      if (ultimo === 'sonido') cerrarH(sonido, 'sonido', true);
+      else if (ultimo === 'ajustes') cerrarH(ajustes, 'ajustes', true);
       else if (ultimo === 'hoja') cerrarHoja(true);
     });
     window.addEventListener('pageshow', e => {
-      if (e.persisted) { pila.slice().forEach(n => cerrarH(n === 'ajustes' ? ajustes : hoja, n, true)); bellBtn.setAttribute('aria-expanded', 'false'); }
+      if (e.persisted) { pila.slice().forEach(n => cerrarH(hojaDe(n), n, true)); bellBtn.setAttribute('aria-expanded', 'false'); }
     });
 
     // Tocar un pedido: queda visto y se abre

@@ -4,8 +4,8 @@ $base = rtrim($cfg['base_url'] ?? '', '/');
 
 header('Content-Type: application/manifest+json');
 echo json_encode([
-    'name'             => 'Panel Admin',
-    'short_name'       => 'Admin',
+    'name'             => 'Tienda Promociones Colombia',
+    'short_name'       => 'Promociones',
     'description'      => 'Panel de gestión de pedidos y productos',
     'id'               => $base . '/AdminPedidos/index',
     'start_url'        => $base . '/AdminPedidos/index',
@@ -18,13 +18,13 @@ echo json_encode([
     'theme_color'      => '#0E4B39',
     'icons'            => [
         [
-            'src'     => $base . '/public/icons/icon-192.png',
+            'src'     => $base . '/public/icons/tienda-192.png',
             'sizes'   => '192x192',
             'type'    => 'image/png',
             'purpose' => 'any maskable',
         ],
         [
-            'src'     => $base . '/public/icons/icon-512.png',
+            'src'     => $base . '/public/icons/tienda-512.png',
             'sizes'   => '512x512',
             'type'    => 'image/png',
             'purpose' => 'any maskable',

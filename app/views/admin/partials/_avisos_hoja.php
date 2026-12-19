@@ -30,7 +30,7 @@
 
             <section class="av-bloqueado" id="avBloqueado" aria-label="Avisos bloqueados" hidden>
                 <span class="av-bloqueado__tit">Android tiene los avisos bloqueados</span>
-                <p>Abre Ajustes del celular, busca Panel Admin, entra a Notificaciones y toca Permitir. Luego vuelve aquí.</p>
+                <p>Abre Ajustes del celular, busca Tienda Promociones Colombia (o Promociones), entra a Notificaciones y toca Permitir. Luego vuelve aquí.</p>
                 <button type="button" class="av-btn av-btn--ambar" id="avRevisarBtn">Ya los permití · Revisar</button>
                 <p class="av-bloqueado__nota" id="avRevisarNota" role="status" hidden>Android todavía los tiene bloqueados. Revisa que Notificaciones esté en Permitir.</p>
             </section>
@@ -81,8 +81,38 @@
                 <p class="av-ajustes__txt">Te avisamos solo cuando entre un pedido nuevo.</p>
                 <button type="button" class="av-btn av-btn--borde" id="avProbarBtn">Enviar aviso de prueba</button>
                 <p class="av-ajustes__ayuda" id="avProbarAyuda" role="status"></p>
+                <button type="button" class="av-btn av-btn--borde" id="avSonidoBtn" aria-haspopup="dialog">Cambiar el sonido</button>
                 <button type="button" class="av-btn av-btn--peligro" id="avDesactivarBtn">Desactivar en este celular</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<?php /* El sonido no lo puede cambiar la página: aquí se guarda el audio y se elige una vez en Android. */ ?>
+<div class="mas-sheet av-hoja av-ajustes" id="avSonido" aria-hidden="true">
+    <div class="mas-sheet__fondo" data-av-cerrar-sonido></div>
+    <div class="mas-sheet__panel av-panel" role="dialog" aria-modal="true" aria-labelledby="avSonidoTitulo">
+        <span class="mas-sheet__asa" aria-hidden="true"></span>
+        <div class="av-cab">
+            <div class="av-cab__txt"><h2 id="avSonidoTitulo">Sonido de los avisos</h2></div>
+            <button type="button" class="mas-sheet__cerrar" data-av-cerrar-sonido aria-label="Cerrar"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="av-ajustes__cuerpo av-sonido">
+            <section class="av-ajustes__tarjeta">
+                <h3>1. Escucha y guarda el que te guste</h3>
+                <?php foreach (['caja-registradora' => 'Caja registradora', 'campanita' => 'Campanita', 'monedas' => 'Monedas'] as $archivo => $nombre): ?>
+                <div class="av-son">
+                    <button type="button" class="av-son__oir" data-son="<?= asset_url('public/sounds/aviso-' . $archivo . '.mp3') ?>" aria-label="Escuchar <?= $nombre ?>"><i class="fas fa-play" aria-hidden="true"></i></button>
+                    <span class="av-son__nombre"><?= $nombre ?></span>
+                    <a class="av-btn av-btn--borde av-son__guardar" href="<?= asset_url('public/sounds/aviso-' . $archivo . '.mp3') ?>" download="Aviso <?= $nombre ?>.mp3" aria-label="Guardar <?= $nombre ?>">Guardar</a>
+                </div>
+                <?php endforeach; ?>
+            </section>
+            <section class="av-ajustes__tarjeta">
+                <h3>2. Elígelo en tu celular, una sola vez</h3>
+                <p class="av-ajustes__txt">Deja presionado un aviso de la tienda en la cortina y entra a sus ajustes (o Ajustes → Aplicaciones → Promociones → Notificaciones). Toca Sonido y escoge el audio que guardaste.</p>
+                <p class="av-ajustes__txt">Los nombres cambian un poco según la marca del celular.</p>
+            </section>
         </div>
     </div>
 </div>

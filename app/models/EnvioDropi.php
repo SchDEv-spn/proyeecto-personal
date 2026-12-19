@@ -40,6 +40,13 @@ class EnvioDropi
 
     private DropiMcpCliente $mcp;
     private string $errorConexion = 'Dropi no está conectado: conéctalo en Seguimiento.';
+    private int $limite;
+
+    /** @param int $limite segundos que se espera cada respuesta de Dropi (el aviso al celular espera poco) */
+    public function __construct(int $limite = 60)
+    {
+        $this->limite = $limite;
+    }
 
     public static function conectado(): bool
     {
@@ -353,7 +360,7 @@ class EnvioDropi
             if (!empty($t['error'])) $this->errorConexion = (string)$t['error'];
             return false;
         }
-        $this->mcp = new DropiMcpCliente($t['token']);
+        $this->mcp = new DropiMcpCliente($t['token'], DropiMcpAuth::SERVER_URL, $this->limite);
         return true;
     }
 
