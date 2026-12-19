@@ -51,7 +51,9 @@
                 nuevo.focus({ preventScroll: true });
                 if (escrito !== null) { nuevo.value = escrito; nuevo.setSelectionRange(escrito.length, escrito.length); }
             }
+            if (opciones.ver && nuevo) nuevo.scrollIntoView({ block: 'start' });
             aviso(j.mensaje, false);
+            catalogo();
             if (opciones.url) {
                 if (opciones.reemplazar) history.replaceState({ club: 1 }, '', opciones.url);
                 else history.pushState({ club: 1 }, '', opciones.url);
@@ -65,7 +67,7 @@
     function ir(url, opciones) {
         opciones = opciones || {};
         pedir(url, {}, {
-            url: opciones.sinHistorial ? '' : url, reemplazar: opciones.reemplazar,
+            url: opciones.sinHistorial ? '' : url, reemplazar: opciones.reemplazar, foco: opciones.foco, ver: opciones.ver,
             respaldo: function () { window.location.href = url; }
         });
     }
@@ -75,7 +77,14 @@
         if (a && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.button === 0) {
             ev.preventDefault();
             a.focus({ preventScroll: true });
-            ir(a.href);
+            if (a.hasAttribute('data-club-hallar')) { girar(a); ir(a.href, { foco: 'clubHallado', ver: true }); }
+            else ir(a.href);
+            return;
+        }
+        var mas = ev.target.closest('a[data-club-mas]');
+        if (mas && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.button === 0) {
+            ev.preventDefault();
+            masFilas(mas);
             return;
         }
         var c = ev.target.closest('[data-club-copiar]');
@@ -107,6 +116,22 @@
     caja.addEventListener('submit', function (ev) {
         var f = ev.target;
         if (f.hasAttribute('data-club-buscar')) { ev.preventDefault(); buscar(f); return; }
+        if (f.hasAttribute('data-club-hallar')) { // en Dropi: tarda, y lo que se quiere ver es el resultado
+            ev.preventDefault();
+            if (caja.getAttribute('aria-busy') === 'true') return;
+            girar(f.querySelector('button'));
+            ir(f.getAttribute('action') + '?' + new URLSearchParams(new FormData(f)).toString(), { foco: 'clubHallado', ver: true });
+            return;
+        }
+        if (f.hasAttribute('data-club-catbuscar')) { ev.preventDefault(); catalogo(f.elements.cq.value.trim()); return; }
+        if (f.hasAttribute('data-club-traer')) { // abre «Crear producto»: aquí sí se cambia de página
+            if (f.getAttribute('data-enviado')) { ev.preventDefault(); return; }
+            f.setAttribute('data-enviado', '1');
+            var t = f.querySelector('button');
+            t.setAttribute('data-antes', t.innerHTML);
+            t.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Trayendo…';
+            return;
+        }
         if (!f.hasAttribute('data-club')) return;
         ev.preventDefault();
         var pregunta = f.getAttribute('data-club-confirmar');
@@ -117,7 +142,78 @@
         function soltar() { if (b) { b.disabled = false; b.innerHTML = antes; } }
         if (b && espera) { b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> '; b.appendChild(document.createTextNode(espera)); }
         // Sin respaldo de reenvío: si la respuesta se perdió, el cambio pudo hacerse; se recarga y se ve cómo quedó.
-        pedir(f.getAttribute('action'), { method: 'POST', body: datos }, { foco: b ? b.id : '', alFinal: soltar, respaldo: function () { soltar(); aviso('No hubo conexión. Revisa si el cambio quedó hecho y vuelve a intentarlo.', true); } });
+        pedir(f.getAttribute('action'), { method: 'POST', body: datos }, { foco: b ? b.id : '', url: f.getAttribute('data-club-url') || '', reemplazar: true, alFinal: soltar, respaldo: function () { soltar(); aviso('No hubo conexión. Revisa si el cambio quedó hecho y vuelve a intentarlo.', true); } });
+    });
+
+    /* Productos de Dropi. Los del proveedor se piden aparte, porque Dropi tarda, y se guardan mientras la página
+       siga abierta: prender o mover un producto vuelve a pintar la pestaña y no hay que pedirlos otra vez. */
+    var guardado = { prov: '', q: '', html: '' };
+    var BUSCANDO = '<p class="club-nota club-espera" role="status"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Buscando en Dropi…</p>';
+    function girar(b) {
+        var i = b && b.querySelector('i');
+        if (i) i.className = 'fas fa-spinner fa-spin';
+    }
+    function filas(consulta) {
+        return window.fetch(caja.getAttribute('data-dropi') + '?' + consulta, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).then(function (r) {
+            if (r.status === 401) { window.location.reload(); throw null; }
+            if (!r.ok) throw new Error('estado ' + r.status);
+            return r.text();
+        });
+    }
+    // Sin q: al pintar la pestaña (repone lo guardado o lo pide). Con q: al buscar.
+    function catalogo(q) {
+        var el = document.getElementById('clubCatalogo');
+        if (!el || (q === undefined && el.hasAttribute('data-listo'))) return;
+        var prov = el.getAttribute('data-prov'), campo = document.getElementById('clubCq');
+        if (q === undefined) q = guardado.prov === prov ? guardado.q : '';
+        if (campo) campo.value = q;
+        if (guardado.prov === prov && guardado.q === q && guardado.html) { el.innerHTML = guardado.html; return; }
+        el.innerHTML = BUSCANDO;
+        if (guardado.prov === prov && guardado.q === q && guardado.pidiendo) return; // ya viene en camino
+        var mio = guardado = { prov: prov, q: q, html: '', pidiendo: true };
+        function poner(html) {
+            mio.pidiendo = false;
+            if (guardado !== mio) return; // ya se buscó otra cosa
+            var ahora = document.getElementById('clubCatalogo');
+            if (ahora && ahora.getAttribute('data-prov') === prov) ahora.innerHTML = html;
+        }
+        filas('modo=catalogo&q=' + encodeURIComponent(q)).then(function (html) {
+            if (html.indexOf('<article') > -1) mio.html = html; // un error no se guarda: se vuelve a pedir
+            poner(html);
+        }).catch(function (e) {
+            if (e !== null) poner('<p class="club-nota">No hubo conexión con Dropi.</p><a class="btn-detail" href="#" data-club-mas="modo=catalogo&amp;q=' + encodeURIComponent(q) + '&amp;desde=0">Intentar otra vez</a>');
+        });
+    }
+    function masFilas(a) {
+        if (a.getAttribute('aria-busy')) return;
+        var lista = a.closest('.club-ds'), antes = a.innerHTML, consulta = a.getAttribute('data-club-mas'), deCero = /desde=0$/.test(consulta), mio = guardado;
+        a.setAttribute('aria-busy', 'true');
+        a.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Buscando…';
+        filas(consulta).then(function (html) {
+            if (!document.body.contains(a)) return;
+            var foco = document.activeElement === a, cuantas = deCero ? 0 : lista.querySelectorAll('article').length;
+            if (deCero) lista.innerHTML = html;
+            else {
+                a.insertAdjacentHTML('beforebegin', html);
+                a.parentNode.removeChild(a);
+            }
+            var n = lista.querySelectorAll('article')[cuantas], b = n && n.querySelector('a, button');
+            if (foco && b) b.focus({ preventScroll: true });
+            if (lista.id === 'clubCatalogo' && mio === guardado && n) guardado.html = lista.innerHTML;
+        }).catch(function (e) {
+            if (e === null) return;
+            a.removeAttribute('aria-busy');
+            a.innerHTML = antes;
+            aviso('No hubo conexión con Dropi. Intenta otra vez.', true);
+        });
+    }
+    window.addEventListener('pageshow', function (ev) { // volvió con «Atrás» desde «Crear producto»
+        if (!ev.persisted) return;
+        Array.prototype.forEach.call(caja.querySelectorAll('[data-enviado]'), function (f) {
+            var b = f.querySelector('button');
+            f.removeAttribute('data-enviado');
+            b.innerHTML = b.getAttribute('data-antes');
+        });
     });
 
     /* Buscar mientras se escribe */
@@ -147,6 +243,8 @@
             el.querySelector('.club-ej__barra span').style.width = (maximo ? d / maximo * 100 : 0) + '%';
         });
     }
+
+    catalogo();
 
     /* Atrás y adelante del navegador (las entradas sin estado propio son de la hoja «Más») */
     history.replaceState({ club: 1 }, '');

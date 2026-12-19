@@ -8289,6 +8289,35 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .club-switch .toggle-thumb { width: 20px; height: 20px; }
 .club-switch .toggle-track.is-on .toggle-thumb { left: 21px; }
 
+/* Productos: buscar en Dropi */
+.club .buscador--ancho { order: 0; margin: 0; }
+.club .buscador input { font-size: 16px; }
+.club-prov .panel__head h2 { overflow-wrap: anywhere; }
+.club-prov__cambiar { flex: none; display: inline-flex; align-items: center; }
+.club .club-prov__cuerpo:not(.is-abierto) { display: none; }
+.club-prov .panel__head:has(.club-prov__cambiar) { padding-bottom: 16px; }
+.club-prov__buscar, .club-cat__buscar { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.club-prov__tuyos b { display: block; font-weight: 400; }
+.club-prov__tuyos a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 10px; font-weight: 700; color: var(--green-dark); text-decoration: underline; }
+#clubHallado { scroll-margin-top: 90px; outline: 0; }
+.club .club-usar { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; }
+.club-ds { display: flex; flex-direction: column; }
+.club-ds > .btn-detail { align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+.club-espera { padding: 20px 0; text-align: center; }
+.club-d { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 0; border-top: 1px solid var(--tabla-linea); }
+.club-d--cab + .club-d { border-top: 0; }
+.club-d.club-d--cab { display: none; }
+.club-d__prod { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.club-d__prod > div { min-width: 0; }
+.club-d h3 { font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--tx); overflow-wrap: anywhere; }
+.club-d__dato { font-size: 14px; font-weight: 700; color: var(--tx); font-variant-numeric: tabular-nums; }
+.club-d__dato small { display: block; font-size: 12px; font-weight: 400; color: var(--tx-muted); }
+.club-d__dato.is-poca { color: var(--red); }
+.club-d__acc { grid-column: 1 / -1; }
+.club-d__acc:empty { display: none; }
+.club-d__acc .btn-detail { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.club-d__mio { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--green-mid); white-space: nowrap; }
+
 /* Reglas */
 .club .club-encender { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 16px; }
 .club-regla { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -8361,6 +8390,13 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .club-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .club-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .club-guardar { width: calc(50% - 9px); }
+  /* En PC va primero lo que se muestra; el proveedor, que casi no se cambia, queda abajo y siempre abierto */
+  .club-alfinal { order: 1; }
+  .club .club-prov__cambiar { display: none; }
+  .club .club-prov__cuerpo, .club .club-prov__cuerpo:not(.is-abierto) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .club-prov .panel__head:has(.club-prov__cambiar) { padding-bottom: 0; }
+  .club-cat__buscar { max-width: 380px; }
+  .club .club-usar { width: auto; }
 }
 @media (min-width: 1240px) {
   .club-fila { grid-template-columns: minmax(0, 1fr) 84px 104px 84px 104px 92px 76px; gap: 6px 12px; padding: 12px 10px; }
@@ -8374,6 +8410,13 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .club-dato--pc { display: block; }
   .club-dato--fuerte { font-weight: 700; }
   .club-fila__ver { grid-column: 7; }
+  .club-d { grid-template-columns: minmax(0, 1fr) 96px 96px 104px 200px; align-items: center; gap: 12px; padding: 12px 10px; }
+  .club-d.club-d--cab { display: grid; background: var(--tabla-cab); border-radius: var(--tabla-radio); border-top: 0; font-size: 12px; font-weight: 600; color: var(--tx-muted); }
+  .club-d--cab > :not(:first-child), .club-d__dato, .club-d__acc { text-align: right; }
+  .club-d__prod, .club-d__acc { grid-column: auto; }
+  .club-d__acc .btn-detail { width: auto; }
+  .club-d__dato { position: relative; font-weight: 400; }
+  .club-d__dato small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .club-c { grid-template-columns: minmax(0, 1.1fr) 130px minmax(0, 1.2fr) minmax(0, 1fr) 236px; align-items: center; gap: 12px; padding: 12px 10px; }
   .club-c--cab + .club-c { border-top: 0; }
   .club-c__paso, .club-c__regalo, .club-c__acc { grid-column: auto; margin: 0; }

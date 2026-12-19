@@ -53,7 +53,7 @@
             $showRangeFilter = false;
             $showSearch      = false;
             $headerCtas = [[
-                'href'  => BASE_URL . '/AdminProductos/index',
+                'href'  => BASE_URL . (($old['volver'] ?? '') === 'club' ? '/AdminClub/index?tab=productos' : '/AdminProductos/index'),
                 'label' => '← Volver',
                 'class' => 'btn-detail',
                 'icon'  => 'fa-arrow-left',
@@ -312,6 +312,7 @@
                                     Vacío = este producto no se envía a Dropi al confirmar un pedido.
                                 </small>
                             </div>
+                            <input type="hidden" name="volver" value="<?= ($old['volver'] ?? '') === 'club' ? 'club' : '' ?>">
                             <input type="hidden" name="dropi_proveedor" value="<?= htmlspecialchars($old['dropi_proveedor'] ?? '') ?>">
                             <input type="hidden" id="imagen_principal_actual" name="imagen_principal_actual"
                                    value="<?= htmlspecialchars($imagenUrlActual) ?>">

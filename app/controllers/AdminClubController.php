@@ -42,6 +42,26 @@ class AdminClubController extends Controller
         });
     }
 
+    /** Solo las filas de una búsqueda en Dropi: las pide el JS al abrir la pestaña y en «Ver más». */
+    public function dropi()
+    {
+        $this->requireLogin();
+        csrf_token();              // que exista antes de soltar la sesión
+        session_write_close();     // Dropi tarda: sin esto, el resto del panel esperaría
+        $texto = static fn($k) => is_string($_GET[$k] ?? null) ? $_GET[$k] : '';
+        $club  = new Club();
+        $modo  = $texto('modo') === 'catalogo' ? 'catalogo' : 'busqueda';
+        $prov  = $modo === 'catalogo' ? $club->proveedor()['id'] : 0;
+        if ($modo === 'catalogo' ? $prov <= 0 : trim($texto('q')) === '') {
+            http_response_code(404);
+            exit;
+        }
+        $d = $club->buscarEnDropi($texto('q'), $prov, (int)$texto('desde'));
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-store');
+        require __DIR__ . '/../views/admin/club/_dropi.php';
+    }
+
     public function traerProveedores()
     {
         $this->accion('productos', function (Club $club) {
@@ -134,9 +154,19 @@ class AdminClubController extends Controller
             'encendido' => $club->encendido(),
             'nVisibles' => count($club->visibles()),
             'reglas'    => $club->reglas(),
+            'proveedor' => $club->proveedor(),
         ];
         if ($tab === 'productos') {
-            $datos += ['productos' => $club->productos(), 'proveedor' => $club->proveedor(), 'conocidos' => $club->proveedoresConocidos()];
+            $datos += ['productos' => $club->productos(), 'conocidos' => $club->proveedoresConocidos(), 'cambiar' => $texto('cambiar') === '1',
+                       'hallado' => null, 'catalogo' => null, 'cq' => mb_substr(trim($texto('cq')), 0, 60)];
+            $b = trim($texto('b'));
+            if ($this->esAjax()) { // Dropi tarda: que no detenga el resto del panel
+                csrf_token();
+                session_write_close();
+            }
+            if ($b !== '') $datos['hallado'] = $club->buscarEnDropi($b, 0, (int)$texto('desde'));
+            // Sin JavaScript el catálogo del proveedor se pide con un botón; con JavaScript llega solo, aparte.
+            if ($texto('cat') === '1' && $datos['proveedor']['id'] > 0) $datos['catalogo'] = $club->buscarEnDropi($datos['cq'], $datos['proveedor']['id'], (int)$texto('desde'));
         } elseif ($tab === 'clientes') {
             $filtro = in_array($texto('f'), Club::FILTROS, true) ? $texto('f') : 'todos';
             $buscar = mb_substr(trim($texto('q')), 0, 60);

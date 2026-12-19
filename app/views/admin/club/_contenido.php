@@ -25,7 +25,7 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
 <div class="club-cab">
     <div class="club-estado<?= $encendido ? '' : ' club-estado--off' ?>">
         <strong><span class="club-estado__punto" aria-hidden="true"></span><?= $encendido ? 'Club encendido' : 'Club apagado' ?></strong>
-        <span><?= $plural($nVisibles, 'producto', 'productos') ?> <?= $encendido ? 'a la vista' : 'para mostrar' ?></span>
+        <span><?= $proveedor['id'] > 0 ? $plural($nVisibles, 'producto', 'productos') . ($encendido ? ' a la vista' : ' para mostrar') : 'Falta escoger el proveedor' ?></span>
         <?php if ($nVisibles): ?><a class="club-ver" href="<?= BASE_URL ?>/club/vista"><i class="fas fa-eye" aria-hidden="true"></i> Ver la tienda</a><?php endif; ?>
     </div>
     <nav class="club-tabs" aria-label="Secciones del club">
@@ -41,12 +41,68 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
     $visibles = array_values(array_filter($delClub, static fn($p) => $p['club_activo']));
     $ultimo = count($visibles) - 1;
 ?>
+<?php
+    $hay     = $proveedor['id'] > 0;
+    $abierto = !$hay || $cambiar || $hallado !== null;
+    $tuyos   = array_diff_key($conocidos, [$proveedor['id'] => 1]);
+?>
+<section class="panel club-prov<?= $hay ? ' club-alfinal' : '' ?>">
+    <div class="panel__head">
+        <?php if ($hay): ?>
+            <div><h2><?= $e($proveedor['nombre'] !== '' ? $proveedor['nombre'] : 'Proveedor ' . $proveedor['id']) ?></h2><span class="club-nota">Proveedor del club, Dropi <?= $proveedor['id'] ?></span></div>
+            <?php if (!$abierto): ?><a class="btn-detail club-prov__cambiar" href="<?= $accion('index') ?>?tab=productos&amp;cambiar=1" data-club-ir>Cambiar</a><?php endif; ?>
+        <?php else: ?><h2>Busca tu proveedor en Dropi</h2><?php endif; ?>
+    </div>
+    <div class="panel__body club-prov__cuerpo<?= $abierto ? ' is-abierto' : '' ?>">
+        <?php if ($hay): ?>
+            <form method="post" action="<?= $accion('proveedor') ?>" class="club-linea" data-club>
+                <?= csrf_field() ?><input type="hidden" name="proveedor_id" value="<?= $proveedor['id'] ?>">
+                <label class="form-group"><span class="form-label">Nombre para reconocerlo</span>
+                    <input class="form-input" name="nombre" maxlength="60" value="<?= $e($proveedor['nombre']) ?>" placeholder="Proveedor <?= $proveedor['id'] ?>" autocomplete="off"></label>
+                <button type="submit" class="btn-detail" id="clubProvGuardar">Guardar</button>
+            </form>
+        <?php else: ?><p class="club-nota">Todo el club sale de un solo proveedor, para que cada pedido sea un solo envío.</p><?php endif; ?>
+        <div class="club-prov__buscar">
+            <label class="form-label" for="clubB"><?= $hay ? 'Cambiar: número del proveedor o un producto' : 'Número del proveedor o nombre de un producto' ?></label>
+            <form method="get" action="<?= $accion('index') ?>" class="buscador buscador--ancho" data-club-hallar role="search">
+                <input type="hidden" name="tab" value="productos">
+                <input type="search" id="clubB" name="b" value="<?= $e($hallado['q'] ?? '') ?>" maxlength="60" required placeholder="Ej: 32318 o cepillo" autocomplete="off" enterkeyhint="search">
+                <button type="submit" class="buscador__btn" aria-label="Buscar en Dropi"><i class="fas fa-search" aria-hidden="true"></i></button>
+            </form>
+            <?php if ($tuyos): ?>
+                <p class="club-nota club-prov__tuyos"><b><?= $hay ? 'Otros proveedores de tus productos:' : 'O uno de los que ya están en tus productos:' ?></b>
+                    <?php foreach ($tuyos as $id => $n): ?><a href="<?= $accion('index') ?>?tab=productos&amp;b=<?= (int)$id ?>" data-club-ir data-club-hallar><?= (int)$id ?> (<?= $plural($n, 'producto', 'productos') ?>)</a> <?php endforeach; ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+
+<?php if ($hallado !== null): $d = $hallado; $modo = 'busqueda'; $pid = $d['proveedor']; $mios = count(array_filter($d['productos'], static fn($p) => $p['mio'])); ?>
+<section class="panel<?= $hay ? ' club-alfinal' : '' ?>">
+    <div class="panel__head">
+        <h2 id="clubHallado" tabindex="-1"><?= $pid > 0 ? 'Proveedor ' . $pid : 'Productos con «' . $e($d['q']) . '»' ?></h2>
+        <?php if ($pid > 0 && $mios): ?><span class="chip"><?= $mios ?> ya <?= $mios === 1 ? 'lo' : 'los' ?> tienes</span><?php endif; ?>
+    </div>
+    <div class="panel__body">
+        <?php if ($pid > 0 && $pid === $proveedor['id']): ?>
+            <p class="club-nota">Es el que ya usas en el club.</p>
+        <?php elseif ($pid > 0 && ($d['productos'] || isset($conocidos[$pid]))): ?>
+            <form method="post" action="<?= $accion('proveedor') ?>" data-club data-club-espera="Guardando…" data-club-url="<?= $accion('index') ?>?tab=productos"<?php if ($nVisibles > 0): ?> data-club-confirmar="¿Cambiar de proveedor? Los productos del proveedor actual dejan de verse en el club."<?php endif; ?>>
+                <?= csrf_field() ?><input type="hidden" name="proveedor_id" value="<?= $pid ?>">
+                <button type="submit" class="btn-primary club-usar" id="clubUsar"><i class="fas fa-check" aria-hidden="true"></i> Usar este proveedor</button>
+            </form>
+        <?php endif; ?>
+        <div class="club-ds"><?php require __DIR__ . '/_dropi.php'; ?></div>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if ($proveedor['id'] > 0): ?>
     <section class="panel club-prods">
         <div class="panel__head"><h2>Qué se muestra</h2><span class="club-nota"><?= count($visibles) ?> de <?= count($delClub) ?> a la vista</span></div>
         <div class="panel__body">
             <?php if (!$delClub): ?>
-                <p class="club-vacio">No tienes productos de este proveedor.</p>
+                <p class="club-vacio">Todavía no tienes productos de este proveedor. Trae el primero desde aquí abajo.</p>
             <?php else: ?>
                 <div class="club-fila club-fila--cab" aria-hidden="true">
                     <span>Producto</span><span>Precio</span><span>Costo + envío</span><span>Ganas</span><span>Con el regalo</span><span>Orden</span><span>En el club</span>
@@ -91,37 +147,26 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
     </section>
 <?php endif; ?>
 
-<div class="club-cols">
-    <section class="panel">
-        <div class="panel__head"><h2>Proveedor del club</h2><?php if ($proveedor['id'] > 0): ?><span class="chip">Dropi <?= $proveedor['id'] ?></span><?php endif; ?></div>
-        <div class="panel__body">
-            <?php if ($proveedor['id'] > 0): ?>
-                <form method="post" action="<?= $accion('proveedor') ?>" class="club-linea" data-club>
-                    <?= csrf_field() ?><input type="hidden" name="proveedor_id" value="<?= $proveedor['id'] ?>">
-                    <label class="form-group"><span class="form-label">Nombre para reconocerlo</span>
-                        <input class="form-input" name="nombre" maxlength="60" value="<?= $e($proveedor['nombre']) ?>" placeholder="Proveedor <?= $proveedor['id'] ?>" autocomplete="off"></label>
-                    <button type="submit" class="btn-detail" id="clubProvGuardar">Guardar</button>
-                </form>
-            <?php endif; ?>
-            <p class="club-nota">Todo el club sale de un solo proveedor, para que cada pedido sea un solo envío.</p>
-            <?php $opciones = array_diff_key($conocidos, [$proveedor['id'] => 1]); ?>
-            <?php if ($opciones): ?>
-                <details class="club-detalle"<?= $proveedor['id'] > 0 ? '' : ' open' ?>>
-                    <summary><?= $proveedor['id'] > 0 ? 'Cambiar de proveedor' : 'Elige el proveedor' ?></summary>
-                    <form method="post" action="<?= $accion('proveedor') ?>" class="club-linea" data-club<?php if ($nVisibles > 0): ?> data-club-confirmar="¿Cambiar de proveedor? Los productos del proveedor actual dejan de verse en el club."<?php endif; ?>>
-                        <?= csrf_field() ?>
-                        <label class="form-group"><span class="form-label">Proveedor</span>
-                            <select class="form-select" name="proveedor_id">
-                                <?php foreach ($opciones as $id => $n): ?><option value="<?= (int)$id ?>"><?= (int)$id ?> (<?= $plural($n, 'producto', 'productos') ?>)</option><?php endforeach; ?>
-                            </select></label>
-                        <button type="submit" class="btn-primary">Usar este</button>
-                    </form>
-                </details>
-            <?php elseif ($proveedor['id'] <= 0): ?>
-                <p class="club-aviso"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>Todavía no sé de qué proveedor es cada producto. Empieza por «Traer de Dropi».</span></p>
-            <?php endif; ?>
+<?php if ($hay): ?>
+<section class="panel">
+    <div class="panel__head"><h2>Más productos de este proveedor</h2></div>
+    <div class="panel__body">
+        <p class="club-nota">Al traerlo se abre «Crear producto» ya lleno. Pones el precio, guardas y vuelves aquí.</p>
+        <div class="club-cat__buscar">
+            <label class="form-label" for="clubCq">Buscar solo en este proveedor</label>
+            <form method="get" action="<?= $accion('index') ?>" class="buscador buscador--ancho" data-club-catbuscar role="search">
+                <input type="hidden" name="tab" value="productos"><input type="hidden" name="cat" value="1">
+                <input type="search" id="clubCq" name="cq" value="<?= $e($cq) ?>" maxlength="60" placeholder="Ej: cocina" autocomplete="off" enterkeyhint="search">
+                <button type="submit" class="buscador__btn" aria-label="Buscar en este proveedor"><i class="fas fa-search" aria-hidden="true"></i></button>
+            </form>
         </div>
-    </section>
+        <div class="club-ds" id="clubCatalogo" data-prov="<?= $proveedor['id'] ?>"<?= $catalogo !== null ? ' data-listo' : '' ?>>
+            <?php if ($catalogo !== null): $d = $catalogo; $modo = 'catalogo'; require __DIR__ . '/_dropi.php';
+            else: ?><a class="btn-detail" href="<?= $accion('index') ?>?tab=productos&amp;cat=1">Ver sus productos en Dropi</a><?php endif; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
 
     <?php
         $sinId = array_filter($productos['sin'], static fn($p) => !$p['dropi_product_id']);
@@ -129,7 +174,7 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
         $otros = $proveedor['id'] > 0 ? $productos['otros'] : [];
     ?>
     <?php if ($sin || $sinId || $otros): ?>
-    <section class="panel">
+    <section class="panel club-alfinal">
         <div class="panel__head"><h2>No se pueden mostrar</h2></div>
         <div class="panel__body club-no">
             <?php if ($sin): ?>
@@ -166,7 +211,6 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
         </div>
     </section>
     <?php endif; ?>
-</div>
 
 <?php elseif ($tab === 'reglas'): ?>
 <?php

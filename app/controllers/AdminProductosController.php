@@ -319,10 +319,11 @@ class AdminProductosController extends Controller
         // Acepta el número solo o el enlace de Dropi pegado entero (…/detail/48213).
         $dropiId = preg_match_all('/\\d+/', (string)($_POST['dropi_product_id'] ?? ''), $m) ? (int)end($m[0]) : 0;
         $q       = trim((string)($_POST['q'] ?? ''));
+        $volver  = ($_POST['volver'] ?? '') === 'club' ? 'club' : '';
         $cat     = new DropiCatalogo();
 
         if ($cat->conectado()) {
-            $resp = $cat->porId($dropiId, $q);
+            $resp = $cat->porId($dropiId, $q, $volver !== '' ? (new Club())->proveedor()['id'] : 0);
             $n = $resp['ok'] ? $resp['producto'] : null;
         } else {
             // Respaldo: la API de integración vieja, si alguien guardó su token.
@@ -335,6 +336,11 @@ class AdminProductosController extends Controller
             $n = $resp['ok'] ? DropiCatalogo::normalizar((array)$resp['producto']) : null;
         }
 
+        if (!$n && $volver !== '') {
+            $_SESSION['club_error'] = $resp['error'] ?? 'No se pudo traer el producto.';
+            header('Location: ' . BASE_URL . '/AdminClub/index?tab=productos');
+            exit;
+        }
         if (!$n) {
             $this->view('admin/productos/importar_dropi', [
                 'errores'    => [$resp['error'] ?? 'No se pudo traer el producto.'],
@@ -373,6 +379,7 @@ class AdminProductosController extends Controller
             'dropi_proveedor'        => $n['proveedor_id'] > 0 ? $n['id'] . ':' . $n['proveedor_id'] : '',
             'dropi_variation'        => $variacionesDropi,
             'imagen_principal_actual'=> $n['foto'],
+            'volver'                 => $volver,
 
             'descuento_2da' => 15,
             'descuento_3ra' => 20,
@@ -473,6 +480,7 @@ class AdminProductosController extends Controller
             'dropi_proveedor'  => (string)($_POST['dropi_proveedor'] ?? ''),
             'imagen_principal_actual' => $imagenUrlDropi,
             'dropi_variation'  => $variacionesDropi,
+            'volver'           => ($_POST['volver'] ?? '') === 'club' ? 'club' : '',
 
             'descuento_2da' => $descuento2,
             'descuento_3ra' => $descuento3,
@@ -555,6 +563,14 @@ class AdminProductosController extends Controller
 
         if (!empty($variacionesDropi)) {
             $productoModel->guardarVariacionesDropi((int)$productoId, $variacionesDropi);
+        }
+
+        if ($old['volver'] === 'club') {
+            $_SESSION['club_ok'] = $provDropi !== null && $provDropi === (new Club())->proveedor()['id']
+                ? 'Producto creado. Enciéndelo en «Qué se muestra» para que salga en el club.'
+                : 'Producto creado. No quedó con el proveedor del club, así que no se puede mostrar.';
+            header('Location: ' . BASE_URL . '/AdminClub/index?tab=productos');
+            exit;
         }
 
         $_SESSION['admin_productos_success'] = "Producto creado correctamente.";

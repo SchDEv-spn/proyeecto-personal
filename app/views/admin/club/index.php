@@ -34,7 +34,7 @@
 
         <section class="material-content club">
             <div id="clubAvisos" aria-live="polite"><?= alert_success($ok ?? '') ?><?= alert_error($errores ?? [], 'No se pudo') ?></div>
-            <div id="clubContenido" class="club__contenido"><?php require __DIR__ . '/_contenido.php'; ?></div>
+            <div id="clubContenido" class="club__contenido" data-dropi="<?= BASE_URL ?>/AdminClub/dropi"><?php require __DIR__ . '/_contenido.php'; ?></div>
         </section>
     </main>
 </div>

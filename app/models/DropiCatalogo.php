@@ -5,8 +5,8 @@
  * "Importar de Dropi" en Productos. Reemplaza la API de integración, que
  * nunca se tuvo: usa la misma conexión OAuth de Seguimiento (DropiMcpAuth).
  *
- * El MCP no tiene "traer un producto por id": se busca por nombre y se
- * elige de la lista. La forma exacta de cada producto no está documentada,
+ * El MCP no tiene "traer un producto por id": se busca por nombre o por
+ * proveedor (supplier_id) y se elige de la lista. La forma exacta de cada producto no está documentada,
  * así que normalizar() prueba los nombres de campo más comunes y guarda el
  * producto tal cual llegó en 'crudo' para poder revisarlo en pantalla.
  */
@@ -21,13 +21,15 @@ class DropiCatalogo
     }
 
     /**
-     * Busca productos por nombre (texto literal dentro del nombre).
-     * @return array{ok:bool, productos?:array, error?:string}
+     * Busca productos por nombre (texto literal dentro del nombre), por proveedor o por ambos.
+     * 'mas' dice si puede haber otra página después de esta.
+     * @return array{ok:bool, productos?:array, mas?:bool, error?:string}
      */
-    public function buscar(string $texto, int $cuantos = 24): array
+    public function buscar(string $texto, int $cuantos = 24, int $proveedor = 0, int $desde = 0): array
     {
-        $args = ['page_size' => max(1, min(100, $cuantos)), 'start_data' => 0, 'get_stock' => true];
+        $args = ['page_size' => max(1, min(100, $cuantos)), 'start_data' => max(0, $desde), 'get_stock' => true];
         if (trim($texto) !== '') $args['search'] = trim($texto);
+        if ($proveedor > 0) $args['supplier_id'] = $proveedor;
 
         $r = $this->llamar($args);
         if (!$r['ok']) return $r;
@@ -35,22 +37,24 @@ class DropiCatalogo
         $productos = [];
         foreach ($r['lista'] as $raw) {
             $n = self::normalizar($raw);
+            // Por si Dropi no respetara el filtro: un producto de otro proveedor nunca puede colarse aquí.
+            if ($proveedor > 0 && $n['proveedor_id'] !== $proveedor) continue;
             if ($n['id'] > 0 && $n['nombre'] !== '') $productos[] = $n;
         }
-        return ['ok' => true, 'productos' => $productos];
+        return ['ok' => true, 'productos' => $productos, 'mas' => count($r['lista']) >= $args['page_size']];
     }
 
     /**
      * Un producto por su id: se busca con el mismo texto con que se encontró
-     * y, si no aparece, se recorre el catálogo por páginas.
+     * y, si no aparece, se recorre el catálogo por páginas (solo el del proveedor, si se conoce).
      * @return array{ok:bool, producto?:array, error?:string}
      */
-    public function porId(int $id, string $texto = ''): array
+    public function porId(int $id, string $texto = '', int $proveedor = 0): array
     {
         if ($id <= 0) return ['ok' => false, 'error' => 'Producto de Dropi no válido.'];
 
         if (trim($texto) !== '') {
-            $r = $this->buscar($texto, 100);
+            $r = $this->buscar($texto, 100, $proveedor);
             if (!$r['ok']) return $r;
             foreach ($r['productos'] as $p) if ($p['id'] === $id) return ['ok' => true, 'producto' => $p];
         }
@@ -59,7 +63,7 @@ class DropiCatalogo
         // con tope de 40 páginas o 25 segundos, lo que llegue primero.
         $inicio = microtime(true);
         for ($pag = 0; $pag < 40 && microtime(true) - $inicio < 25; $pag++) {
-            $r = $this->llamar(['page_size' => 100, 'start_data' => $pag * 100, 'get_stock' => true]);
+            $r = $this->llamar(['page_size' => 100, 'start_data' => $pag * 100, 'get_stock' => true] + ($proveedor > 0 ? ['supplier_id' => $proveedor] : []));
             if (!$r['ok']) return $r;
             if (!$r['lista']) break;
             foreach ($r['lista'] as $raw) {

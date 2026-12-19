@@ -24,6 +24,9 @@ class Club extends Model
         'aviso'     => [10000, 0, 1000000],
     ];
 
+    /** Productos de Dropi por página en el buscador del panel. */
+    private const POR_PAGINA = 12;
+
     /** Estados de un enlace, en el orden de los filtros del panel. */
     public const FILTROS = ['todos', 'sin_abrir', 'abierto', 'usado', 'vencido', 'apagado'];
 
@@ -130,13 +133,21 @@ class Club extends Model
         return ['id' => (int)$this->ajustes->get('club_proveedor_id', '0'), 'nombre' => (string)$this->ajustes->get('club_proveedor_nombre', '')];
     }
 
-    public function guardarProveedor(int $id, string $nombre): void
+    /**
+     * Al escoger otro proveedor se le pregunta a Dropi: sirve para saber que existe y, de paso, para
+     * ponérselo a los productos tuyos que son de él y todavía no lo tenían.
+     */
+    public function guardarProveedor(int $id, string $nombre, ?DropiCatalogo $cat = null): void
     {
-        if ($id <= 0) throw new InvalidArgumentException('Elige el proveedor del club.');
+        if ($id <= 0 || $id > 999999999) throw new InvalidArgumentException('Elige el proveedor del club.');
         if ($id !== $this->proveedor()['id']) {
-            $stmt = $this->db->prepare('SELECT 1 FROM productos WHERE dropi_proveedor_id = ? LIMIT 1');
-            $stmt->execute([$id]);
-            if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Ningún producto tuyo es de ese proveedor.');
+            $cat = $cat ?? new DropiCatalogo();
+            $r = $cat->conectado() ? $cat->buscar('', 100, $id) : ['ok' => false, 'error' => 'Conecta Dropi primero, en Productos, «Importar de Dropi».'];
+            if (empty($r['productos']) && !isset($this->proveedoresConocidos()[$id])) {
+                throw new InvalidArgumentException($r['ok'] ? 'Dropi no encontró productos del proveedor ' . $id . '.' : ($r['error'] ?? 'Dropi no respondió.'));
+            }
+            $stmt = $this->db->prepare('UPDATE productos SET dropi_proveedor_id = ? WHERE dropi_product_id = ? AND dropi_proveedor_id IS NULL');
+            foreach ($r['productos'] ?? [] as $p) $stmt->execute([$id, $p['id']]);
         }
         $this->ajustes->set('club_proveedor_id', (string)$id);
         $this->ajustes->set('club_proveedor_nombre', mb_substr(trim($nombre), 0, 60));
@@ -148,6 +159,33 @@ class Club extends Model
         return array_map('intval', $this->db->query(
             'SELECT dropi_proveedor_id, COUNT(*) FROM productos WHERE dropi_proveedor_id IS NOT NULL GROUP BY dropi_proveedor_id ORDER BY COUNT(*) DESC, dropi_proveedor_id'
         )->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
+    /**
+     * Lo que se busca en Dropi desde el club: el número de un proveedor o una palabra del nombre de un producto.
+     * @return array{q:string, texto:string, proveedor:int, desde:int, siguiente:int, productos:array, mas:bool, error:string, conectado:bool}
+     */
+    public function buscarEnDropi(string $q, int $proveedor = 0, int $desde = 0, ?DropiCatalogo $cat = null): array
+    {
+        $cat   = $cat ?? new DropiCatalogo();
+        $q     = mb_substr(trim($q), 0, 60);
+        $texto = $q;
+        if ($proveedor <= 0 && preg_match('/^\d{1,9}$/', $q) && (int)$q > 0) {
+            $proveedor = (int)$q;
+            $texto = '';
+        }
+        $desde = max(0, min(5000, $desde));
+        $out = ['q' => $q, 'texto' => $texto, 'proveedor' => $proveedor, 'desde' => $desde, 'siguiente' => $desde + self::POR_PAGINA,
+                'productos' => [], 'mas' => false, 'error' => '', 'conectado' => $cat->conectado()];
+        if (!$out['conectado']) return $out;
+
+        $r = $cat->buscar($texto, self::POR_PAGINA, $proveedor, $desde);
+        if (!$r['ok']) return ['error' => $r['error'] ?? 'Dropi no respondió.'] + $out;
+
+        $mios = array_flip(array_map('intval', $this->db->query('SELECT dropi_product_id FROM productos WHERE dropi_product_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)));
+        foreach ($r['productos'] as $p) $out['productos'][] = $p + ['mio' => isset($mios[$p['id']])];
+        $out['mas'] = $r['mas'] && $desde < 5000;
+        return $out;
     }
 
     /** El proveedor de un producto escrito a mano (cuando Dropi no lo entrega). */
