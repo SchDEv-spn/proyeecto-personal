@@ -43,7 +43,8 @@ $conExtra = $reglas['extra'] > 0 && $reglas['extra_max'] > 0;
                 <div class="producto__datos">
                     <div class="producto__cab"><h2><?= $e($p['nombre']) ?></h2><span><?= $pesos($p['precio']) ?></span></div>
                     <div class="producto__bot">
-                        <a class="btn btn--linea" href="<?= $ver ?>" aria-label="Ver <?= $e($p['nombre']) ?>">Ver</a>
+                        <?php if ($ya && count($p['colores']) > 1): ?><a class="btn btn--linea" href="<?= $ver ?>#colores" aria-label="Llevar otro: <?= $e($p['nombre']) ?>">Llevar otro</a>
+                        <?php else: ?><a class="btn btn--linea" href="<?= $ver ?>" aria-label="Ver <?= $e($p['nombre']) ?>">Ver</a><?php endif; ?>
                         <?php if ($ya): ?>
                             <a class="btn btn--ya" id="ya-<?= $p['id'] ?>" href="<?= $base ?>/pedido"><?= $ico('ok') ?>En tu pedido</a>
                         <?php elseif (count($p['colores']) > 1): ?>

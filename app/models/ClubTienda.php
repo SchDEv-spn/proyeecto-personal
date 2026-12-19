@@ -150,10 +150,11 @@ class ClubTienda extends Model
     }
 
     /**
-     * Agrega un producto (uno). Si ya estaba, lo deja como está: tocar dos veces no pide dos.
+     * Agrega un producto (uno). Si ya estaba en ese color, suma otro solo cuando $van (los que decía la pantalla que
+     * llevaba de ese producto) sigue siendo cierto: así se puede llevar otro igual, pero tocar dos veces no pide dos.
      * @throws InvalidArgumentException con el mensaje para el cliente
      */
-    public function agregar(array $carrito, int $producto, string $color): array
+    public function agregar(array $carrito, int $producto, string $color, int $van = 0): array
     {
         $p = $this->productos()[$producto] ?? null;
         if (!$p) throw new InvalidArgumentException('Ese producto ya no está disponible.');
@@ -164,9 +165,11 @@ class ClubTienda extends Model
         elseif (!in_array($color, array_map('strval', $nombres), true)) throw new InvalidArgumentException('Elige el color.');
 
         $clave = self::clave($producto, $color);
-        if (isset($carrito[$clave])) return $carrito;
+        $lleva = array_sum(array_map(static fn($l) => (int)$l['p'] === $producto && ($color === '' || isset($p['colores'][$l['c']])) ? $l['n'] : 0, $carrito));
+        if (isset($carrito[$clave]) && $lleva !== $van) return $carrito;
+        if (($carrito[$clave]['n'] ?? 0) >= self::MAX_POR_LINEA) throw new InvalidArgumentException('Puedes llevar hasta ' . self::MAX_POR_LINEA . ($color !== '' ? ' de cada color.' : ' de este producto.'));
         if (array_sum(array_column($carrito, 'n')) >= self::MAX_ARTICULOS) throw new InvalidArgumentException('Tu pedido ya tiene ' . self::MAX_ARTICULOS . ' artículos, el máximo.');
-        $carrito[$clave] = ['p' => $producto, 'c' => $color, 'n' => 1];
+        $carrito[$clave] = ['p' => $producto, 'c' => $color, 'n' => ($carrito[$clave]['n'] ?? 0) + 1];
         return $carrito;
     }
 

@@ -135,7 +135,7 @@
     if (!b || !b.form) return;
     e.preventDefault();
     if (club.getAttribute('aria-busy') === 'true') return;
-    enviar(b.form, b.getAttribute('formaction'), b, b.id, function () {
+    enviar(b.form, b.getAttribute('formaction'), b, b.getAttribute('data-foco') || b.id, function () {
       b.removeAttribute('data-sin-recargar');
       b.click();
     });

@@ -2,7 +2,8 @@
 $titulo = $p['nombre'];
 require __DIR__ . '/_cab.php';
 $colores   = array_map('strval', array_keys($p['colores']));
-$enPedido  = in_array($p['id'], array_column($cuentas['lineas'], 'producto'), true);
+$mios      = array_filter($cuentas['lineas'], static fn($l) => $l['producto'] === $p['id']);
+$enPedido  = $mios !== [];
 $conocida  = ($a['entrega']['tipo_entrega'] ?? '') === 'domicilio' && ($a['entrega']['direccion'] ?? '') !== '';
 ?>
     <header class="cab">
@@ -10,7 +11,7 @@ $conocida  = ($a['entrega']['tipo_entrega'] ?? '') === 'domicilio' && ($a['entre
         <a href="<?= $base ?>"><?= $ico('atras') ?>Volver a la tienda</a>
     </header>
     <form method="post" action="<?= $base ?>/agregar" class="ficha">
-        <input type="hidden" name="producto" value="<?= $p['id'] ?>">
+        <input type="hidden" name="producto" value="<?= $p['id'] ?>"><input type="hidden" name="van" value="<?= array_sum(array_column($mios, 'cantidad')) ?>">
         <div class="fotos">
             <div class="fotos__marco"><div class="fotos__tira" id="fotos"<?= count($fotos) > 1 ? ' tabindex="0" role="group" aria-label="Fotos del producto"' : '' ?>>
                 <?php if (!$fotos): ?><?= $foto('', '') ?><?php endif; ?>
@@ -35,7 +36,8 @@ $conocida  = ($a['entrega']['tipo_entrega'] ?? '') === 'domicilio' && ($a['entre
 
             <?php if (count($colores) > 1): ?>
                 <fieldset class="colores" id="colores">
-                    <legend>Elige el color</legend>
+                    <legend><?= $enPedido ? '¿Llevas otro? Elige el color' : 'Elige el color' ?></legend>
+                    <?php if ($enPedido): ?><p class="colores__ya">Ya llevas <?= $e(implode(' y ', array_map(static fn($l) => $l['cantidad'] . ' ' . $l['color'], $mios))) ?>.</p><?php endif; ?>
                     <?php if ($aviso !== ''): ?><p class="error" role="alert"><?= $e($aviso) ?></p><?php endif; ?>
                     <div><?php foreach ($colores as $c): ?>
                         <label><input type="radio" name="color" value="<?= $e($c) ?>" required data-foto="<?= $e($p['colores'][$c]) ?>"><span><?= $e($c) ?></span></label>
@@ -61,7 +63,7 @@ $conocida  = ($a['entrega']['tipo_entrega'] ?? '') === 'domicilio' && ($a['entre
             <?php if ($enPedido && count($colores) < 2): ?>
                 <a class="btn btn--ya" href="<?= $base ?>/pedido"><?= $ico('ok') ?>En tu pedido</a>
             <?php else: ?>
-                <button class="btn btn--oro">Agregar al pedido</button>
+                <button class="btn btn--oro"><?= $enPedido ? 'Agregar otro' : 'Agregar al pedido' ?></button>
             <?php endif; ?>
         </div></div>
     </form>

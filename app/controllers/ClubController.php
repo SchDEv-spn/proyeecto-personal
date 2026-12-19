@@ -72,7 +72,7 @@ class ClubController extends Controller
     private function pedido(array $falta = [], string $aviso = ''): void
     {
         $incompleta = ClubTienda::faltaEntrega($this->acceso['entrega']) !== [];
-        $this->pintar('pedido', ['falta' => $falta, 'aviso' => $aviso, 'editar' => $incompleta || !empty($_REQUEST['cambiar']) || $falta]);
+        $this->pintar('pedido', ['colores' => array_map(static fn($p) => array_keys($p['colores']), $this->tienda->productos()), 'falta' => $falta, 'aviso' => $aviso, 'editar' => $incompleta || !empty($_REQUEST['cambiar']) || $falta]);
     }
 
     /** «¡Listo!»: el último pedido. Se llega redirigido, así que recargar no pide otra vez. */
@@ -108,7 +108,7 @@ class ClubController extends Controller
     {
         $id = (int)($_POST['producto'] ?? 0);
         try {
-            $this->guardar('carrito', $this->tienda->agregar($this->acceso['carrito'], $id, is_string($_POST['color'] ?? null) ? $_POST['color'] : ''));
+            $this->guardar('carrito', $this->tienda->agregar($this->acceso['carrito'], $id, is_string($_POST['color'] ?? null) ? $_POST['color'] : '', (int)($_POST['van'] ?? 0)));
         } catch (InvalidArgumentException $e) {
             $this->producto($id, $e->getMessage());
             return;
@@ -117,12 +117,20 @@ class ClubController extends Controller
         $this->ir(($_POST['desde'] ?? '') === 'tienda' ? '#p-' . $id : '/pedido');
     }
 
-    /** Los botones − y +: valor = "<línea>:<cantidad>". Van en el mismo formulario que la entrega, así que de paso se guarda lo escrito. */
+    /** Los botones − y + (linea = "<línea>:<cantidad>") y los de otro color (otro = "<producto>:<los que lleva>:<color>"). Van en el mismo formulario que la entrega, así que de paso se guarda lo escrito. */
     private function cantidad(): void
     {
         $this->recordarEntrega();
         [$clave, $n] = explode(':', (is_string($_POST['linea'] ?? null) ? $_POST['linea'] : '') . ':', 3);
         if (ctype_digit($n)) $this->guardar('carrito', $this->tienda->cambiar($this->acceso['carrito'], $clave, min(99, (int)$n)));
+        if (is_string($_POST['otro'] ?? null)) {
+            [$id, $van, $color] = explode(':', $_POST['otro'] . '::', 3);
+            try {
+                $this->guardar('carrito', $this->tienda->agregar($this->acceso['carrito'], (int)$id, substr($color, 0, -2), (int)$van));
+            } catch (InvalidArgumentException $e) {
+                // llegó al máximo: el pedido se muestra como está
+            }
+        }
         $this->ir('/pedido' . (!empty($_POST['cambiar']) ? '?cambiar=1' : ''));
     }
 

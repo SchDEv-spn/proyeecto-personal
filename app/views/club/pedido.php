@@ -20,10 +20,11 @@ $mal   = static fn(string $k) => isset($falta[$k]) ? ' aria-invalid="true" aria-
     <?php else: ?>
     <?php /* Un solo formulario: los botones − y + mandan a /cantidad y de paso se guarda lo que ya escribió de la entrega. */ ?>
     <form method="post" action="<?= $base ?>/confirmar">
+        <?php $porProducto = []; foreach ($cuentas['lineas'] as $k => $l) $porProducto[$l['producto']][$k] = $l; ?>
         <button class="oculto" tabindex="-1" aria-hidden="true">Confirmar</button><?php /* el de la tecla Enter: que no sea el «−» */ ?>
         <?php if ($editar): ?><input type="hidden" name="cambiar" value="1"><?php endif; ?>
         <input type="hidden" name="total" value="<?= $cuentas['total'] ?>"><?php /* lo que dice el botón: si al confirmar ya no es eso, se avisa */ ?>
-        <?php foreach ($cuentas['lineas'] as $k => $l): $n = $l['cantidad']; $nom = $l['nombre'] . ($l['color'] !== '' ? ' ' . $l['color'] : '');
+        <?php foreach ($porProducto as $pid => $suyas): foreach ($suyas as $k => $l): $n = $l['cantidad']; $nom = $l['nombre'] . ($l['color'] !== '' ? ' ' . $l['color'] : '');
             $tope = $n >= ClubTienda::MAX_POR_LINEA || $cuentas['articulos'] >= ClubTienda::MAX_ARTICULOS; ?>
             <div class="linea">
                 <div class="linea__foto"><?= $foto($l['foto'], '', true) ?></div>
@@ -34,7 +35,14 @@ $mal   = static fn(string $k) => isset($falta[$k]) ? ' aria-invalid="true" aria-
                     <button id="mas-<?= $k ?>" name="linea" value="<?= $k ?>:<?= $n + 1 ?>" formaction="<?= $base ?>/cantidad" formnovalidate data-sin-recargar aria-label="Agregar uno: <?= $e($nom) ?>"<?= $tope ? ' disabled' : '' ?>>+</button>
                 </div>
             </div>
-        <?php endforeach; ?>
+        <?php endforeach;
+            $sus = $colores[$pid] ?? []; $van = array_sum(array_column($suyas, 'cantidad'));
+            if (count($sus) > 1 && $cuentas['articulos'] < ClubTienda::MAX_ARTICULOS): $lleva = array_column($suyas, 'cantidad', 'color'); ?>
+            <details class="otro-color"><summary id="otro-<?= $pid ?>"><?= $ico('mas') ?>Llevar otro y elegir el color</summary>
+                <div><?php foreach ($sus as $c): $c = (string)$c; ?>
+                    <button name="otro" value="<?= $pid ?>:<?= $van ?>:<?= $e($c) ?>" formaction="<?= $base ?>/cantidad" formnovalidate data-sin-recargar data-foco="otro-<?= $pid ?>" aria-label="Agregar otro: <?= $e($l['nombre'] . ' ' . $c) ?>"<?= ($lleva[$c] ?? 0) >= ClubTienda::MAX_POR_LINEA ? ' disabled' : '' ?>><?= $e($c) ?></button>
+                <?php endforeach; ?></div></details>
+        <?php endif; endforeach; ?>
         <?php if ($cuentas['proximo'] > 0): ?><a class="agrega" href="<?= $base ?>"><?= $ico('mas') ?>Agrega otro y ahorras <?= $pesos($cuentas['proximo']) ?> más</a><?php endif; ?>
 
         <dl class="cuentas">
