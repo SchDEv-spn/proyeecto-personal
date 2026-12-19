@@ -205,6 +205,15 @@ function reducir_imagen(string $origen, string $destino, string $ext, int $lado 
     return true;
 }
 
+/** Carpeta donde se guardan las subidas (con barra final): la persistente fuera del sitio si existe, o public/uploads. */
+function dir_subidas(string $carpeta): string
+{
+    $persistente = dirname(dirname(dirname($_SERVER['DOCUMENT_ROOT']))) . '/uploads';
+    $dir = (is_dir($persistente) ? $persistente : dirname(__DIR__) . '/public/uploads') . '/' . $carpeta . '/';
+    if (!is_dir($dir)) mkdir($dir, 0777, true);
+    return $dir;
+}
+
 /**
  * Guarda una foto subida en $dir (con barra final) como <prefijo>_<hora>_<n>.<ext>,
  * reducida si el servidor puede. Devuelve el nombre del archivo o null si no se

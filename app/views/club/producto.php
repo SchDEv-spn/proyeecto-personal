@@ -12,10 +12,21 @@ $conocida  = ($a['entrega']['tipo_entrega'] ?? '') === 'domicilio' && ($a['entre
     <form method="post" action="<?= $base ?>/agregar" class="ficha">
         <input type="hidden" name="producto" value="<?= $p['id'] ?>">
         <div class="fotos">
-            <div class="fotos__tira" id="fotos"<?= count($fotos) > 1 ? ' tabindex="0" role="group" aria-label="Fotos del producto"' : '' ?>>
-                <?php foreach ($fotos ?: [''] as $i => $f): ?><?= $foto($f, $p['nombre'] . ($i ? ', foto ' . ($i + 1) : ''), $i === 0) ?><?php endforeach; ?>
+            <div class="fotos__marco"><div class="fotos__tira" id="fotos"<?= count($fotos) > 1 ? ' tabindex="0" role="group" aria-label="Fotos del producto"' : '' ?>>
+                <?php if (!$fotos): ?><?= $foto('', '') ?><?php endif; ?>
+                <?php foreach ($fotos as $i => $f): if (!$f['video']): ?><?= $foto($f['url'], $p['nombre'] . ($i ? ', foto ' . ($i + 1) : ''), $i === 0) ?>
+                <?php else: $dura = $f['segundos'] ? ' · ' . intdiv($f['segundos'], 60) . ':' . str_pad((string)($f['segundos'] % 60), 2, '0', STR_PAD_LEFT) : ''; ?>
+                    <div class="foto fotos__video"><video src="<?= $e($f['url']) ?>" controls playsinline preload="none" poster="<?= $e($f['portada']) ?>" aria-label="Video de <?= $e($p['nombre']) ?>"></video>
+                        <button type="button" class="fotos__play" hidden aria-label="Ver el video"><?= $ico('play') ?></button>
+                        <span class="fotos__dura">Video<?= $dura ?></span></div>
+                <?php endif; endforeach; ?>
             </div>
-            <?php if (count($fotos) > 1): ?><span class="fotos__num" id="fotosNum" data-total="<?= count($fotos) ?>"><?= count($fotos) ?> fotos</span><?php endif; ?>
+            <?php if (count($fotos) > 1): $hayVideo = in_array(true, array_column($fotos, 'video'), true); ?><span class="fotos__num" id="fotosNum" data-total="<?= count($fotos) ?>"<?= $hayVideo ? ' data-video' : '' ?>><?= count($fotos) ?><?= $hayVideo ? ' con el video' : ' fotos' ?></span><?php endif; ?></div>
+            <?php if (count($fotos) > 1): ?>
+                <div class="minis" id="fotosMinis" hidden>
+                    <?php foreach ($fotos as $i => $f): ?><button type="button" aria-label="<?= $f['video'] ? 'Ir al video' : 'Ver la foto ' . ($i + 1) ?>"<?= $i ? '' : ' aria-current="true"' ?>><img src="<?= $e($f['video'] ? $f['portada'] : $f['url']) ?>" alt="" loading="lazy" decoding="async"><?= $f['video'] ? $ico('play') : '' ?></button><?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
         <div class="ficha__datos">
             <h1><?= $e($p['nombre']) ?></h1>

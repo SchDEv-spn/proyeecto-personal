@@ -4,7 +4,7 @@
     var caja = document.getElementById('clubContenido');
     var avisos = document.getElementById('clubAvisos');
     if (!caja || !window.fetch || !window.FormData) return;
-    var turno = 0, reloj = null, relojAviso = null;
+    var turno = 0, reloj = null, relojAviso = null, subiendo = false;
 
     function aviso(texto, error) {
         clearTimeout(relojAviso);
@@ -37,32 +37,35 @@
         }).then(function (j) {
             if (mio !== turno) return; // ya se pidió otra cosa después
             caja.removeAttribute('aria-busy');
-            if (j.error) { // el contenido no cambia: se conserva lo que se estaba escribiendo
-                aviso(j.error, true);
-                if (opciones.alFinal) opciones.alFinal();
-                return;
-            }
-            var foco = document.activeElement && caja.contains(document.activeElement) ? document.activeElement : null;
-            var id = opciones.foco || (foco ? foco.id : ''), escrito = foco && foco.id === 'clubQ' ? foco.value : null;
-            caja.innerHTML = j.html;
-            var nuevo = id ? document.getElementById(id) : null;
-            if (nuevo && nuevo.disabled) nuevo = nuevo.closest('.club-fila__orden').querySelector('button:not(:disabled)');
-            if (nuevo) {
-                nuevo.focus({ preventScroll: true });
-                if (escrito !== null) { nuevo.value = escrito; nuevo.setSelectionRange(escrito.length, escrito.length); }
-            }
-            if (opciones.ver && nuevo) nuevo.scrollIntoView({ block: 'start' });
-            aviso(j.mensaje, false);
-            catalogo();
-            if (opciones.url) {
-                if (opciones.reemplazar) history.replaceState({ club: 1 }, '', opciones.url);
-                else history.pushState({ club: 1 }, '', opciones.url);
-            }
+            pintar(j, opciones);
         }).catch(function (e) {
             if (e === null || mio !== turno) return;
             caja.removeAttribute('aria-busy');
             opciones.respaldo();
         });
+    }
+    function pintar(j, opciones) {
+        if (j.error) { // el contenido no cambia: se conserva lo que se estaba escribiendo
+            aviso(j.error, true);
+            if (opciones.alFinal) opciones.alFinal();
+            return;
+        }
+        var foco = document.activeElement && caja.contains(document.activeElement) ? document.activeElement : null;
+        var id = opciones.foco || (foco ? foco.id : ''), escrito = foco && foco.id === 'clubQ' ? foco.value : null;
+        caja.innerHTML = j.html;
+        var nuevo = id ? document.getElementById(id) : null;
+        if (nuevo && nuevo.disabled) nuevo = nuevo.closest('.club-fila__orden').querySelector('button:not(:disabled)');
+        if (nuevo) {
+            nuevo.focus({ preventScroll: true });
+            if (escrito !== null) { nuevo.value = escrito; nuevo.setSelectionRange(escrito.length, escrito.length); }
+        }
+        if (opciones.ver && nuevo) nuevo.scrollIntoView({ block: 'start' });
+        aviso(j.mensaje, false);
+        catalogo();
+        if (opciones.url) {
+            if (opciones.reemplazar) history.replaceState({ club: 1 }, '', opciones.url);
+            else history.pushState({ club: 1 }, '', opciones.url);
+        }
     }
     function ir(url, opciones) {
         opciones = opciones || {};
@@ -76,8 +79,11 @@
         var a = ev.target.closest('a[data-club-ir]');
         if (a && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.button === 0) {
             ev.preventDefault();
+            if (subiendo) { aviso('Espera a que termine de subir.', true); return; }
             a.focus({ preventScroll: true });
-            if (a.hasAttribute('data-club-hallar')) { girar(a); ir(a.href, { foco: 'clubHallado', ver: true }); }
+            var foco = a.getAttribute('data-club-foco');
+            if (foco) ir(a.href, { foco: foco, ver: true });
+            else if (a.hasAttribute('data-club-hallar')) { girar(a); ir(a.href, { foco: 'clubHallado', ver: true }); }
             else ir(a.href);
             return;
         }
@@ -136,14 +142,117 @@
         ev.preventDefault();
         var pregunta = f.getAttribute('data-club-confirmar');
         if (pregunta && !window.confirm(pregunta)) return;
-        if (caja.getAttribute('aria-busy') === 'true') return; // doble clic
+        if (subiendo || caja.getAttribute('aria-busy') === 'true') return; // doble clic
         var b = f.querySelector('button[type="submit"]'), antes = b ? b.innerHTML : '', espera = f.getAttribute('data-club-espera');
         var datos = new FormData(f);
         function soltar() { if (b) { b.disabled = false; b.innerHTML = antes; } }
         if (b && espera) { b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> '; b.appendChild(document.createTextNode(espera)); }
         // Sin respaldo de reenvío: si la respuesta se perdió, el cambio pudo hacerse; se recarga y se ve cómo quedó.
-        pedir(f.getAttribute('action'), { method: 'POST', body: datos }, { foco: b ? b.id : '', url: f.getAttribute('data-club-url') || '', reemplazar: true, alFinal: soltar, respaldo: function () { soltar(); aviso('No hubo conexión. Revisa si el cambio quedó hecho y vuelve a intentarlo.', true); } });
+        pedir(f.getAttribute('action'), { method: 'POST', body: datos }, { foco: f.getAttribute('data-club-foco') || (b ? b.id : ''), url: f.getAttribute('data-club-url') || '', reemplazar: true, alFinal: soltar, respaldo: function () { soltar(); aviso('No hubo conexión. Revisa si el cambio quedó hecho y vuelve a intentarlo.', true); } });
     });
+
+    /* Fotos y video: se suben al escogerlos. La foto se achica aquí (gasta menos datos y sube más rápido) y del video
+       se saca un cuadro para la portada; si el navegador no puede hacerlo, se sube tal cual. */
+    caja.addEventListener('change', function (ev) {
+        var campo = ev.target, f = campo.form;
+        if (campo.type !== 'file' || !f || !f.hasAttribute('data-club-subir')) return;
+        var archivo = campo.files[0], video = f.getAttribute('data-club-subir') === 'video', tope = +f.getAttribute('data-tope');
+        if (!archivo) return;
+        if (subiendo) { campo.value = ''; aviso('Espera a que termine de subir.', true); return; }
+        subiendo = true;
+        aviso('');
+        var va = document.createElement('div');
+        va.className = 'club-medio__sube';
+        va.setAttribute('role', 'status');
+        va.innerHTML = '<b>Preparando…</b><span><span></span></span>';
+        f.closest('.club-medio').appendChild(va);
+        function soltar() {
+            subiendo = false;
+            campo.value = '';
+            if (va.parentNode) va.parentNode.removeChild(va);
+        }
+        function falla(texto) { soltar(); aviso(texto, true); }
+
+        (video ? mirarVideo : achicar)(archivo, function (r) {
+            if (r.error) return falla(r.error);
+            if (r.archivo.size > tope) return falla((video ? 'El video pesa ' : 'La foto pesa ') + megas(r.archivo.size) + ' y puede pesar hasta ' + megas(tope) + (video ? '. Recórtalo en tu celular y vuelve a subirlo.' : '.'));
+            var datos = new FormData(f);
+            datos.set('archivo', r.archivo, r.archivo.name || 'foto.jpg');
+            if (r.portada) datos.append('portada', r.portada, 'portada.jpg');
+            if (r.segundos) datos.append('segundos', r.segundos);
+            var x = new XMLHttpRequest(); // fetch no dice cuánto va subido
+            x.open('POST', f.getAttribute('action'));
+            x.setRequestHeader('X-Requested-With', 'fetch');
+            x.upload.onprogress = function (e) {
+                if (!e.lengthComputable) return;
+                var p = Math.round(e.loaded / e.total * 100);
+                va.firstChild.textContent = p < 100 ? 'Subiendo ' + p + ' %' : 'Guardando…';
+                va.querySelector('span span').style.width = p + '%';
+            };
+            x.onerror = function () { falla('Se cortó la conexión. Intenta otra vez.'); };
+            x.onload = function () {
+                var j = null;
+                if (x.status === 401 || x.status === 403) { subiendo = false; window.location.reload(); return; }
+                if (x.status === 413) return falla('El archivo pesa demasiado para este servidor.');
+                try { j = JSON.parse(x.responseText); } catch (e) {}
+                if (x.status !== 200 || !j) return falla('No se pudo guardar. Intenta otra vez.');
+                soltar();
+                pintar(j, { foco: campo.id });
+            };
+            x.send(datos);
+        });
+    });
+    window.addEventListener('beforeunload', function (ev) { if (subiendo) { ev.preventDefault(); ev.returnValue = ''; } });
+
+    function megas(n) { return (n / 1048576).toFixed(1).replace('.0', '').replace('.', ',') + ' MB'; }
+    function aJpg(de, ancho, alto, lado, listo) {
+        var k = Math.min(1, lado / Math.max(ancho, alto)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(ancho * k));
+        c.height = Math.max(1, Math.round(alto * k));
+        try {
+            var t = c.getContext('2d');
+            t.fillStyle = '#fff'; // un PNG transparente quedaría negro
+            t.fillRect(0, 0, c.width, c.height);
+            t.drawImage(de, 0, 0, c.width, c.height);
+            c.toBlob(listo, 'image/jpeg', .85);
+        } catch (e) { listo(null); }
+    }
+    function achicar(archivo, listo) {
+        var url = URL.createObjectURL(archivo), img = new Image();
+        function fin(r) { URL.revokeObjectURL(url); listo(r); }
+        img.onload = function () {
+            if (Math.max(img.naturalWidth, img.naturalHeight) <= 1200 && archivo.size <= 400 * 1024) return fin({ archivo: archivo });
+            aJpg(img, img.naturalWidth, img.naturalHeight, 1200, function (b) { fin({ archivo: b && b.size < archivo.size ? b : archivo }); });
+        };
+        img.onerror = function () { fin({ error: 'Esa foto no se puede usar. Debe ser JPG, PNG o WEBP.' }); };
+        img.src = url;
+    }
+    function mirarVideo(archivo, listo) {
+        var url = URL.createObjectURL(archivo), v = document.createElement('video'), hecho = false;
+        var espera = setTimeout(function () { fin({}); }, 8000); // algún celular no lo abre sin tocarlo: se sube sin portada
+        function fin(r) {
+            if (hecho) return;
+            hecho = true;
+            clearTimeout(espera);
+            r.archivo = archivo;
+            if (isFinite(v.duration) && v.duration > 0) r.segundos = Math.max(1, Math.round(v.duration));
+            v.removeAttribute('src');
+            v.load();
+            URL.revokeObjectURL(url);
+            listo(r);
+        }
+        function noSirve() { fin({ error: 'Ese video no se puede ver en todos los celulares. Guárdalo como MP4 y vuelve a subirlo.' }); }
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        v.onerror = noSirve;
+        v.onloadeddata = function () {
+            if (!v.videoWidth) return noSirve(); // solo se oye: no se entiende la imagen
+            v.onseeked = function () { aJpg(v, v.videoWidth, v.videoHeight, 1000, function (b) { fin({ portada: b }); }); };
+            v.currentTime = Math.min(1, (isFinite(v.duration) ? v.duration : 1) / 3);
+        };
+        v.src = url;
+    }
 
     /* Productos de Dropi. Los del proveedor se piden aparte, porque Dropi tarda, y se guardan mientras la página
        siga abierta: prender o mover un producto vuelve a pintar la pestaña y no hay que pedirlos otra vez. */

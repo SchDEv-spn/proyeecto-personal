@@ -35,7 +35,8 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
     </nav>
 </div>
 
-<?php if ($tab === 'productos'): ?>
+<?php if ($tab === 'productos' && $medios): require __DIR__ . '/_medios.php'; ?>
+<?php elseif ($tab === 'productos'): ?>
 <?php
     $delClub = $productos['club'];
     $visibles = array_values(array_filter($delClub, static fn($p) => $p['club_activo']));
@@ -135,6 +136,10 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
                             <?= csrf_field() ?><input type="hidden" name="id" value="<?= $p['id'] ?>"><input type="hidden" name="valor" value="<?= $p['club_activo'] ? 0 : 1 ?>">
                             <?= $interruptor('clubVer-' . $p['id'], $p['club_activo'], 'Mostrar ' . $p['nombre'] . ' en el club') ?>
                         </form>
+                        <?php $cm = $conMedios[$p['id']] ?? ['fotos' => 0, 'video' => false];
+                              $cuantos = implode(' y ', array_filter([$cm['fotos'] ? $plural($cm['fotos'], 'foto', 'fotos') : '', $cm['video'] ? 'video' : ''])); ?>
+                        <a class="club-fila__medios" id="clubMedios-<?= $p['id'] ?>" href="<?= $accion('index') ?>?tab=productos&amp;medios=<?= $p['id'] ?>" data-club-ir data-club-foco="clubMediosTit" aria-label="Fotos y video de <?= $e($p['nombre']) ?>: <?= $cuantos ?: 'sin subir' ?>">
+                            <i class="far fa-image" aria-hidden="true"></i><span>Fotos y video</span><small><?= $cuantos ? ucfirst($cuantos) : 'Sin subir' ?></small><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
                         <?php if ($p['falta_costo']): ?>
                             <p class="club-aviso"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>La ganancia no es real: falta el costo o el envío. <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $p['id'] ?>">Ponerlo en la ficha</a></span></p>
                         <?php elseif ($p['poca']): ?>

@@ -110,17 +110,28 @@ class ClubTienda extends Model
         return $this->productos;
     }
 
-    /** Las fotos de un producto: la principal, las de cada color y las de la galería de su landing. Sin videos ni repetidas. */
+    /**
+     * Lo que se ve de un producto, en orden: la foto principal, el video del club, las fotos del club, las de cada color
+     * y, mientras no pasen de 8, las de la galería de su landing. Sin repetidas.
+     * @return array<int, array{url: string, video: bool, portada: string, segundos: int}>
+     */
     public function fotos(int $id): array
     {
         $p = $this->productos()[$id] ?? null;
         if (!$p) return [];
-        $fotos = array_merge([$p['foto']], array_values($p['colores']));
+        $club  = (new ClubMedios())->de($id);
+        $video = $club[ClubMedios::VIDEO] ?? null;
+        unset($club[ClubMedios::VIDEO]);
+        $fotos = array_unique(array_filter(array_merge([$p['foto']], array_column($club, 'url'), array_values($p['colores']))));
+        $tope  = max(8, min(12, count($fotos)));
         $stmt = $this->db->prepare('SELECT * FROM landing_config WHERE producto_id = ? LIMIT 1');
         $stmt->execute([$id]);
         $cfg = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
         for ($i = 1; $i <= 8; $i++) $fotos[] = self::urlFoto($cfg['gallery_' . $i . '_path'] ?? '');
-        return array_slice(array_values(array_unique(array_filter($fotos))), 0, 8);
+        $fotos = array_slice(array_values(array_unique(array_filter($fotos))), 0, $tope);
+        $out = array_map(static fn($f) => ['url' => $f, 'video' => false, 'portada' => '', 'segundos' => 0], $fotos);
+        if ($video) array_splice($out, $p['foto'] !== '' ? 1 : 0, 0, [['video' => true, 'portada' => $video['portada'] ?: $p['foto']] + $video]);
+        return $out;
     }
 
     private static function urlFoto(?string $ruta): string

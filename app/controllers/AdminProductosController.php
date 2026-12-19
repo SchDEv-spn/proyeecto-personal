@@ -124,17 +124,6 @@ class AdminProductosController extends Controller
         return true;
     }
 
-    /** Carpeta de fotos de producto: la misma regla que la imagen principal (persistente fuera del webroot si existe). */
-    private function dirSubidasProductos(): string
-    {
-        $persistentBase = dirname(dirname(dirname($_SERVER['DOCUMENT_ROOT']))) . '/uploads';
-        $dir = is_dir($persistentBase)
-            ? $persistentBase . '/productos/'
-            : dirname(__DIR__, 2) . '/public/uploads/productos/';
-        if (!is_dir($dir)) mkdir($dir, 0777, true);
-        return $dir;
-    }
-
     /**
      * Colores del formulario con su foto. Tres listas van alineadas por fila:
      * colores[] (el nombre), color_foto_actual[] (la foto que ya tenía) y
@@ -185,7 +174,7 @@ class AdminProductosController extends Controller
                 if ((int)$archivo['size'] > 5 * 1024 * 1024) {
                     $errores[] = "La foto del color «{$nombre}» pesa más de 5 MB. Comprímela o usa una más pequeña.";
                 } elseif ($this->validarImagenUpload($archivo, $erroresFoto)) {
-                    $dir = $dir ?? $this->dirSubidasProductos();
+                    $dir = $dir ?? dir_subidas('productos');
                     $guardada = guardar_foto_subida($archivo['tmp_name'], $dir, 'col', pathinfo((string)$archivo['name'], PATHINFO_EXTENSION));
                     if ($guardada !== null) {
                         $foto = $prefijoUrl . $guardada;

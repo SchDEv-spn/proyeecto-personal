@@ -92,6 +92,20 @@ button { cursor: pointer; touch-action: manipulation; }
 .fotos__tira:focus-visible { outline-offset: -3px; }
 .fotos__tira .foto { flex: 0 0 100%; aspect-ratio: 1; height: auto; scroll-snap-align: center; }
 .fotos__num { position: absolute; right: 14px; bottom: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(13, 13, 15, .75); font-size: 13px; font-weight: 600; }
+.fotos__marco { position: relative; overflow: hidden; }
+.fotos__video { position: relative; background: #000; }
+.fotos__video video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fotos__play { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; padding: 0; border: 0; border-radius: 50%; background: var(--oro); color: var(--sobre-oro); display: flex; align-items: center; justify-content: center; }
+.fotos__play .ico { width: 38px; height: 38px; }
+.fotos__dura { position: absolute; left: 14px; bottom: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(13, 13, 15, .75); font-size: 13px; font-weight: 600; pointer-events: none; }
+.viendo .fotos__dura, .viendo .fotos__num { display: none; }
+.minis { position: relative; display: flex; gap: 10px; overflow-x: auto; padding: 12px 22px 4px; scrollbar-width: none; }
+.minis::-webkit-scrollbar { display: none; }
+.minis button { position: relative; flex: none; width: 60px; height: 60px; padding: 0; border: 2px solid var(--linea); border-radius: 12px; background: var(--hueco); overflow: hidden; }
+.minis button[aria-current] { border-color: var(--oro); }
+.minis button:focus-visible { outline-offset: -3px; }
+.minis img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.minis .ico { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 5px; border-radius: 50%; background: rgba(13, 13, 15, .75); }
 .ficha__datos { display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 8px; }
 .ficha h1 { font-size: 26px; line-height: 1.15; font-weight: 600; }
 .ficha__precio { font-size: 32px; line-height: 1.2; font-weight: 700; color: var(--oro); }
@@ -190,7 +204,9 @@ button { cursor: pointer; touch-action: manipulation; }
   .productos { grid-template-columns: repeat(2, 1fr); max-width: 760px; margin: 0 auto; }
   .regalo { width: calc(100% - 40px); max-width: 720px; margin-left: auto; margin-right: auto; }
   .ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; max-width: 1000px; margin: 0 auto; padding: 24px 20px; }
-  .fotos { overflow: hidden; border-radius: 20px; }
+  .fotos { min-width: 0; }
+  .fotos__marco { border-radius: 20px; }
+  .minis { padding: 12px 0 4px; }
   .ficha__datos { padding-top: 0; }
 }
 @media (min-width: 1080px) {

@@ -34,10 +34,52 @@
   function ponerFotos() {
     var tira = document.getElementById('fotos'), num = document.getElementById('fotosNum');
     if (!tira || !num) return;
-    var total = num.getAttribute('data-total');
-    function contar() { num.textContent = (Math.round(tira.scrollLeft / Math.max(1, tira.clientWidth)) + 1) + ' / ' + total + ' fotos'; }
+    var total = num.getAttribute('data-total'), resto = num.hasAttribute('data-video') ? '' : ' fotos';
+    var minis = document.getElementById('fotosMinis'), botones = minis ? minis.children : [], va = -1, i;
+    function cual() { return Math.round(tira.scrollLeft / Math.max(1, tira.clientWidth)); }
+    function contar() {
+      var n = cual(), k, b;
+      if (n === va) return;
+      va = n;
+      num.textContent = (n + 1) + ' / ' + total + resto;
+      for (k = 0; k < botones.length; k++) {
+        if (k === n) botones[k].setAttribute('aria-current', 'true'); else botones[k].removeAttribute('aria-current');
+      }
+      b = botones[n];
+      if (b) minis.scrollLeft = b.offsetLeft - (minis.clientWidth - b.offsetWidth) / 2;
+      if (parar) parar();
+    }
+    function ir(n) { return function () { tira.scrollLeft = n * tira.clientWidth; }; }
+    var parar = ponerVideo(tira);
+    for (i = 0; i < botones.length; i++) botones[i].addEventListener('click', ir(i));
+    if (minis) minis.hidden = false;
     tira.addEventListener('scroll', contar);
     contar();
+  }
+
+  // El video no se descarga ni suena hasta que lo tocan. Sin JavaScript quedan los controles del navegador.
+  // Devuelve cómo dejarlo quieto al pasar a otra foto.
+  function ponerVideo(tira) {
+    var v = tira.getElementsByTagName('video')[0], marco = tira.parentNode, play;
+    if (!v) return null;
+    play = v.parentNode.querySelector('.fotos__play');
+    function parar() {
+      if (!v.paused) v.pause();
+      marco.className = 'fotos__marco';
+      v.controls = false;
+      play.hidden = false;
+    }
+    play.addEventListener('click', function () {
+      v.controls = true;
+      play.hidden = true;
+      marco.className = 'fotos__marco viendo';
+      var r = v.play();
+      if (r && r['catch']) r['catch'](function () {});
+      v.focus();
+    });
+    v.addEventListener('ended', parar);
+    parar();
+    return parar;
   }
 
   function preparar() { munTodos = null; ponerMunicipios(false); ponerDireccion(); ponerFotos(); }

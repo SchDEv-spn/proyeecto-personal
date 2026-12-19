@@ -94,6 +94,27 @@ class AdminClubController extends Controller
         });
     }
 
+    /** Una foto (puestos 1 a 3) o el video (4) de un producto. */
+    public function subirMedio()
+    {
+        $this->accion('productos', function (Club $club) {
+            $id = (int)($_POST['id'] ?? 0);
+            if (!$club->esDelClub($id)) throw new InvalidArgumentException('Ese producto no es del proveedor del club.');
+            $puesto = (int)($_POST['puesto'] ?? 0);
+            (new ClubMedios())->poner($id, $puesto, $_FILES['archivo'] ?? [], $_FILES['portada'] ?? null, (int)($_POST['segundos'] ?? 0));
+            return $puesto === ClubMedios::VIDEO ? 'Video guardado.' : 'Foto guardada.';
+        });
+    }
+
+    public function quitarMedio()
+    {
+        $this->accion('productos', function () {
+            $puesto = (int)($_POST['puesto'] ?? 0);
+            (new ClubMedios())->quitar((int)($_POST['id'] ?? 0), $puesto);
+            return $puesto === ClubMedios::VIDEO ? 'Video quitado.' : 'Foto quitada.';
+        });
+    }
+
     public function mover()
     {
         $this->accion('productos', function (Club $club) {
@@ -121,17 +142,20 @@ class AdminClubController extends Controller
             http_response_code(405);
             exit('Método no permitido');
         }
-        $this->requireCsrf();
+        // Si lo enviado pasa el límite del servidor, PHP lo descarta entero, también el token.
+        $pesado = !$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+        if (!$pesado) $this->requireCsrf();
 
         $ok = $error = '';
         try {
+            if ($pesado) throw new InvalidArgumentException('El archivo pesa demasiado para este servidor.');
             $ok = (string)$hacer(new Club());
         } catch (InvalidArgumentException $e) {
             $error = $e->getMessage();
         }
 
         $estado = ['tab' => $tab];
-        foreach (['f', 'q', 'n'] as $k) if (isset($_POST[$k]) && is_string($_POST[$k]) && $_POST[$k] !== '') $estado[$k] = $_POST[$k];
+        foreach (['f', 'q', 'n', 'medios'] as $k) if (isset($_POST[$k]) && is_string($_POST[$k]) && $_POST[$k] !== '') $estado[$k] = $_POST[$k];
 
         if ($this->esAjax()) {
             $this->mostrar($estado, $ok, $error);
@@ -158,7 +182,12 @@ class AdminClubController extends Controller
         ];
         if ($tab === 'productos') {
             $datos += ['productos' => $club->productos(), 'conocidos' => $club->proveedoresConocidos(), 'cambiar' => $texto('cambiar') === '1',
-                       'hallado' => null, 'catalogo' => null, 'cq' => mb_substr(trim($texto('cq')), 0, 60)];
+                       'medios' => null, 'conMedios' => [], 'hallado' => null, 'catalogo' => null, 'cq' => mb_substr(trim($texto('cq')), 0, 60)];
+            $medios = new ClubMedios();
+            $datos['conMedios'] = $medios->conteo();
+            foreach ($datos['productos']['club'] as $p) {
+                if ($p['id'] === (int)$texto('medios')) $datos['medios'] = ['producto' => $p, 'lista' => $medios->de($p['id'])];
+            }
             $b = trim($texto('b'));
             if ($this->esAjax()) { // Dropi tarda: que no detenga el resto del panel
                 csrf_token();

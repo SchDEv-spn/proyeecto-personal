@@ -240,15 +240,20 @@ class Club extends Model
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    public function esDelClub(int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM productos WHERE id = ? AND dropi_proveedor_id = ?');
+        $stmt->execute([$id, $this->proveedor()['id']]);
+        return (bool)$stmt->fetchColumn();
+    }
+
     /** Muestra u oculta un producto. Al mostrarlo queda de último. */
     public function mostrar(int $id, bool $si): bool
     {
         $orden = $this->visibles();
         if ($si) {
             if (in_array($id, $orden, true)) return true;
-            $stmt = $this->db->prepare('SELECT 1 FROM productos WHERE id = ? AND dropi_proveedor_id = ?');
-            $stmt->execute([$id, $this->proveedor()['id']]);
-            if (!$stmt->fetchColumn()) return false;
+            if (!$this->esDelClub($id)) return false;
             $orden[] = $id;
             $this->db->prepare('UPDATE productos SET club_activo = 1 WHERE id = ?')->execute([$id]);
         } else {
