@@ -31,8 +31,7 @@ $conocida  = ($a['entrega']['tipo_entrega'] ?? '') === 'domicilio' && ($a['entre
         </div>
         <div class="ficha__datos">
             <h1><?= $e($p['nombre']) ?></h1>
-            <p class="ficha__precio"><?= $pesos($p['precio']) ?></p>
-            <?php if ($vivo && $reglas['regalo'] > 0): ?><p class="ficha__regalo">Con tu regalo pagas <b><?= $pesos(max(0, $p['precio'] - $reglas['regalo'])) ?></b></p><?php endif; ?>
+            <?= $precio($p['precio'], $enPedido && count($colores) < 2, $enPedido) ?>
 
             <?php if (count($colores) > 1): ?>
                 <fieldset class="colores" id="colores">

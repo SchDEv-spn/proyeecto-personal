@@ -56,9 +56,17 @@ button { cursor: pointer; touch-action: manipulation; }
 .producto--ya { outline: 2px solid var(--oro); }
 .producto__foto { display: block; aspect-ratio: 4 / 3; overflow: hidden; }
 .producto__datos { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px 18px 18px; }
-.producto__cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.producto__cab { display: flex; flex-direction: column; gap: 8px; }
 .producto__cab h2 { font-size: 19px; line-height: 1.25; font-weight: 600; }
-.producto__cab span { font-size: 20px; font-weight: 700; color: var(--oro); white-space: nowrap; }
+/* Precio: manda lo que paga con el regalo; el normal queda tachado al lado */
+.precio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.precio strong { font-size: 30px; line-height: 1.1; font-weight: 700; color: var(--oro); white-space: nowrap; }
+.precio--ya strong, .ficha .precio--ya strong { font-size: 20px; color: var(--tx-2); }
+.precio--ya span { font-size: 14px; color: var(--oro); }
+.precio__tit { display: flex; align-items: center; gap: 7px; width: 100%; font-size: 15px; font-weight: 600; color: var(--tx); }
+.precio__tit .ico { color: var(--oro); }
+.precio__antes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--tx-3); font-size: 16px; }
+.precio__antes b { font-size: 14px; font-weight: 600; color: var(--tx-2); }
 .producto__bot { display: flex; gap: 10px; }
 .producto__bot > :first-child { flex: 1; }
 .producto__bot > :last-child { flex: 2; }
@@ -108,9 +116,9 @@ button { cursor: pointer; touch-action: manipulation; }
 .minis .ico { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 5px; border-radius: 50%; background: rgba(13, 13, 15, .75); }
 .ficha__datos { display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 8px; }
 .ficha h1 { font-size: 26px; line-height: 1.15; font-weight: 600; }
-.ficha__precio { font-size: 32px; line-height: 1.2; font-weight: 700; color: var(--oro); }
-.ficha__regalo { color: var(--tx-2); }
-.ficha__regalo b { color: var(--oro); }
+.ficha .precio strong { font-size: 40px; }
+.ficha .precio--regalo { margin-top: 6px; padding: 14px 16px; border: 1px solid var(--oro); border-radius: 18px; background: var(--tarjeta-2); }
+.ficha .precio__tit { font-size: 16px; }
 .colores { margin-top: 10px; }
 .colores legend, .como legend { margin-bottom: 8px; padding: 0; font-size: 16px; font-weight: 600; }
 .colores .error, .colores__ya { margin-bottom: 8px; }

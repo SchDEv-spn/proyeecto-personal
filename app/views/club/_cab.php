@@ -30,6 +30,20 @@ $foto = static function (string $url, string $alt, bool $pronto = false) use ($e
     return '<img class="foto" src="' . $e($url) . '" alt="' . $e($alt) . '"' . ($pronto ? '' : ' loading="lazy"') . ' decoding="async">';
 };
 $vivo     = $a['regalo'] === 'vivo' && $reglas['regalo'] + ($reglas['extra_max'] > 0 ? $reglas['extra'] : 0) > 0;
+// El precio de un producto. Manda lo que de verdad paga si lo agrega ahora: el regalo completo si es el primero,
+// el descuento por artículo extra si ya lleva algo, o el precio normal si ya no hay más descuento.
+// $ya = ya está en el pedido y aquí no se ofrece otro; $otro = ya está y se ofrece llevar otro.
+$precio = static function (int $normal, bool $ya = false, bool $otro = false) use ($pesos, $ico, $cuentas): string {
+    if ($ya && $cuentas['descuento'] > 0 && $cuentas['articulos'] > 1) { // el descuento es de todo el pedido: no se reparte por producto
+        return '<p class="precio precio--ya"><strong>' . $pesos($normal) . '</strong><span>Tu descuento ya está en el pedido</span></p>';
+    }
+    $ahorra = min($normal, $ya ? $cuentas['descuento'] : $cuentas['proximo']);
+    $titulo = $otro ? 'Si llevas otro, te sale en' : ($cuentas['articulos'] > 0 && !$ya ? 'Si lo agregas, te sale en' : 'Con tu regalo pagas');
+    if ($ahorra <= 0) return '<p class="precio"><strong>' . $pesos($normal) . '</strong></p>';
+    return '<p class="precio precio--regalo"><span class="precio__tit">' . $ico('regalo') . $titulo . '</span>'
+         . '<strong>' . $pesos($normal - $ahorra) . '</strong>'
+         . '<span class="precio__antes"><span class="oculto">Precio normal: </span><s>' . $pesos($normal) . '</s> <b>Ahorras ' . $pesos($ahorra) . '</b></span></p>';
+};
 $host     = preg_replace('/[^A-Za-z0-9\.\-:]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
 $sitio    = (es_entorno_local() ? 'http://' : 'https://') . $host;
 $ogTitulo = $vivo && $reglas['regalo'] > 0 ? 'Tienes ' . $pesos($reglas['regalo']) . ' de regalo' : 'Tienda exclusiva para clientes';

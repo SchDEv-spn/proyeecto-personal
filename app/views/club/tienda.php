@@ -41,7 +41,8 @@ $conExtra = $reglas['extra'] > 0 && $reglas['extra_max'] > 0;
             <article class="producto<?= $ya ? ' producto--ya' : '' ?>" id="p-<?= $p['id'] ?>">
                 <a class="producto__foto" href="<?= $ver ?>" tabindex="-1" aria-hidden="true"><?= $foto($p['foto'], '', $n++ < 2) ?></a>
                 <div class="producto__datos">
-                    <div class="producto__cab"><h2><?= $e($p['nombre']) ?></h2><span><?= $pesos($p['precio']) ?></span></div>
+                    <div class="producto__cab"><h2><?= $e($p['nombre']) ?></h2>
+                        <?= $precio($p['precio'], $ya) ?></div>
                     <div class="producto__bot">
                         <?php if ($ya && count($p['colores']) > 1): ?><a class="btn btn--linea" href="<?= $ver ?>#colores" aria-label="Llevar otro: <?= $e($p['nombre']) ?>">Llevar otro</a>
                         <?php else: ?><a class="btn btn--linea" href="<?= $ver ?>" aria-label="Ver <?= $e($p['nombre']) ?>">Ver</a><?php endif; ?>
