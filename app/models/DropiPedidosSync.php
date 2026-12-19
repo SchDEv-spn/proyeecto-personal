@@ -16,6 +16,8 @@
  *  - "cancelado" y "devolución" de Dropi → cancelado (los pedidos no tienen "devolución"; dropi_estado la recuerda);
  *  - un pedido cancelado a mano no se toca;
  *  - lo que Seguimiento no sabe clasificar ("otro") no cambia el estado.
+ *
+ * Una orden cancelada que el pedido ya soltó para volver a hacerse (Pedido::soltarOrdenDropi) no es de nadie.
  */
 class DropiPedidosSync extends Model
 {
@@ -43,7 +45,7 @@ class DropiPedidosSync extends Model
         new DropiOrden(); // tablas de Dropi
 
         $pedidos = $this->db->query('
-            SELECT id, telefono, created_at, estado, producto_id, numero_guia, dropi_order_id, dropi_estado
+            SELECT id, telefono, created_at, estado, producto_id, numero_guia, dropi_order_id, dropi_estado, dropi_ordenes_viejas
             FROM pedidos ORDER BY created_at, id
         ')->fetchAll(PDO::FETCH_ASSOC);
         if (!$pedidos) return 0;
@@ -62,19 +64,20 @@ class DropiPedidosSync extends Model
         if (!$cambios) return 0;
 
         $previo = array_column($pedidos, 'estado', 'id');
+        $ordenPrevia = array_column($pedidos, 'dropi_order_id', 'id');
         $estados = 0;
         $this->db->beginTransaction();
         try {
             foreach ($cambios as $id => $c) {
                 $sets = [];
-                $params = [':id' => $id, ':previo' => $previo[$id]];
+                $params = [':id' => $id, ':previo' => $previo[$id], ':orden_previa' => $ordenPrevia[$id]];
                 foreach ($c as $columna => $valor) {
                     $sets[] = "{$columna} = :{$columna}";
                     $params[":{$columna}"] = $valor;
                 }
                 // Si alguien cambió el pedido (o se está enviando a Dropi) mientras tanto, se deja para la próxima.
                 $guarda = array_key_exists('dropi_order_id', $c) ? ' AND dropi_syncing = 0' : '';
-                $stmt = $this->db->prepare('UPDATE pedidos SET ' . implode(', ', $sets) . " WHERE id = :id AND estado = :previo{$guarda}");
+                $stmt = $this->db->prepare('UPDATE pedidos SET ' . implode(', ', $sets) . " WHERE id = :id AND estado = :previo AND dropi_order_id <=> :orden_previa{$guarda}");
                 $stmt->execute($params);
                 if (isset($c['estado']) && $stmt->rowCount() > 0) $estados++;
             }
@@ -146,6 +149,9 @@ class DropiPedidosSync extends Model
      */
     public static function emparejar(array $pedidos, array $ordenes): array
     {
+        $viejas = array_merge([], ...array_map([Pedido::class, 'ordenesViejas'], array_values($pedidos)));
+        if ($viejas) $ordenes = array_filter($ordenes, fn($o) => !in_array((string)$o['dropi_id'], $viejas, true));
+
         $porDropiId = array_column($ordenes, null, 'dropi_id');
         $porTel = [];
         foreach ($ordenes as $o) $porTel[DropiOrden::sufijo((string)$o['telefono'])][] = $o;

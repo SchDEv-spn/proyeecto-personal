@@ -2777,6 +2777,39 @@ document.addEventListener('click', async (e) => {
   }
 });
 
+// ── «Ya la cancelé en Dropi»: suelta la orden cancelada para corregir el pedido y confirmarlo otra vez ──
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-dropi-rehacer]');
+  if (!btn) return;
+  const id = btn.dataset.dropiRehacer;
+  const txt = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Revisando en Dropi…';
+  const fallo = (msg) => { btn.disabled = false; btn.textContent = txt; window.alert(msg); };
+  try {
+    const base = (window.__BASE_URL__ || document.querySelector('form.status-form')?.action.replace(/\/AdminPedidos\/cambiarEstado.*$/, '') || '');
+    const r = await fetch(base + '/AdminPedidos/rehacerDropi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ id, csrf_token: window.__CSRF__ || '' }),
+    });
+    const d = await r.json();
+    if (!d.ok) { fallo(d.error || 'No se pudo. Intenta de nuevo.'); return; }
+    const fila = document.querySelector('tr[data-pedido-id="' + id + '"]');
+    const badge = fila?.querySelector('[data-dropi-badge]');
+    if (badge) badge.innerHTML = '';
+    window.sincronizarFilaPedido?.(fila, d.estado);
+    [window.__PEDIDOS__, window.__PEDIDOS30__].forEach((lista) => {
+      const p = Array.isArray(lista) && lista.find(x => String(x.id ?? '') === id);
+      if (p) p.estado = d.estado;
+    });
+    // El detalle se vuelve a pintar: ya deja cambiar el color y el envío
+    if (window.abrirPedidoEnHoja) window.abrirPedidoEnHoja(id); else window.location.reload();
+  } catch (err) {
+    fallo('Error de red. Intenta de nuevo.');
+  }
+});
+
 // ── Botón de guardar: «Guardando…» y luego un chulito que se dibuja solo ──
 window.botonGuardando = function (btn, alVolver) {
   if (!btn) return { listo() {}, fallo() {} };

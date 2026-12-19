@@ -376,13 +376,24 @@ $_entrega = [
       <p class="pd-dropi__titulo">Envío en Dropi</p>
       <p class="envio-dropi__resumen">Este producto no está unido a uno de Dropi: por eso no se puede cotizar el envío.</p>
     </div>
-    <?php elseif (!empty($pedido['dropi_order_id']) && ($_transElegida !== '' || $_ofiElegida !== '')): ?>
+    <?php elseif (!empty($pedido['dropi_order_id'])):
+      $_ordenCancelada = ($pedido['dropi_estado'] ?? '') === 'cancelado';
+      // Mientras no haya salido, la orden se puede cancelar en Dropi y volver a hacer desde aquí.
+      $_seRehace = $_ordenCancelada || (in_array($estadoActual, ['nuevo', 'contactado', 'confirmado', 'cancelado'], true) && ($pedido['dropi_estado'] ?? '') !== 'devolucion'); ?>
     <div class="pd-card pd-dropi pd-dropi--fijo">
-      <p class="pd-dropi__titulo">Envío en Dropi</p>
+      <p class="pd-dropi__titulo">Orden Dropi #<?= (int)$pedido['dropi_order_id'] ?><?= $_ordenCancelada ? ' · cancelada' : '' ?></p>
+      <?php if ($_transElegida !== '' || $_ofiElegida !== ''): ?>
       <p class="envio-dropi__resumen">
         <?= $_transElegida !== '' ? 'Va por ' . htmlspecialchars($_transElegida) : 'Transportadora automática' ?>
         <?= $_ofiElegida !== '' ? ' · oficina ' . htmlspecialchars($_ofiElegida) : '' ?>
       </p>
+      <?php endif; ?>
+      <?php if ($_seRehace): ?>
+      <p class="envio-dropi__ayuda"><?= $_ordenCancelada
+        ? 'Vuelve a hacerlo: podrás corregir lo que haga falta, y al tocar «Confirmado» se crea una orden nueva.'
+        : '¿Algo quedó mal? Cancela primero la orden en Dropi y luego toca el botón: podrás corregir el pedido y confirmarlo otra vez.' ?></p>
+      <?= dropi_rehacer_boton((int)$pedido['id'], $_ordenCancelada ? 'Volver a hacer el pedido' : 'Ya la cancelé en Dropi') ?>
+      <?php endif; ?>
     </div>
     <?php endif; ?>
 

@@ -338,6 +338,12 @@ function riesgo_cliente_chip(?array $riesgo): string
         . htmlspecialchars(DropiOrden::riesgoEtiqueta($riesgo), ENT_QUOTES, 'UTF-8') . '</small>';
 }
 
+/** Botón para soltar una orden cancelada en Dropi y volver a hacer el pedido (AdminPedidos/rehacerDropi). */
+function dropi_rehacer_boton(int $pedidoId, string $texto): string
+{
+    return '<button type="button" class="dropi-badge__btn" data-dropi-rehacer="' . $pedidoId . '">' . htmlspecialchars($texto, ENT_QUOTES, 'UTF-8') . '</button>';
+}
+
 /** Los pedidos no tienen estado "devolución": si Dropi devolvió uno queda cancelado y aquí se dice por qué. */
 function pedido_devuelto_html(array $pedido): string
 {
@@ -349,10 +355,15 @@ function pedido_devuelto_html(array $pedido): string
  * Aviso de Dropi bajo el estado del pedido: orden creada, retenido por pocas
  * entregas (con «Ya pagó: enviar a Dropi»), en duda o con error (con «Reintentar»).
  * Lo pintan la tabla y las respuestas Ajax, para que se vea igual en los dos.
+ * $dropiEstado: lo último que dijo Dropi de la orden (pedidos.dropi_estado).
  */
-function dropi_badge_html(int $pedidoId, $orderId, ?string $error): string
+function dropi_badge_html(int $pedidoId, $orderId, ?string $error, ?string $dropiEstado = null): string
 {
     $h = fn($t) => htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8');
+    if (!empty($orderId) && $dropiEstado === 'cancelado') {
+        return '<small class="dropi-badge--error"><i class="fas fa-ban" aria-hidden="true"></i> Dropi #' . $h($orderId) . ' cancelada</small>'
+            . dropi_rehacer_boton($pedidoId, 'Volver a hacerlo');
+    }
     if (!empty($orderId)) {
         return '<small class="dropi-badge--ok" title="Orden creada en Dropi"><i class="fas fa-check-circle"></i> Dropi #' . $h($orderId) . '</small>';
     }

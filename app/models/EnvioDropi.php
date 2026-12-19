@@ -121,7 +121,7 @@ class EnvioDropi
             'city'          => $destino['ciudad'],
             'rate_type'     => 'CON RECAUDO',
             'products'      => $productos,
-            'shop_order_id' => (string)($pedido['id'] ?? ''),
+            'shop_order_id' => self::referencia($pedido),
         ];
         if (!empty($destino['zip'])) $args['zip_code'] = $destino['zip'];
 
@@ -169,7 +169,30 @@ class EnvioDropi
         if (!$id) {
             return $this->fallo(self::PREFIJO_DUDA . 'Dropi respondió pero sin número de orden. Revisa en Dropi.');
         }
+        if (in_array((string)$id, Pedido::ordenesViejas($pedido), true)) {
+            return $this->fallo('Dropi devolvió la misma orden cancelada (#' . $id . ') en vez de crear una nueva: créala a mano en Dropi.');
+        }
         return ['ok' => true, 'dropi_order_id' => $id, 'error' => null, 'riesgo' => $riesgo];
+    }
+
+    /** Nuestro número de pedido en la orden. Al volver a hacerlo lleva -2, -3…: no es la misma orden que se canceló. */
+    private static function referencia(array $pedido): string
+    {
+        $veces = count(Pedido::ordenesViejas($pedido));
+        return (string)($pedido['id'] ?? '') . ($veces > 0 ? '-' . ($veces + 1) : '');
+    }
+
+    /** Cómo está la orden en Dropi ahora mismo. @return array{ok: bool, estatus?: string, guia?: string, error?: string} */
+    public function estatusOrden(int $dropiOrderId): array
+    {
+        if (!$this->conectar()) return ['ok' => false, 'error' => $this->errorConexion];
+        $r = $this->mcp->llamar('get_order', ['id' => (string)$dropiOrderId]);
+        if (!$r['ok']) return ['ok' => false, 'error' => (string)$r['error']];
+        $d = (array)($r['datos'] ?? []);
+        if (!isset($d['status']) && is_array($d['order'] ?? null)) $d = $d['order'];
+        $estatus = is_string($d['status'] ?? null) ? trim($d['status']) : '';
+        if ($estatus === '') return ['ok' => false, 'error' => 'Dropi no dijo el estado de la orden.'];
+        return ['ok' => true, 'estatus' => $estatus, 'guia' => is_scalar($d['tracking_code'] ?? null) ? (string)$d['tracking_code'] : ''];
     }
 
     /**
@@ -498,11 +521,13 @@ class EnvioDropi
         $nombre = trim((string)($pedido['nombre'] ?? '') . ' ' . (string)($pedido['apellidos'] ?? ''));
         $r = $this->mcp->llamar('list_orders', ['from' => $desde, 'text_to_search' => $nombre, 'result_number' => 50]);
         if (!$r['ok']) return null;
+        $viejas = Pedido::ordenesViejas($pedido);
         foreach (self::lista((array)($r['datos'] ?? [])) as $o) {
             $shop = (string)($o['shop_order_id'] ?? '');
             $tel  = preg_replace('/\D+/', '', (string)($o['customer_phone'] ?? ($o['phone'] ?? '')));
-            if (($shop !== '' && $shop === (string)($pedido['id'] ?? '')) || ($telefono !== '' && str_ends_with($tel, $telefono))) {
+            if (($shop !== '' && $shop === self::referencia($pedido)) || ($telefono !== '' && str_ends_with($tel, $telefono))) {
                 $id = self::idDeOrden($o);
+                if (in_array((string)$id, $viejas, true)) continue; // la que se canceló para volver a hacerla
                 // Un cliente del club puede tener varios pedidos seguidos: la orden de otro no es la de este.
                 if ($id && !(new Pedido())->ordenEsDeOtro($id, (int)($pedido['id'] ?? 0))) return $id;
             }

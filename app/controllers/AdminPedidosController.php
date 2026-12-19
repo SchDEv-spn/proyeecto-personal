@@ -672,6 +672,7 @@ class AdminPedidosController extends Controller
         }
 
         $pedidoModel = new Pedido();
+        $reactivado = $estado === 'confirmado' && ($pedidoModel->obtenerPorId($id)['estado'] ?? '') === 'cancelado';
         $pedidoModel->actualizarEstado($id, $estado);
 
         // Solo se manda a Dropi cuando el admin confirma el pedido por
@@ -679,7 +680,7 @@ class AdminPedidosController extends Controller
         // pedidos falsos o de prueba. Ver decisión del 2026-08-24.
         $dropiResultado = null;
         if ($estado === 'confirmado') {
-            $dropiResultado = $this->sincronizarDropi($id);
+            $dropiResultado = $this->sincronizarDropi($id, false, $reactivado);
         }
 
         if (!empty($_POST['ajax']) && $_POST['ajax'] == '1') {
@@ -740,6 +741,46 @@ class AdminPedidosController extends Controller
         echo json_encode(['ok' => true, 'id' => $id, 'badge' => $badge, 'dropi' => $res ?? ['ok' => false, 'error' => 'Este pedido no se puede enviar (ya tiene orden, está en proceso o su producto no viene de Dropi).', 'dropi_order_id' => null]], JSON_UNESCAPED_UNICODE);
     }
 
+    /** POST: la orden se canceló en Dropi; el pedido queda libre para corregirlo y confirmarlo otra vez. */
+    public function rehacerDropi()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { $this->json(['ok' => false, 'error' => 'Método no permitido']); return; }
+        $id = (int)($_POST['id'] ?? 0);
+        $pedido = $id > 0 ? (new Pedido())->obtenerPorId($id) : null;
+        if (!$pedido) { $this->json(['ok' => false, 'error' => 'El pedido no existe.']); return; }
+        // Ya estaba libre (p. ej. un doble clic): no hay nada que soltar.
+        $error = empty($pedido['dropi_order_id']) ? null : $this->soltarOrdenCancelada($pedido, 'contactado');
+        if ($error !== null) { $this->json(['ok' => false, 'error' => $error]); return; }
+        $this->json(['ok' => true, 'id' => $id, 'estado' => (new Pedido())->obtenerPorId($id)['estado']]);
+    }
+
+    /**
+     * Suelta la orden del pedido solo si Dropi confirma que está cancelada: si siguiera viva, volver a enviarlo
+     * crearía dos envíos. Si Dropi no responde, vale lo último que dijo. @return ?string el motivo si no se pudo
+     */
+    private function soltarOrdenCancelada(array $pedido, string $estado): ?string
+    {
+        $orden = (int)$pedido['dropi_order_id'];
+        try {
+            $d = (new EnvioDropi())->estatusOrden($orden);
+            if ($d['ok']) {
+                (new DropiOrden())->actualizarEstadoDesdeMcp((string)$orden, $d['estatus'], $d['guia']);
+                if (DropiImport::estadoDesdeEstatus($d['estatus']) !== 'cancelado') {
+                    return "En Dropi la orden #{$orden} está en «{$d['estatus']}», no cancelada. Cancélala primero en Dropi y vuelve a intentarlo.";
+                }
+            } elseif (($pedido['dropi_estado'] ?? '') !== 'cancelado') {
+                return "No se pudo revisar la orden #{$orden} en Dropi: {$d['error']}";
+            }
+        } catch (Throwable $e) {
+            error_log('[Dropi] revisar la orden ' . $orden . ': ' . $e->getMessage());
+            return 'No se pudo revisar la orden en Dropi. Intenta de nuevo.';
+        }
+        return (new Pedido())->soltarOrdenDropi((int)$pedido['id'], $orden, $estado)
+            ? null : 'El pedido cambió mientras tanto. Ciérralo y ábrelo otra vez.';
+    }
+
     public function contadores()
     {
         $this->requireLogin();
@@ -777,9 +818,10 @@ class AdminPedidosController extends Controller
      */
     /**
      * Crea la orden en Dropi por el MCP (ver EnvioDropi). $forzar = el admin ya decidió
-     * enviarlo aunque el cliente tenga pocas entregas (p. ej. ya pagó el envío).
+     * enviarlo aunque el cliente tenga pocas entregas (p. ej. ya pagó el envío). $reactivado = estaba
+     * cancelado en el panel: su orden también pudo cancelarse en Dropi sin que el panel lo sepa todavía.
      */
-    private function sincronizarDropi(int $pedidoId, bool $forzar = false): ?array
+    private function sincronizarDropi(int $pedidoId, bool $forzar = false, bool $reactivado = false): ?array
     {
         // Igual que la Conversions API: un pedido de prueba en local jamás
         // debe convertirse en un envío real a un proveedor.
@@ -790,8 +832,16 @@ class AdminPedidosController extends Controller
             $pedido = $pedidoModel->obtenerPorId($pedidoId);
             if (!$pedido) return null;
 
-            // Idempotencia: si ya tiene orden creada, no reintentar solo.
-            if (!empty($pedido['dropi_order_id'])) return null;
+            // Idempotencia: si ya tiene orden creada, no reintentar solo. Salvo que Dropi
+            // la haya cancelado: volver a confirmar el pedido es pedir una nueva.
+            if (!empty($pedido['dropi_order_id'])) {
+                $cancelada = ($pedido['dropi_estado'] ?? '') === 'cancelado';
+                if (!$cancelada && !$reactivado) return null;
+                $error = $this->soltarOrdenCancelada($pedido, (string)$pedido['estado']);
+                if ($error !== null && !$cancelada) return null; // su orden sigue viva: es la buena
+                if ($error !== null) return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
+                $pedido = $pedidoModel->obtenerPorId($pedidoId);
+            }
 
             $productoModel = new Producto();
             $producto = $productoModel->obtenerPorId((int)$pedido['producto_id']);

@@ -254,11 +254,14 @@ class DashboardDropi extends Model
      */
     private function entradas(DateTime $desde, DateTime $hasta): array
     {
-        new Pedido(); // asegura las columnas canal y dropi_estado
+        $viejas = (new Pedido())->todasLasOrdenesViejas(); // (y asegura las columnas canal y dropi_estado)
         $antes = (clone $desde)->modify('-30 days');
+        $ordenes = $this->ordenes($antes, (clone $hasta)->modify('+' . (self::VENTANA_ADELANTE / 86400 + 1) . ' days'));
+        // La orden que se canceló para volver a hacerla no es otra venta: cuenta solo la nueva.
+        $ordenes = array_values(array_filter($ordenes, fn($o) => !isset($viejas[(string)$o['dropi_id']])));
         return self::construirEntradas(
             $this->pedidosDelPeriodo($desde, $hasta),
-            $this->ordenes($antes, (clone $hasta)->modify('+' . (self::VENTANA_ADELANTE / 86400 + 1) . ' days')),
+            $ordenes,
             $this->pedidosLanding($antes, (clone $hasta)->modify('+1 day')),
             $desde,
             $hasta

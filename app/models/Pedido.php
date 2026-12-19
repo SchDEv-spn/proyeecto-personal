@@ -31,6 +31,8 @@ class Pedido extends Model
             'dropi_oficina'           => 'VARCHAR(150) NULL',
             // Último estado que dijo Dropi de su orden (ver DropiPedidosSync).
             'dropi_estado'            => 'VARCHAR(20) NULL',
+            // Órdenes canceladas en Dropi que este pedido ya soltó para volver a hacerse (ver soltarOrdenDropi).
+            'dropi_ordenes_viejas'    => 'VARCHAR(255) NULL',
             // 'club' = hecho en la tienda del Club de clientes, con qué enlace. NULL = la landing.
             'canal'                   => 'VARCHAR(20) NULL',
             'club_acceso_id'          => 'INT NULL',
@@ -490,6 +492,35 @@ class Pedido extends Model
             ':id'  => $id,
         ]);
         return true;
+    }
+
+    /**
+     * Suelta la orden de Dropi (ya cancelada allá) para poder corregir el pedido y mandarlo otra vez. El número viejo
+     * queda anotado: sin eso, la próxima actualización lo volvería a amarrar por el teléfono y cancelaría el pedido.
+     * Solo si sigue teniendo esa misma orden, así un doble clic no suelta la nueva.
+     */
+    public function soltarOrdenDropi(int $id, int $dropiOrderId, string $estado): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE pedidos SET dropi_ordenes_viejas = CONCAT_WS(',', NULLIF(dropi_ordenes_viejas, ''), dropi_order_id),
+                    dropi_order_id = NULL, dropi_estado = NULL, dropi_sync_error = NULL, numero_guia = NULL, estado = :estado
+             WHERE id = :id AND dropi_order_id = :oid AND dropi_syncing = 0"
+        );
+        $stmt->execute([':estado' => $estado, ':id' => $id, ':oid' => $dropiOrderId]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /** @return string[] números de las órdenes que el pedido ya soltó */
+    public static function ordenesViejas(array $pedido): array
+    {
+        return array_values(array_filter(explode(',', (string)($pedido['dropi_ordenes_viejas'] ?? ''))));
+    }
+
+    /** @return array<string, true> las de todos los pedidos, por número */
+    public function todasLasOrdenesViejas(): array
+    {
+        $filas = $this->db->query("SELECT dropi_ordenes_viejas FROM pedidos WHERE dropi_ordenes_viejas <> ''")->fetchAll(PDO::FETCH_ASSOC);
+        return array_fill_keys(array_merge([], ...array_map([self::class, 'ordenesViejas'], $filas)), true);
     }
 
     /** ¿Esa orden de Dropi ya es de otro pedido? */
