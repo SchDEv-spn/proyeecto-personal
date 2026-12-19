@@ -106,6 +106,23 @@ $_entrega = [
     </div>
     <?php endif; ?>
 
+    <?php $_porSalir = empty($pedido['dropi_order_id']) && in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true); ?>
+    <?php if ($_porSalir && $telLimpio !== ''): ?>
+    <!-- ¿POSITIVO O NEGATIVO?: lo llena funciones.js con el historial del teléfono en Dropi -->
+    <div class="pd-card pd-cliente js-cliente-dropi" data-id="<?= (int)$pedido['id'] ?>" data-nivel="cargando" role="status">
+      <span class="pd-cliente__icono" aria-hidden="true"><i class="fas fa-user js-cliente-icono"></i></span>
+      <div class="pd-cliente__txt">
+        <strong class="pd-cliente__titulo js-cliente-nivel">Revisando al cliente…</strong>
+        <span class="pd-cliente__nota js-cliente-texto">Consultando su historial en Dropi</span>
+      </div>
+      <div class="pd-cliente__datos js-cliente-datos">
+        <div class="pd-cliente__barra" aria-hidden="true"><span class="js-cliente-barra-si"></span><span class="js-cliente-barra-no"></span></div>
+        <span class="pd-cliente__dato"><i class="fas fa-check" aria-hidden="true"></i> Recibe <strong class="js-cliente-recibe">–</strong></span>
+        <span class="pd-cliente__dato pd-cliente__dato--no"><i class="fas fa-rotate-left" aria-hidden="true"></i> Devuelve <strong class="js-cliente-devuelve">–</strong></span>
+      </div>
+    </div>
+    <?php endif; ?>
+
     <!-- PRODUCTO (en los del club va de primero: suelen ser varios) -->
     <?php
       $_esClub = ($pedido['canal'] ?? '') === 'club';
@@ -159,20 +176,42 @@ $_entrega = [
           foreach ((new PedidoColor())->obtenerPorPedido((int)($pedido['id'] ?? 0)) as $_c) $coloresPed[$_c['color']] = (int)$_c['cantidad'];
         ?>
         <?php if (count($coloresProd) > 1 && empty($pedido['dropi_order_id'])): ?>
-        <details class="mii-colores pd-colores">
-          <summary><i class="fas fa-palette" aria-hidden="true"></i> Cambiar color</summary>
-          <form class="js-colores-form mii-colores__form" data-total="<?= (int)$cantidadTotal ?>">
+        <details class="pd-colores">
+          <summary class="pd-colores__resumen">
+            <i class="fas fa-palette pd-colores__icono" aria-hidden="true"></i>
+            <span class="pd-colores__titulo">Cambiar color</span>
+            <i class="fas fa-chevron-down pd-dropi__chev" aria-hidden="true"></i>
+          </summary>
+          <form class="js-colores-form pd-colores__form" data-total="<?= (int)$cantidadTotal ?>">
             <input type="hidden" name="id" value="<?= (int)$pedido['id'] ?>">
-            <?php foreach ($coloresProd as $_col): ?>
-              <label class="mii-colores__fila">
-                <span><?= htmlspecialchars($_col) ?></span>
-                <input type="number" name="colores[<?= htmlspecialchars($_col) ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
-                       value="<?= (int)($coloresPed[$_col] ?? 0) ?>" class="form-input">
+            <?php if ((int)$cantidadTotal === 1): // Una unidad: se toca el color y ya ?>
+            <div class="pd-colores__opciones" role="radiogroup" aria-label="Color del pedido">
+              <?php foreach ($coloresProd as $_col): ?>
+              <label class="pd-color">
+                <input type="radio" name="color_unico" value="<?= htmlspecialchars($_col) ?>"<?= !empty($coloresPed[$_col]) ? ' checked' : '' ?>>
+                <span><i class="fas fa-check" aria-hidden="true"></i><?= htmlspecialchars($_col) ?></span>
               </label>
-            <?php endforeach; ?>
-            <small class="mii-colores__ayuda">Las unidades deben sumar <?= (int)$cantidadTotal ?>. El precio no cambia.</small>
-            <button type="submit" class="btn-primary btn-primary--sm">Guardar colores</button>
-            <small class="mii-colores__msg" role="status"></small>
+              <?php endforeach; ?>
+            </div>
+            <?php else: // Varias: se reparten las unidades ?>
+            <div class="pd-colores__lista">
+              <?php foreach ($coloresProd as $_col): $_colSafe = htmlspecialchars($_col); ?>
+              <div class="pd-colores__fila">
+                <span class="pd-colores__nombre"><?= $_colSafe ?></span>
+                <span class="pd-cant">
+                  <button type="button" class="js-color-paso" data-paso="-1" aria-label="Quitar una de <?= $_colSafe ?>"><i class="fas fa-minus" aria-hidden="true"></i></button>
+                  <input type="number" inputmode="numeric" name="colores[<?= $_colSafe ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
+                         value="<?= (int)($coloresPed[$_col] ?? 0) ?>" aria-label="Unidades de <?= $_colSafe ?>">
+                  <button type="button" class="js-color-paso" data-paso="1" aria-label="Agregar una de <?= $_colSafe ?>"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                </span>
+              </div>
+              <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+            <div class="pd-colores__pie">
+              <small class="pd-colores__msg js-colores-msg" role="status">El precio no cambia.</small>
+              <button type="submit" class="btn-primary pd-colores__guardar">Guardar color</button>
+            </div>
           </form>
         </details>
         <?php endif; ?>
@@ -297,11 +336,11 @@ $_entrega = [
     <details class="pd-card pd-dropi"<?= $_abrirDropi ? ' open' : '' ?>>
       <summary class="pd-dropi__resumen">
         <span class="pd-dropi__titulo">Envío en Dropi</span>
-        <span class="pd-fila__lb"><?= $_transElegida !== '' ? htmlspecialchars($_transElegida) : 'Automática' ?></span>
+        <span class="pd-dropi__precio js-env-precio" role="status"><?= $_transElegida !== '' ? htmlspecialchars($_transElegida) : 'Automática' ?></span>
         <i class="fas fa-chevron-down pd-dropi__chev" aria-hidden="true"></i>
       </summary>
       <form class="js-envio-dropi envio-dropi" data-id="<?= (int)$pedido['id'] ?>" data-oficina="<?= $_esOficina ? '1' : '0' ?>"
-            data-cotizar="<?= in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true) ? '1' : '0' ?>">
+            data-cotizar="<?= $_porSalir ? '1' : '0' ?>">
         <div class="envio-dropi__fila">
           <label class="envio-dropi__label" for="envTrans<?= (int)$pedido['id'] ?>">Transportadora</label>
           <div class="envio-dropi__control">
@@ -332,6 +371,11 @@ $_entrega = [
         <div class="js-env-enviar" data-dropi-badge></div>
       </form>
     </details>
+    <?php elseif ($_porSalir): ?>
+    <div class="pd-card pd-dropi pd-dropi--fijo">
+      <p class="pd-dropi__titulo">Envío en Dropi</p>
+      <p class="envio-dropi__resumen">Este producto no está unido a uno de Dropi: por eso no se puede cotizar el envío.</p>
+    </div>
     <?php elseif (!empty($pedido['dropi_order_id']) && ($_transElegida !== '' || $_ofiElegida !== '')): ?>
     <div class="pd-card pd-dropi pd-dropi--fijo">
       <p class="pd-dropi__titulo">Envío en Dropi</p>

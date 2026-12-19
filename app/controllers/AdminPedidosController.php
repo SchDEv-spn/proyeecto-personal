@@ -943,6 +943,20 @@ class AdminPedidosController extends Controller
         ]);
     }
 
+    /** GET: ¿el cliente recibe o devuelve, según Dropi? Sirve aunque el producto no sea de Dropi. */
+    public function clienteDropi()
+    {
+        $this->requireLogin();
+        $pedido = (new Pedido())->obtenerPorId((int)($_GET['id'] ?? 0));
+        if (!$pedido) { $this->json(['ok' => false, 'error' => 'Pedido no encontrado.']); return; }
+        try {
+            $this->json((new EnvioDropi())->cliente((string)($pedido['telefono'] ?? '')));
+        } catch (Throwable $e) {
+            error_log('[Dropi] historial del cliente: ' . $e->getMessage());
+            $this->json(['ok' => false, 'error' => 'No se pudo consultar el cliente en Dropi.']);
+        }
+    }
+
     /** POST: precio del envío por transportadora (quote_shipping). */
     public function cotizarEnvio()
     {
