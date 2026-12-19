@@ -17,6 +17,7 @@ $descuentoTotal  = max(0, (float)($pedido['descuento_total'] ?? 0));
 $precioTotal     = (float)($pedido['precio_total'] ?? 0) ?: max(0, $subtotal - $descuentoTotal);
 $costoEnvio      = max(0, (float)($pedido['costo_envio'] ?? $pedido['producto_costo_envio'] ?? 0));
 $costoTotal      = ($proveedorUnit * $cantidadTotal) + $costoEnvio;
+if (($pedido['canal'] ?? '') === 'club') $costoTotal = $precioTotal - (float)$pedido['utilidad_total'];   // ya viene con el costo de cada producto
 $utilidadTotal   = is_finite($precioTotal - $costoTotal) ? $precioTotal - $costoTotal : 0.0;
 
 $telRaw    = $pedido['telefono'] ?? '';
@@ -64,6 +65,7 @@ $_entrega = [
     <h2 id="pedidoModalTitle" class="pd-nombre"><?= htmlspecialchars($nombreCompleto ?: 'Pedido #' . ($pedido['id'] ?? '')) ?></h2>
     <div class="pd-resumen">
       <span class="status-tag status-<?= htmlspecialchars($estadoSafe) ?> js-modal-status"><?= ucfirst(str_replace('_',' ', htmlspecialchars($estadoSafe))) ?></span>
+      <?= pedido_club_html($pedido) ?>
       <strong class="pd-total">$<?= number_format($precioTotal,0,',','.') ?></strong>
     </div>
     <div class="pd-nav">
@@ -103,6 +105,92 @@ $_entrega = [
       Confírmalo por WhatsApp antes de despachar: si se devuelve, el flete de regreso lo pagas tú.
     </div>
     <?php endif; ?>
+
+    <!-- PRODUCTO (en los del club va de primero: suelen ser varios) -->
+    <?php
+      $_esClub = ($pedido['canal'] ?? '') === 'club';
+      $_varios = $pedido['productos_n'] > 1;
+      ob_start();
+    ?>
+    <section class="pd-sec" aria-labelledby="pdProd<?= (int)$pedido['id'] ?>">
+      <h3 class="pd-sec__titulo" id="pdProd<?= (int)$pedido['id'] ?>"><?= $_varios ? 'Productos' : 'Producto' ?></h3>
+      <div class="pd-card">
+        <?php if ($_varios): foreach ((new Pedido())->items((int)$pedido['id']) as $_it): ?>
+        <div class="pd-prod">
+          <?php if ($_it['foto'] !== ''): ?>
+            <img class="pd-prod__foto" src="<?= htmlspecialchars($_it['foto']) ?>" alt="" loading="lazy">
+          <?php else: ?>
+            <span class="pd-prod__foto pd-prod__foto--vacia" aria-hidden="true"><i class="fas fa-image"></i></span>
+          <?php endif; ?>
+          <div class="pd-prod__txt">
+            <span class="pd-fila__vl"><?= htmlspecialchars($_it['nombre']) ?></span>
+            <span class="pd-fila__lb">$<?= number_format((float)$_it['precio'],0,',','.') ?><?= $_it['color'] !== '' ? ' · ' . htmlspecialchars($_it['color']) : '' ?></span>
+          </div>
+          <span class="pd-prod__cant pd-prod__cant--n" aria-label="<?= (int)$_it['cantidad'] ?> <?= $_it['cantidad'] > 1 ? 'unidades' : 'unidad' ?>"><strong><?= (int)$_it['cantidad'] ?></strong></span>
+        </div>
+        <?php endforeach; else: ?>
+        <?php
+          // Foto del producto (la principal), resuelta igual que en el listado de Productos
+          $_fotoRaw = trim((string)(((new Producto())->obtenerPorId((int)($pedido['producto_id'] ?? 0)) ?: [])['imagen_principal'] ?? ''));
+          $_foto = '';
+          if ($_fotoRaw !== '') {
+            if (preg_match('#^https?://#i', $_fotoRaw) || $_fotoRaw[0] === '/') $_foto = $_fotoRaw;
+            elseif (stripos($_fotoRaw, 'uploads/') !== false || stripos($_fotoRaw, 'public/') !== false) $_foto = BASE_URL . '/' . ltrim($_fotoRaw, '/');
+            else $_foto = BASE_URL . '/public/uploads/productos/' . $_fotoRaw;
+          }
+        ?>
+        <div class="pd-prod">
+          <?php if ($_foto !== ''): ?>
+            <img class="pd-prod__foto" src="<?= htmlspecialchars($_foto) ?>" alt="" loading="lazy"
+                 onerror="this.outerHTML='&lt;span class=&quot;pd-prod__foto pd-prod__foto--vacia&quot;&gt;&lt;i class=&quot;fas fa-image&quot;&gt;&lt;/i&gt;&lt;/span&gt;'">
+          <?php else: ?>
+            <span class="pd-prod__foto pd-prod__foto--vacia" aria-hidden="true"><i class="fas fa-image"></i></span>
+          <?php endif; ?>
+          <div class="pd-prod__txt">
+            <span class="pd-fila__vl"><?= htmlspecialchars($pedido['producto_nombre'] ?? 'Producto') ?></span>
+            <?php if (!empty($pedido['color'])): ?><span class="pd-fila__lb">Color: <span class="js-color-valor"><?= htmlspecialchars($pedido['color']) ?></span></span><?php endif; ?>
+          </div>
+          <span class="pd-prod__cant" aria-label="<?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?>"><strong><?= $cantidadTotal ?></strong><?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?></span>
+        </div>
+        <?php
+          // «Cambiar color»: misma cantidad, otros colores; solo sin orden en Dropi.
+          $coloresProd = (new ProductoColor())->obtenerActivosPorProducto((int)($pedido['producto_id'] ?? 0));
+          $coloresPed  = [];
+          foreach ((new PedidoColor())->obtenerPorPedido((int)($pedido['id'] ?? 0)) as $_c) $coloresPed[$_c['color']] = (int)$_c['cantidad'];
+        ?>
+        <?php if (count($coloresProd) > 1 && empty($pedido['dropi_order_id'])): ?>
+        <details class="mii-colores pd-colores">
+          <summary><i class="fas fa-palette" aria-hidden="true"></i> Cambiar color</summary>
+          <form class="js-colores-form mii-colores__form" data-total="<?= (int)$cantidadTotal ?>">
+            <input type="hidden" name="id" value="<?= (int)$pedido['id'] ?>">
+            <?php foreach ($coloresProd as $_col): ?>
+              <label class="mii-colores__fila">
+                <span><?= htmlspecialchars($_col) ?></span>
+                <input type="number" name="colores[<?= htmlspecialchars($_col) ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
+                       value="<?= (int)($coloresPed[$_col] ?? 0) ?>" class="form-input">
+              </label>
+            <?php endforeach; ?>
+            <small class="mii-colores__ayuda">Las unidades deben sumar <?= (int)$cantidadTotal ?>. El precio no cambia.</small>
+            <button type="submit" class="btn-primary btn-primary--sm">Guardar colores</button>
+            <small class="mii-colores__msg" role="status"></small>
+          </form>
+        </details>
+        <?php endif; ?>
+        <?php endif; ?>
+        <?php if ($_esClub && $descuentoTotal > 0): ?>
+        <div class="pd-fila">
+          <div class="pd-fila__txt pd-fila__txt--linea"><span class="pd-fila__lb">Subtotal</span><span class="pd-fila__vl">$<?= number_format($precioTotal + $descuentoTotal,0,',','.') ?></span></div>
+        </div>
+        <div class="pd-fila">
+          <div class="pd-fila__txt pd-fila__txt--linea"><span class="pd-fila__lb">Regalo del club</span><span class="pd-fila__vl">−$<?= number_format($descuentoTotal,0,',','.') ?></span></div>
+        </div>
+        <?php endif; ?>
+        <div class="pd-fila">
+          <div class="pd-fila__txt pd-fila__txt--linea"><span class="pd-fila__lb">Total cobrado</span><span class="pd-fila__vl">$<?= number_format($precioTotal,0,',','.') ?></span></div>
+        </div>
+      </div>
+    </section>
+    <?php $_seccionProductos = ob_get_clean(); if ($_esClub) echo $_seccionProductos; ?>
 
     <!-- ESTADO: pasos que se guardan al tocar -->
     <section class="pd-sec" aria-labelledby="pdEstado<?= (int)$pedido['id'] ?>">
@@ -193,62 +281,7 @@ $_entrega = [
       </div>
     </section>
 
-    <!-- PRODUCTO -->
-    <section class="pd-sec" aria-labelledby="pdProd<?= (int)$pedido['id'] ?>">
-      <h3 class="pd-sec__titulo" id="pdProd<?= (int)$pedido['id'] ?>">Producto</h3>
-      <div class="pd-card">
-        <?php
-          // Foto del producto (la principal), resuelta igual que en el listado de Productos
-          $_fotoRaw = trim((string)(((new Producto())->obtenerPorId((int)($pedido['producto_id'] ?? 0)) ?: [])['imagen_principal'] ?? ''));
-          $_foto = '';
-          if ($_fotoRaw !== '') {
-            if (preg_match('#^https?://#i', $_fotoRaw) || $_fotoRaw[0] === '/') $_foto = $_fotoRaw;
-            elseif (stripos($_fotoRaw, 'uploads/') !== false || stripos($_fotoRaw, 'public/') !== false) $_foto = BASE_URL . '/' . ltrim($_fotoRaw, '/');
-            else $_foto = BASE_URL . '/public/uploads/productos/' . $_fotoRaw;
-          }
-        ?>
-        <div class="pd-prod">
-          <?php if ($_foto !== ''): ?>
-            <img class="pd-prod__foto" src="<?= htmlspecialchars($_foto) ?>" alt="" loading="lazy"
-                 onerror="this.outerHTML='&lt;span class=&quot;pd-prod__foto pd-prod__foto--vacia&quot;&gt;&lt;i class=&quot;fas fa-image&quot;&gt;&lt;/i&gt;&lt;/span&gt;'">
-          <?php else: ?>
-            <span class="pd-prod__foto pd-prod__foto--vacia" aria-hidden="true"><i class="fas fa-image"></i></span>
-          <?php endif; ?>
-          <div class="pd-prod__txt">
-            <span class="pd-fila__vl"><?= htmlspecialchars($pedido['producto_nombre'] ?? 'Producto') ?></span>
-            <?php if (!empty($pedido['color'])): ?><span class="pd-fila__lb">Color: <span class="js-color-valor"><?= htmlspecialchars($pedido['color']) ?></span></span><?php endif; ?>
-          </div>
-          <span class="pd-prod__cant" aria-label="<?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?>"><strong><?= $cantidadTotal ?></strong><?= $cantidadTotal > 1 ? 'unidades' : 'unidad' ?></span>
-        </div>
-        <?php
-          // «Cambiar color»: misma cantidad, otros colores; solo sin orden en Dropi.
-          $coloresProd = (new ProductoColor())->obtenerActivosPorProducto((int)($pedido['producto_id'] ?? 0));
-          $coloresPed  = [];
-          foreach ((new PedidoColor())->obtenerPorPedido((int)($pedido['id'] ?? 0)) as $_c) $coloresPed[$_c['color']] = (int)$_c['cantidad'];
-        ?>
-        <?php if (count($coloresProd) > 1 && empty($pedido['dropi_order_id'])): ?>
-        <details class="mii-colores pd-colores">
-          <summary><i class="fas fa-palette" aria-hidden="true"></i> Cambiar color</summary>
-          <form class="js-colores-form mii-colores__form" data-total="<?= (int)$cantidadTotal ?>">
-            <input type="hidden" name="id" value="<?= (int)$pedido['id'] ?>">
-            <?php foreach ($coloresProd as $_col): ?>
-              <label class="mii-colores__fila">
-                <span><?= htmlspecialchars($_col) ?></span>
-                <input type="number" name="colores[<?= htmlspecialchars($_col) ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
-                       value="<?= (int)($coloresPed[$_col] ?? 0) ?>" class="form-input">
-              </label>
-            <?php endforeach; ?>
-            <small class="mii-colores__ayuda">Las unidades deben sumar <?= (int)$cantidadTotal ?>. El precio no cambia.</small>
-            <button type="submit" class="btn-primary btn-primary--sm">Guardar colores</button>
-            <small class="mii-colores__msg" role="status"></small>
-          </form>
-        </details>
-        <?php endif; ?>
-        <div class="pd-fila">
-          <div class="pd-fila__txt pd-fila__txt--linea"><span class="pd-fila__lb">Total cobrado</span><span class="pd-fila__vl">$<?= number_format($precioTotal,0,',','.') ?></span></div>
-        </div>
-      </div>
-    </section>
+    <?php if (!$_esClub) echo $_seccionProductos; ?>
 
 
     <!-- ENVÍO EN DROPI: transportadora y oficina elegidas a mano -->
@@ -258,7 +291,12 @@ $_entrega = [
       $_transElegida = trim((string)($pedido['dropi_transportadora'] ?? ''));
       $_ofiElegida = trim((string)($pedido['dropi_oficina'] ?? ''));
     ?>
-    <?php if ($_prodDropi > 0 && empty($pedido['dropi_order_id'])):
+    <?php if ($_varios && empty($pedido['dropi_order_id'])): ?>
+    <div class="pd-card pd-dropi pd-dropi--fijo">
+      <p class="pd-dropi__titulo">Envío en Dropi</p>
+      <p class="envio-dropi__resumen">Trae varios productos: crea la orden a mano en Dropi, por $<?= number_format($precioTotal,0,',','.') ?>. Cuando aparezca allá, el pedido se une solo.</p>
+    </div>
+    <?php elseif ($_prodDropi > 0 && empty($pedido['dropi_order_id'])):
       // Plegado; se abre solo si falta escoger la oficina y el pedido aún no sale.
       $_abrirDropi = $_esOficina && $_ofiElegida === '' && in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true); ?>
     <details class="pd-card pd-dropi"<?= $_abrirDropi ? ' open' : '' ?>>

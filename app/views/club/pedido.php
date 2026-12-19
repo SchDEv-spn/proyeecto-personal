@@ -22,6 +22,7 @@ $mal   = static fn(string $k) => isset($falta[$k]) ? ' aria-invalid="true" aria-
     <form method="post" action="<?= $base ?>/confirmar">
         <button class="oculto" tabindex="-1" aria-hidden="true">Confirmar</button><?php /* el de la tecla Enter: que no sea el «−» */ ?>
         <?php if ($editar): ?><input type="hidden" name="cambiar" value="1"><?php endif; ?>
+        <input type="hidden" name="total" value="<?= $cuentas['total'] ?>"><?php /* lo que dice el botón: si al confirmar ya no es eso, se avisa */ ?>
         <?php foreach ($cuentas['lineas'] as $k => $l): $n = $l['cantidad']; $nom = $l['nombre'] . ($l['color'] !== '' ? ' ' . $l['color'] : '');
             $tope = $n >= ClubTienda::MAX_POR_LINEA || $cuentas['articulos'] >= ClubTienda::MAX_ARTICULOS; ?>
             <div class="linea">

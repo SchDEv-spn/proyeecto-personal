@@ -14,6 +14,7 @@ class AdminPedidosController extends Controller
         $datos['dropi'] = $vistaPedidos ? null : $this->datosDropi();
         $datos['plantillas_wa'] = (new PlantillaWa())->keyedByEstado();
         $datos['hoy'] = $vistaPedidos ? null : $this->datosHoy();
+        $datos['hay_club'] = (new Pedido())->hayDelClub() || (new Club())->encendido(); // para mostrar «Solo del club»
         $datos['pedidos30'] = $vistaPedidos ? [] : $this->datosUltimos30();
 
         $this->view('admin/pedidos/index', $datos);
@@ -770,10 +771,6 @@ class AdminPedidosController extends Controller
      */
     private function sincronizarDropi(int $pedidoId, bool $forzar = false): ?array
     {
-        // Igual que la Conversions API: un pedido de prueba en local jamás
-        // debe convertirse en un envío real a un proveedor.
-        if (es_entorno_local()) return null;
-
         try {
             $pedidoModel = new Pedido();
             $pedido = $pedidoModel->obtenerPorId($pedidoId);
@@ -782,12 +779,24 @@ class AdminPedidosController extends Controller
             // Idempotencia: si ya tiene orden creada, no reintentar solo.
             if (!empty($pedido['dropi_order_id'])) return null;
 
+            // Varios productos (club): enviarlo con uno solo saldría mal. Se avisa para crearla a mano; al aparecer
+            // en Dropi, DropiPedidosSync la une a este pedido por el teléfono.
+            if ($pedido['productos_n'] > 1) {
+                $error = EnvioDropi::PREFIJO_VARIOS . 'Trae ' . $pedido['productos_n'] . ' productos distintos. Cuando la crees, el pedido se une solo.';
+                $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
+                return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
+            }
+
             $productoModel = new Producto();
             $producto = $productoModel->obtenerPorId((int)$pedido['producto_id']);
             $dropiProductId = (int)($producto['dropi_product_id'] ?? 0);
 
             // Este producto no viene de Dropi: no es un error, es un no-op.
             if ($dropiProductId <= 0) return null;
+
+            // Igual que la Conversions API: un pedido de prueba en local jamás
+            // debe convertirse en un envío real a un proveedor.
+            if (es_entorno_local()) return null;
 
             // Reclama el pedido antes de tocar la red: un doble clic en
             // "Confirmar", o el fallback de funciones.js reintentando por un
@@ -867,6 +876,7 @@ class AdminPedidosController extends Controller
     {
         $pedido = $id > 0 ? (new Pedido())->obtenerPorId($id) : null;
         if (!$pedido) return ['error' => 'Pedido no encontrado.'];
+        if ($pedido['productos_n'] > 1) return ['error' => 'Este pedido trae varios productos: crea la orden a mano en Dropi.'];
         $producto = (new Producto())->obtenerPorId((int)$pedido['producto_id']);
         $dropiProductId = (int)($producto['dropi_product_id'] ?? 0);
         if ($dropiProductId <= 0) return ['error' => 'El producto de este pedido no viene de Dropi.'];

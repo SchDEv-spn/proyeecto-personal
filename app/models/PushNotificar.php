@@ -39,12 +39,13 @@ class PushNotificar
         $id = (int)($d['pedido_id'] ?? 0);
         $cant = (int)($d['cantidad'] ?? 1);
         $producto = self::recortar((string)($d['producto'] ?? ''), 60);
+        if (count(array_unique(array_column($d['items'] ?? [], 'producto_id'))) > 1) $cant = 1;   // «Cepillo y 1 producto más» ya lo dice
         $lugar = self::recortar(trim((string)($d['nombre'] ?? '')) . ((($d['municipio'] ?? '') !== '') ? ' · ' . $d['municipio'] : ''), 80);
         $base = BASE_URL . '/AdminPedidos/index?vista=pedidos&rango=semana&pedido=' . $id;
         return [
             'tipo'   => 'pedido',
             'id'     => $id,
-            'titulo' => 'Nuevo pedido · ' . self::dinero((float)($d['precio_total'] ?? 0)),
+            'titulo' => (!empty($d['club']) ? 'Pedido del Club · ' : 'Nuevo pedido · ') . self::dinero((float)($d['precio_total'] ?? 0)),
             'cuerpo' => $lugar . "\n" . $producto . ($cant > 1 ? ' ×' . $cant : ''),
             'icono'  => self::fotoUrl((string)($d['imagen'] ?? '')),
             'url'    => $base,

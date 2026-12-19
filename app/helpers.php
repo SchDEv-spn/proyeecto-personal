@@ -366,10 +366,48 @@ function dropi_badge_html(int $pedidoId, $orderId, ?string $error): string
             . '<small class="dropi-badge__hint">' . $h($dato) . '</small>'
             . $boton('Enviar a Dropi', $autorizado ? 1 : 0, '');
     }
+    if (str_starts_with($error, EnvioDropi::PREFIJO_VARIOS)) {
+        return '<small class="dropi-badge--retenido"><i class="fas fa-hand"></i> Créala a mano en Dropi</small>'
+            . '<small class="dropi-badge__hint">' . $h(substr($error, strlen(EnvioDropi::PREFIJO_VARIOS))) . '</small>';
+    }
     if (str_starts_with($error, EnvioDropi::PREFIJO_DUDA)) {
         return '<small class="dropi-badge--error" title="' . $h($error) . '"><i class="fas fa-circle-question"></i> Dropi: revisar</small>'
             . $boton('Revisar y reintentar', 1, '');
     }
     return '<small class="dropi-badge--error" title="' . $h($error) . '"><i class="fas fa-triangle-exclamation"></i> Dropi: ' . $h(mb_strimwidth($error, 0, 70, '…')) . '</small>'
         . $boton('Reintentar', 0, '');
+}
+
+/** La etiqueta dorada «Club» de los pedidos hechos en la tienda del Club de clientes ('' en los demás). */
+function pedido_club_html(array $pedido): string
+{
+    return ($pedido['canal'] ?? '') === 'club' ? '<span class="club-tag"><i class="fas fa-gift" aria-hidden="true"></i>Club</span>' : '';
+}
+
+/**
+ * Parte "Nombre y apellido" en las dos columnas de `pedidos`.
+ *
+ *   2 palabras  → 1 nombre + 1 apellido
+ *   3 palabras  → 1 nombre + 2 apellidos
+ *   4 o más     → 2 nombres + el resto de apellidos
+ *
+ * Con 3 palabras es imposible saber si es "Juan Carlos Pérez" o "Juan Pérez
+ * Gómez": da igual, porque nombre + ' ' + apellidos devuelve siempre lo que
+ * escribió la persona y nada se pierde. Lo que sí importa es que {nombre}
+ * en las plantillas de WhatsApp sea el primer nombre, nunca un apellido.
+ * Mismo criterio que partirNombre() en public/js/order-submit.js.
+ *
+ * @return array{0: string, 1: string} [nombre, apellidos]
+ */
+function partir_nombre_completo(string $completo): array
+{
+    $partes = preg_split('/\s+/u', trim($completo), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $n = count($partes);
+    if ($n <= 1) return [$partes[0] ?? '', ''];
+
+    $corte = ($n >= 4) ? 2 : 1;
+    return [
+        implode(' ', array_slice($partes, 0, $corte)),
+        implode(' ', array_slice($partes, $corte)),
+    ];
 }

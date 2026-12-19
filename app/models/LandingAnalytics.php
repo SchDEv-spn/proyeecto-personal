@@ -511,11 +511,14 @@ class LandingAnalytics extends Model
      *
      * `pedidos` no tiene columna de entorno, así que esto solo se compara en
      * la vista de producción; en local mezclaría pedidos de prueba con reales.
+     *
+     * Los del Club de clientes no cuentan: no pasan por la landing.
      */
     public function pedidosDelPeriodo(array $f): int
     {
+        new Pedido(); // asegura la columna canal
         $sql    = 'SELECT COUNT(*) AS n FROM pedidos p
-                    WHERE p.created_at >= ? AND p.created_at < ?';
+                    WHERE p.created_at >= ? AND p.created_at < ? AND p.canal IS NULL';
         $params = [$f['desde'], $f['hasta']];
 
         if (!empty($f['producto_id'])) {
@@ -534,10 +537,11 @@ class LandingAnalytics extends Model
      */
     public function ingresosDelPeriodo(array $f): array
     {
+        new Pedido(); // asegura la columna canal
         $sql    = 'SELECT COALESCE(SUM(precio_total), 0)  AS ingresos,
                           COALESCE(SUM(utilidad_total), 0) AS utilidad
                      FROM pedidos p
-                    WHERE p.created_at >= ? AND p.created_at < ?';
+                    WHERE p.created_at >= ? AND p.created_at < ? AND p.canal IS NULL';
         $params = [$f['desde'], $f['hasta']];
 
         if (!empty($f['producto_id'])) {

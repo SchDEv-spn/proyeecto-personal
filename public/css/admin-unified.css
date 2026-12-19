@@ -3050,6 +3050,12 @@ body div.dt-container .dt-paging .dt-paging-button.disabled:hover { background: 
 .ped-av { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-3); color: var(--green-dark); font-size: var(--text-sm); font-weight: 700; }
 .ped-av::before { content: attr(data-ini); }
 .ped-producto { display: block; line-height: 1.35; }
+/* Pedidos del Club de clientes: su etiqueta y su filtro */
+.club-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-full); background: var(--sun-bg); color: var(--sun-tx); font: 700 12px/1.5 var(--font); white-space: nowrap; vertical-align: middle; }
+.club-tag i { font-size: 10px; }
+.ped-cli .club-tag { margin-left: 8px; }
+.ped-solo-club i { color: var(--sun-tx); }
+.ped-solo-club[aria-pressed="true"] { background: var(--sun-bg); border-color: var(--sun-tx); color: var(--sun-tx); }
 
 /* El selector es la propia etiqueta de estado */
 .ped-estado { gap: 6px; }
@@ -7495,6 +7501,7 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   font-size: 12px; font-weight: 700;
 }
 .pd-prod__cant strong { font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+.pd-prod__cant--n { min-width: 44px; }
 
 /* Ventas reales en el celular: mismo lenguaje que Pedidos y Productos.
    Período = 8 pestañas iguales (7 rangos + Fechas) en 4×2; canal = 3 pestañas iguales en un riel. */

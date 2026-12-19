@@ -157,7 +157,7 @@ class LandingController extends Controller
         $unSoloCampo    = array_key_exists('nombre_completo', $_POST);
         $nombreCompleto = trim((string)($_POST['nombre_completo'] ?? ''));
         if ($unSoloCampo) {
-            [$nombre, $apellidos] = $this->partirNombreCompleto($nombreCompleto);
+            [$nombre, $apellidos] = partir_nombre_completo($nombreCompleto);
         } else {
             $nombre    = trim($_POST['nombre']    ?? '');
             $apellidos = trim($_POST['apellidos'] ?? '');
@@ -460,7 +460,7 @@ class LandingController extends Controller
         }
 
         // Notificación Telegram
-        $this->notificarTelegram([
+        AvisoPedido::telegram([
             'pedido_id'   => $pedidoId,
             'nombre'      => $nombre . ' ' . $apellidos,
             'telefono'    => $telefono,
@@ -552,34 +552,6 @@ class LandingController extends Controller
             : BASE_URL . '/Landing/index?producto_id=' . $productoId;
         header("Location: " . $destino . "#form-pedido");
         exit;
-    }
-
-    /**
-     * Parte "Nombre y apellido" en las dos columnas de `pedidos`.
-     *
-     *   2 palabras  → 1 nombre + 1 apellido
-     *   3 palabras  → 1 nombre + 2 apellidos
-     *   4 o más     → 2 nombres + el resto de apellidos
-     *
-     * Con 3 palabras es imposible saber si es "Juan Carlos Pérez" o "Juan Pérez
-     * Gómez": da igual, porque nombre + ' ' + apellidos devuelve siempre lo que
-     * escribió la persona y nada se pierde. Lo que sí importa es que {nombre}
-     * en las plantillas de WhatsApp sea el primer nombre, nunca un apellido.
-     * Mismo criterio que partirNombre() en public/js/order-submit.js.
-     *
-     * @return array{0: string, 1: string} [nombre, apellidos]
-     */
-    private function partirNombreCompleto(string $completo): array
-    {
-        $partes = preg_split('/\s+/u', trim($completo), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $n = count($partes);
-        if ($n <= 1) return [$partes[0] ?? '', ''];
-
-        $corte = ($n >= 4) ? 2 : 1;
-        return [
-            implode(' ', array_slice($partes, 0, $corte)),
-            implode(' ', array_slice($partes, $corte)),
-        ];
     }
 
     /**
@@ -818,120 +790,6 @@ class LandingController extends Controller
             }
         } catch (Throwable $e) {
             error_log('[TikTok CAPI] Excepción: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Aviso para Telegram si este teléfono ya tuvo una devolución que fue culpa del cliente
-     * (ver DropiOrden::riesgoPorTelefonos), o '' si no hay nada que avisar. Si el flete de
-     * regreso lo paga el dueño, enterarse al llegar el pedido —y no cuando ya se despachó—
-     * es lo que permite confirmarlo antes. Nunca debe romper ni retrasar el pedido: no crea
-     * tablas, y cualquier error se registra y se ignora.
-     *
-     * Telegram usa Markdown: de lo que viene de los datos se quitan los signos que lo rompen.
-     */
-    private function alertaRiesgoCliente(string $telefono): string
-    {
-        try {
-            $riesgo = (new DropiOrden(false))->riesgoPorTelefonos([$telefono])[DropiOrden::sufijo($telefono)] ?? null;
-            if (!$riesgo) return '';
-
-            $detalle = str_replace(['*', '_', '`', '[', ']'], '', DropiOrden::riesgoEtiqueta($riesgo));
-            return "⚠️ *Cliente con devolución anterior:* {$detalle}. Confírmalo por WhatsApp antes de despachar.";
-        } catch (\Throwable $e) {
-            error_log('[Telegram] riesgo del cliente: ' . $e->getMessage());
-            return '';
-        }
-    }
-
-    /**
-     * Texto del aviso de Telegram de un pedido nuevo (Markdown), con la alerta del cliente con
-     * devolución anterior bajo el título si la hay. Aparte de notificarTelegram() para poder
-     * probarlo sin enviar nada.
-     */
-    private function textoTelegram(array $d): string
-    {
-        $entrega = $d['tipo_entrega'] === 'domicilio'
-            ? "Domicilio: " . ($d['direccion'] ?: '—')
-            : "Recoge en oficina";
-
-        $precio = '$' . number_format((float)$d['precio_total'], 0, ',', '.');
-
-        $lineas = [
-            "🛒 *Nuevo Pedido #" . $d['pedido_id'] . "*",
-            "",
-            "👤 " . $d['nombre'],
-            "📱 " . $d['telefono'],
-            "📍 " . $d['municipio'] . ", " . $d['departamento'],
-            "",
-            "🛍️ " . $d['producto'],
-            "🎨 " . ($d['color'] ?: "Sin color"),
-            "📦 Unidades: " . $d['cantidad'],
-            "💰 Total: " . $precio,
-            "",
-            "🚚 " . $entrega,
-        ];
-        if (!empty($d['nota_entrega'])) {
-            $lineas[] = "📝 Nota: " . $d['nota_entrega'];
-        }
-
-        // Bajo el título, para que se vea antes que nada: así se confirma por WhatsApp antes de despachar.
-        $alerta = $this->alertaRiesgoCliente((string)$d['telefono']);
-        if ($alerta !== '') array_splice($lineas, 2, 0, [$alerta, ""]);
-
-        $texto = implode("\n", $lineas);
-
-        return $texto;
-    }
-
-    private function notificarTelegram(array $d): void
-    {
-        $settings = new AppSettings();
-        $token  = trim((string)$settings->get('telegram_bot_token', '')) ?: trim((string)getenv('TELEGRAM_BOT_TOKEN'));
-        $chatId = trim((string)$settings->get('telegram_chat_id',  '')) ?: trim((string)getenv('TELEGRAM_CHAT_ID'));
-
-        if (!$token || !$chatId) {
-            error_log('[Telegram] Token o chat_id no configurados (panel ni .env)');
-            return;
-        }
-
-        $texto = $this->textoTelegram($d);
-
-        $url  = "https://api.telegram.org/bot{$token}/sendMessage";
-        $body = json_encode(['chat_id' => $chatId, 'text' => $texto, 'parse_mode' => 'Markdown']);
-
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => $body,
-                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-                CURLOPT_RETURNTRANSFER => true,
-                /* La notificacion sale antes de responderle al comprador, asi
-                   que su espera es este timeout. 5s es demasiado para algo que
-                   no afecta al pedido: si Telegram no contesta en 2s, el aviso
-                   se pierde y queda en el log, pero la compra no se frena. */
-                CURLOPT_TIMEOUT        => 2,
-                CURLOPT_CONNECTTIMEOUT => 2,
-                /* Verificar el certificado: no hay razon para hablar con la API
-                   de Telegram sin comprobar con quien se esta hablando. */
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
-            ]);
-            $resp = curl_exec($ch);
-            $err  = curl_error($ch);
-            curl_close($ch);
-
-            if ($err) {
-                error_log('[Telegram] cURL error: ' . $err);
-            } else {
-                $decoded = json_decode($resp, true);
-                if (empty($decoded['ok'])) {
-                    error_log('[Telegram] API error: ' . $resp);
-                }
-            }
-        } else {
-            error_log('[Telegram] cURL no disponible en este servidor');
         }
     }
 

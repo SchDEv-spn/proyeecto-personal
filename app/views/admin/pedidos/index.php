@@ -159,6 +159,9 @@
                             </details>
 
                             <!-- Filtro: Estado -->
+                            <?php if ($hay_club): ?>
+                            <button type="button" class="dtf-btn ped-solo-club" id="soloClub" aria-pressed="false"><i class="fas fa-gift" aria-hidden="true"></i> Solo del club</button>
+                            <?php endif; ?>
                             <details class="dtf-wrap" id="estadoWrap">
                                 <summary class="dtf-btn">
                                     <i class="fas fa-tag"></i>
@@ -424,6 +427,8 @@
         if (buscar) buscar.value = '';
         document.querySelectorAll('#stateFilterContent .state-chip').forEach(function (c) { c.classList.toggle('is-active', c.dataset.estado === ''); });
         document.getElementById('estadoWrap').classList.remove('dtf-wrap--active');
+        var club = document.getElementById('soloClub');
+        if (club) club.setAttribute('aria-pressed', 'false');
 
         // Filtro de fecha: etiqueta, opción marcada, fechas y enlace del CSV
         var fecha = document.getElementById('fechaWrap');
@@ -487,6 +492,11 @@
             return;
         }
         cambiarRango('personalizado', desde, hasta);
+    }
+
+    function soloClubActivo() {
+        var b = document.getElementById('soloClub');
+        return !!b && b.getAttribute('aria-pressed') === 'true';
     }
 
     function actualizarLabelEstado() {
@@ -593,6 +603,13 @@
                 return txt === estado;
             });
 
+            // «Solo del club»
+            DataTable.ext.search.push(function (settings, data, dataIndex) {
+                if (settings.nTable.id !== 'tablaPedidos' || !soloClubActivo()) return true;
+                var fila = settings.aoData[dataIndex];
+                return !!(fila && fila.nTr) && fila.nTr.dataset.canal === 'club';
+            });
+
             // Filtro por rango de fecha usando data-created-ts del <tr>
             DataTable.ext.search.push(function (settings, data, dataIndex) {
                 if (settings.nTable.id !== 'tablaPedidos') return true;
@@ -621,6 +638,7 @@
         var cuenta = { '': 0 };
         if (window.__dtTable) {
             window.__dtTable.rows().nodes().toArray().forEach(function (tr) {
+                if (soloClubActivo() && tr.getAttribute('data-canal') !== 'club') return;
                 var e = tr.getAttribute('data-estado') || '';
                 cuenta[''] += 1;
                 cuenta[e] = (cuenta[e] || 0) + 1;
@@ -640,6 +658,16 @@
             pintarChipsMovil();
         });
     });
+    (function () {
+        var b = document.getElementById('soloClub');
+        if (!b) return;
+        b.addEventListener('click', function () {
+            b.setAttribute('aria-pressed', soloClubActivo() ? 'false' : 'true');
+            if (window.__dtTable) window.__dtTable.draw();
+            actualizarLabelEstado();
+            pintarChipsMovil();
+        });
+    })();
     window.addEventListener('range:change', function () { setTimeout(pintarChipsMovil, 0); });
     pintarChipsMovil();
     // ?estado=nuevo en la dirección (desde «Pedidos nuevos» de Inicio): abrir ya filtrado

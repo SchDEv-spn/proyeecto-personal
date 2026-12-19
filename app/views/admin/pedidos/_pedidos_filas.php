@@ -47,6 +47,7 @@ $_tzBogota = new DateTimeZone('America/Bogota');
 ?>
     <tr data-pedido-id="<?= htmlspecialchars($p['id'] ?? '') ?>"
         data-estado="<?= htmlspecialchars($estadoActual) ?>"
+        data-canal="<?= htmlspecialchars($p['canal'] ?? '') ?>"
         data-ts="<?= htmlspecialchars($p['updated_at'] ?? ($p['created_at'] ?? '')) ?>"
         data-created-ts="<?= $tsCreado ?>">
 
@@ -58,16 +59,17 @@ $_tzBogota = new DateTimeZone('America/Bogota');
             <div class="ped-cli">
                 <span class="ped-av" data-ini="<?= htmlspecialchars($iniciales !== '' ? $iniciales : '?') ?>" aria-hidden="true"></span>
                 <span class="ped-cli__texto">
-                    <strong><?= htmlspecialchars($nombreCompleto) ?></strong>
+                    <strong><?= htmlspecialchars($nombreCompleto) ?><?= pedido_club_html($p) ?></strong>
                     <small class="dt-cell-sub"><?= htmlspecialchars($p['municipio'] ?? '') ?><?= !empty($p['departamento']) ? ', ' . htmlspecialchars($p['departamento']) : '' ?></small>
                     <?= riesgo_cliente_chip(($riesgos ?? [])[DropiOrden::sufijo((string)$telRaw)] ?? null) ?>
                 </span>
             </div>
         </td>
 
-        <td>
-            <span class="ped-producto"><?= htmlspecialchars($p['producto_nombre'] ?? '') ?></span>
-            <small class="dt-cell-sub"><?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?><?= !empty($p['color']) ? ' · ' . htmlspecialchars($p['color']) : '' ?></small>
+        <!-- data-search: con varios productos se encuentra por cualquiera, aunque solo se lea el primero -->
+        <td data-search="<?= htmlspecialchars(($p['productos_todos'] ?: $p['producto_nombre']) . ' ' . $p['color']) ?>">
+            <span class="ped-producto"><?= htmlspecialchars($p['producto_principal'] ?? '') ?></span>
+            <small class="dt-cell-sub"><?= trim(Pedido::nombreProductos('', $p['productos_n'])) ?><?= $p['productos_n'] > 1 ? ' · ' : '' ?><?= $cantidadTotal ?> <?= $cantidadTotal > 1 ? 'uds' : 'ud' ?><?= !empty($p['color']) ? ' · ' . htmlspecialchars($p['color']) : '' ?></small>
         </td>
 
         <!-- data-search: sin él, buscar «confirmado» encontraría todas las filas (las opciones van en la celda) -->

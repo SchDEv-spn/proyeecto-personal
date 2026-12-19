@@ -40,6 +40,9 @@ class EnvioDropi
 
     private DropiMcpCliente $mcp;
 
+    /** Con esto empieza el aviso de un pedido con varios productos (club): todavía no se envía solo. */
+    public const PREFIJO_VARIOS = 'VARIOS: ';
+
     public static function conectado(): bool
     {
         return (new DropiMcpAuth())->conectado();

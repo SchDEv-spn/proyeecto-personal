@@ -12,8 +12,8 @@
  */
 class Club extends Model
 {
-    /** La tienda ya se puede ver, pero todavía no crea pedidos (fase 5): mientras sea false el club no se puede encender. */
-    public const TIENDA_LISTA = false;
+    /** La tienda ya crea pedidos: el dueño puede encender el club. En false, no se puede encender. */
+    public const TIENDA_LISTA = true;
 
     private const REGLAS = [
         // clave => [valor por defecto, mínimo, máximo]

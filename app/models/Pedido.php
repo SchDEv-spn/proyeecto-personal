@@ -31,6 +31,9 @@ class Pedido extends Model
             'dropi_oficina'           => 'VARCHAR(150) NULL',
             // Último estado que dijo Dropi de su orden (ver DropiPedidosSync).
             'dropi_estado'            => 'VARCHAR(20) NULL',
+            // 'club' = hecho en la tienda del Club de clientes, con qué enlace. NULL = la landing.
+            'canal'                   => 'VARCHAR(20) NULL',
+            'club_acceso_id'          => 'INT NULL',
         ];
         foreach ($cols as $col => $def) {
             try {
@@ -39,6 +42,75 @@ class Pedido extends Model
                 // 42S21 / 1060 = Duplicate column name → ya existe, nada que hacer.
             }
         }
+
+        // Las líneas de un pedido con varios productos (club). Los de la landing no tienen: les basta producto_id.
+        $this->db->exec("
+            CREATE TABLE IF NOT EXISTS pedido_items (
+                id               INT AUTO_INCREMENT PRIMARY KEY,
+                pedido_id        INT NOT NULL,
+                producto_id      INT NOT NULL,
+                nombre           VARCHAR(255) NOT NULL,
+                color            VARCHAR(50) NOT NULL DEFAULT '',
+                cantidad         INT NOT NULL,
+                precio           DECIMAL(12,2) NOT NULL,
+                precio_proveedor DECIMAL(12,2) NOT NULL DEFAULT 0,
+                foto             VARCHAR(255) NOT NULL DEFAULT '',
+                KEY idx_pedido (pedido_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+        ");
+    }
+
+    /** Trabaja sobre la conexión de otro modelo, para que el pedido entre en su misma transacción. */
+    public function conConexion(PDO $db): self
+    {
+        $this->db = $db;
+        return $this;
+    }
+
+    /* ─────────────────────────────  Pedidos con varios productos  ───────────────────────────── */
+
+    /** @param array $items  [['producto' => id, 'nombre', 'color', 'cantidad', 'precio', 'precio_proveedor', 'foto'], …] */
+    public function guardarItems(int $pedidoId, array $items): void
+    {
+        $ins = $this->db->prepare('INSERT INTO pedido_items (pedido_id, producto_id, nombre, color, cantidad, precio, precio_proveedor, foto) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        foreach ($items as $i) {
+            $foto = (string)$i['foto'];
+            $ins->execute([$pedidoId, $i['producto'], mb_substr($i['nombre'], 0, 255), mb_substr($i['color'], 0, 50), $i['cantidad'], $i['precio'], $i['precio_proveedor'], mb_strlen($foto) <= 255 ? $foto : '']);
+        }
+    }
+
+    public function items(int $pedidoId): array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM pedido_items WHERE pedido_id = ? ORDER BY id');
+        $stmt->execute([$pedidoId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** «Cepillo y 1 producto más»: cómo se nombra en una línea lo que trae un pedido. */
+    public static function nombreProductos(string $principal, int $productos): string
+    {
+        if ($productos < 2) return $principal;
+        return $principal . ' y ' . ($productos - 1) . ($productos === 2 ? ' producto más' : ' productos más');
+    }
+
+    /** Columnas del producto en los listados (p = pedidos, pr = productos). Las completa conProductos(). */
+    private const PRODUCTO_SQL = "pr.nombre AS producto_principal,
+                    pr.costo_envio AS producto_costo_envio,
+                    (SELECT COUNT(DISTINCT i.producto_id) FROM pedido_items i WHERE i.pedido_id = p.id) AS productos_n,
+                    (SELECT GROUP_CONCAT(DISTINCT i.nombre SEPARATOR ', ') FROM pedido_items i WHERE i.pedido_id = p.id) AS productos_todos";
+
+    /** Agrega producto_nombre, que es lo que usan los mensajes, el CSV y el detalle. */
+    private static function conProductos(array $p): array
+    {
+        $p['productos_n'] = max(1, (int)$p['productos_n']);
+        $p['producto_nombre'] = self::nombreProductos((string)$p['producto_principal'], $p['productos_n']);
+        return $p;
+    }
+
+    /** ¿Ha entrado algún pedido del club? (para mostrar su filtro) */
+    public function hayDelClub(): bool
+    {
+        return (bool)$this->db->query("SELECT 1 FROM pedidos WHERE canal = 'club' LIMIT 1")->fetchColumn();
     }
 
     public function crearConId(array $data): int
@@ -111,11 +183,11 @@ class Pedido extends Model
         $sql = "INSERT INTO pedidos
             (nombre, apellidos, telefono, color, cantidad_total, departamento, municipio, tipo_entrega, direccion, nota_entrega,
              producto_id, precio_venta, precio_proveedor, utilidad, descuento_total, precio_total, utilidad_total, estado,
-             fbclid, fbp, fbc)
+             fbclid, fbp, fbc, canal, club_acceso_id)
             VALUES
             (:nombre, :apellidos, :telefono, :color, :cantidad_total, :departamento, :municipio, :tipo_entrega, :direccion, :nota_entrega,
              :producto_id, :precio_venta, :precio_proveedor, :utilidad, :descuento_total, :precio_total, :utilidad_total, :estado,
-             :fbclid, :fbp, :fbc)";
+             :fbclid, :fbp, :fbc, :canal, :club_acceso_id)";
 
         $stmt = $this->db->prepare($sql);
 
@@ -141,6 +213,8 @@ class Pedido extends Model
             ':fbclid'           => $fbclid !== '' ? $fbclid : null,
             ':fbp'              => $fbp    !== '' ? $fbp    : null,
             ':fbc'              => $fbc    !== '' ? $fbc    : null,
+            ':canal'            => $data['canal'] ?? null,
+            ':club_acceso_id'   => $data['club_acceso_id'] ?? null,
         ]);
 
         if (!$ok) return 0;
@@ -156,8 +230,7 @@ class Pedido extends Model
     {
         $sql = "SELECT
                     p.*,
-                    pr.nombre AS producto_nombre,
-                    pr.costo_envio AS producto_costo_envio
+                    " . self::PRODUCTO_SQL . "
                 FROM pedidos p
                 INNER JOIN productos pr ON p.producto_id = pr.id
                 ORDER BY p.created_at DESC
@@ -165,15 +238,14 @@ class Pedido extends Model
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':limite', (int)$limit, PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map([self::class, 'conProductos'], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public function obtenerPorRango(string $inicio, string $fin, int $limit = 300): array
     {
         $sql = "SELECT
                 p.*,
-                pr.nombre AS producto_nombre,
-                pr.costo_envio AS producto_costo_envio
+                    " . self::PRODUCTO_SQL . "
             FROM pedidos p
             INNER JOIN productos pr ON p.producto_id = pr.id
             WHERE p.created_at >= :inicio
@@ -187,7 +259,7 @@ class Pedido extends Model
         $stmt->bindValue(':limite', (int)$limit, PDO::PARAM_INT);
         $stmt->execute();
 
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map([self::class, 'conProductos'], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
 
@@ -195,8 +267,7 @@ class Pedido extends Model
     {
         $sql = "SELECT
                     p.*,
-                    pr.nombre AS producto_nombre,
-                    pr.costo_envio AS producto_costo_envio
+                    " . self::PRODUCTO_SQL . "
                 FROM pedidos p
                 INNER JOIN productos pr ON p.producto_id = pr.id
                 WHERE p.id = :id
@@ -205,7 +276,7 @@ class Pedido extends Model
         $stmt->execute([':id' => (int)$id]);
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $row ?: null;
+        return $row ? self::conProductos($row) : null;
     }
 
     /**
@@ -216,14 +287,17 @@ class Pedido extends Model
     {
         $stmt = $this->db->prepare("SELECT p.id, p.nombre, p.apellidos, p.municipio, p.cantidad_total, p.precio_total, p.estado,
                    TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS hace_seg,
-                   pr.nombre AS producto
+                   pr.nombre AS producto, (SELECT COUNT(DISTINCT i.producto_id) FROM pedido_items i WHERE i.pedido_id = p.id) AS productos_n
             FROM pedidos p
             LEFT JOIN productos pr ON pr.id = p.producto_id
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT :limite");
         $stmt->bindValue(":limite", max(1, min(50, $limite)), PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(static function (array $p): array {
+            $p['producto'] = self::nombreProductos((string)$p['producto'], (int)$p['productos_n']);
+            return $p;
+        }, $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /** Cuántos pedidos llegaron en los últimos 30 días (tarjeta de Productos en el celular). */
@@ -297,6 +371,7 @@ class Pedido extends Model
         $p = $this->obtenerPorId($pedidoId);
         if (!$p) return ['ok' => false, 'error' => 'El pedido no existe.'];
         if (!empty($p['dropi_order_id'])) return ['ok' => false, 'error' => 'Este pedido ya tiene orden en Dropi: cámbialo allá.'];
+        if ($p['productos_n'] > 1) return ['ok' => false, 'error' => 'Este pedido trae varios productos: el color no se cambia desde aquí.'];
 
         $items = array_filter(array_map('intval', $items), fn($q) => $q > 0);
         $total = array_sum($items);
@@ -310,6 +385,13 @@ class Pedido extends Model
         $this->db->beginTransaction();
         try {
             $this->syncColoresPedido($pedidoId, $items);
+            // Si es del club, sus líneas también: mismo producto y precio, otros colores.
+            if ($linea = $this->items($pedidoId)[0] ?? null) {
+                $this->db->prepare('DELETE FROM pedido_items WHERE pedido_id = ?')->execute([$pedidoId]);
+                $lineas = [];
+                foreach ($items as $c => $q) $lineas[] = ['producto' => $linea['producto_id'], 'color' => (string)$c, 'cantidad' => $q] + $linea;
+                $this->guardarItems($pedidoId, $lineas);
+            }
             $this->db->prepare('UPDATE pedidos SET color = :c WHERE id = :id')->execute([':c' => $resumen, ':id' => $pedidoId]);
             $this->db->commit();
         } catch (\Throwable $e) {

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * La tienda pública del Club de clientes: /club/<token>[/producto/<id>|/pedido|/agregar|/cantidad|/confirmar].
+ * La tienda pública del Club de clientes: /club/<token>[/producto/<id>|/pedido|/agregar|/cantidad|/confirmar|/recibido].
  * El enlace personal es la llave. /club/vista es la misma tienda para el dueño, con su sesión del panel.
  *
  * No hay token CSRF a propósito: el enlace ya es un secreto que otro sitio no conoce, y la sesión se pierde en algunos
@@ -13,6 +13,7 @@ class ClubController extends Controller
     private ClubTienda $tienda;
     private array $acceso;
     private string $base;
+    private string $token;
 
     public function index()
     {
@@ -37,6 +38,7 @@ class ClubController extends Controller
         if (!$acceso) $this->cerrado();
         $this->acceso = $acceso;
         $this->base   = BASE_URL . '/club/' . $token;
+        $this->token  = $token;
 
         $post = $_SERVER['REQUEST_METHOD'] === 'POST';
         if (in_array($accion, ['agregar', 'cantidad', 'confirmar'], true)) {
@@ -52,6 +54,7 @@ class ClubController extends Controller
 
         if ($accion === 'producto') $this->producto((int)$dato);
         elseif ($accion === 'pedido') $this->pedido();
+        elseif ($accion === 'recibido') $this->recibido();
         elseif ($accion === '') $this->pintar('tienda', ['productos' => $this->tienda->productos()]);
         else $this->ir('');
     }
@@ -70,6 +73,20 @@ class ClubController extends Controller
     {
         $incompleta = ClubTienda::faltaEntrega($this->acceso['entrega']) !== [];
         $this->pintar('pedido', ['falta' => $falta, 'aviso' => $aviso, 'editar' => $incompleta || !empty($_REQUEST['cambiar']) || $falta]);
+    }
+
+    /** «¡Listo!»: el último pedido. Se llega redirigido, así que recargar no pide otra vez. */
+    private function recibido(): void
+    {
+        if ($this->acceso['vista']) {   // un ejemplo con lo que el dueño tenga en el carrito
+            $c = $this->tienda->cuentas($this->acceso);
+            if (!$c['lineas']) $this->ir('');
+            $p = ['id' => 1503, 'nombre' => 'Laura', 'items' => $c['lineas'], 'descuento_total' => $c['descuento'], 'precio_total' => $c['total']] + $this->acceso['entrega'];
+        } else {
+            $p = $this->tienda->ultimoPedido($this->acceso['id']);
+            if (!$p) $this->ir('');
+        }
+        $this->pintar('recibido', ['p' => $p, 'whatsapp' => $this->tienda->whatsapp()]);
     }
 
     private function pintar(string $vista, array $datos): void
@@ -112,17 +129,48 @@ class ClubController extends Controller
     private function confirmar(): void
     {
         $this->recordarEntrega();
-        if (!$this->tienda->cuentas($this->acceso)['lineas']) $this->ir('/pedido');
+        // Vacío: o no hay nada que pedir, o es el segundo toque de un pedido que ya entró.
+        if (!$this->tienda->cuentas($this->acceso)['lineas']) $this->ir(!$this->acceso['vista'] && $this->tienda->ultimoPedido($this->acceso['id']) ? '/recibido' : '/pedido');
         $falta = ClubTienda::faltaEntrega($this->acceso['entrega']);
         if ($falta) {
             $this->pedido($falta);
             return;
         }
-        // Fase 5: aquí se crea el pedido. Mientras tanto el club no se puede encender (Club::TIENDA_LISTA), solo se llega desde la vista previa.
-        unset($_POST['cambiar'], $_REQUEST['cambiar']);
-        $this->pedido([], $this->acceso['vista']
-            ? 'Esto es la vista previa: aquí el cliente haría su pedido. No se pidió nada.'
-            : 'Todavía no estamos recibiendo pedidos por aquí. Escríbenos por WhatsApp.');
+        if ($this->acceso['vista']) $this->ir('/recibido');
+        try {
+            $r = $this->tienda->pedir($this->acceso['id'], (int)($_POST['total'] ?? -1));
+        } catch (\Throwable $e) {
+            $paraElCliente = $e instanceof InvalidArgumentException;
+            if (!$paraElCliente) error_log('[Club] no se pudo guardar el pedido: ' . $e->getMessage());
+            // Se vuelve a leer todo: puede haber vencido el regalo o cambiado un precio.
+            $acceso = $this->tienda->acceso($this->token);
+            if (!$acceso) $this->cerrado();
+            $this->acceso = $acceso;
+            unset($_POST['cambiar'], $_REQUEST['cambiar']);
+            $this->pedido([], $paraElCliente ? $e->getMessage() : 'No pudimos registrar tu pedido en este momento. Inténtalo de nuevo en un minuto o escríbenos por WhatsApp.');
+            return;
+        }
+        if ($r['nuevo']) $this->avisar();
+        $this->ir('/recibido');
+    }
+
+    /** El pedido ya está guardado: le avisa al dueño por Telegram y al celular. Si falla, solo queda en el log. */
+    private function avisar(): void
+    {
+        try {
+            $p = $this->tienda->ultimoPedido($this->acceso['id']);
+            if (!$p) return;
+            $d = [
+                'pedido_id' => (int)$p['id'], 'club' => true, 'nombre' => trim($p['nombre'] . ' ' . $p['apellidos']), 'telefono' => $p['telefono'],
+                'municipio' => $p['municipio'], 'departamento' => $p['departamento'], 'tipo_entrega' => $p['tipo_entrega'], 'direccion' => $p['direccion'],
+                'producto' => $p['producto_nombre'], 'cantidad' => (int)$p['cantidad_total'], 'precio_total' => (float)$p['precio_total'],
+                'descuento' => (float)$p['descuento_total'], 'items' => $p['items'], 'imagen' => $p['items'][0]['foto'] ?? '',
+            ];
+            PushNotificar::pedidoNuevo($d);
+            AvisoPedido::telegram($d);
+        } catch (\Throwable $e) {
+            error_log('[Club] aviso del pedido: ' . $e->getMessage());
+        }
     }
 
     private function recordarEntrega(): void
