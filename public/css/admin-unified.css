@@ -7195,6 +7195,30 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 }
 #pedidoModal .modal-close::before { inset: 0; }
 #pedidoModal .modal-close:hover { background: var(--coral-bg); color: var(--coral-tx); }
+.pd-barra__asa, .pd-barra__txt { display: none; }
+/* Celular: como las hojas «Más» y de avisos. La X va en una barra propia, así no tapa los botones de copiar. */
+@media (max-width: 599px) {
+  #pedidoModal .modal-card { transform: translateY(100%); }
+  #pedidoModal:not([aria-hidden="true"]) .modal-card { transform: none; }
+  #pedidoModal .modal-topbar {
+    position: relative; inset: auto; flex: none; height: 64px; padding: var(--sp-3) var(--sp-3) 0 var(--sp-5);
+    display: flex; align-items: center; gap: var(--sp-3);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    border-bottom: 1px solid transparent; transition: border-color var(--t);
+  }
+  #pedidoModal .modal-topbar.is-bajando { border-bottom-color: var(--border); }
+  .pd-barra__asa { display: block; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--border-strong); }
+  .pd-barra__txt {
+    display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--text-sm); color: var(--tx-muted);
+  }
+  .is-bajando .pd-barra__txt { font-size: var(--text-base); font-weight: 700; color: var(--tx); }
+  #pedidoModal .modal-close { flex: none; box-shadow: none; font-size: 18px; }
+  #pedidoModal .modal-body { overscroll-behavior: contain; }
+}
+/* Al abrir desde un aviso el foco va a la X: en pantallas táctiles ese aro sobra (con teclado sí se ve) */
+@media (max-width: 599px) and (pointer: coarse) { #pedidoModal .modal-close:focus-visible { outline: none; } }
+@media (max-width: 599px) and (prefers-reduced-motion: reduce) { #pedidoModal .modal-card { transition: none; } }
 
 .pd-head { padding: var(--sp-5) calc(44px + var(--sp-6)) var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: 2px; }
 .pd-meta { margin: 0; font-size: var(--text-sm); color: var(--tx-muted); }
@@ -7382,6 +7406,10 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 @media (max-width: 991px) {
   .pd-nav, .pd-solo-pc { display: none !important; }
   .pd-head { padding-top: var(--sp-6); }
+}
+@media (max-width: 599px) {   /* el número y la fecha ya van en la barra de arriba */
+  .pd-head { padding: 0 var(--sp-5) var(--sp-4); }
+  .pd-meta { display: none; }
 }
 /* La fila del teléfono reutiliza .phone-edit-wrap (la usa el JS de editar), que venía en columna */
 .pd-fila.phone-edit-wrap { flex-direction: row; align-items: center; gap: var(--sp-1); }

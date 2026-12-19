@@ -298,10 +298,12 @@
             <div class="modal-overlay" id="pedidoModal" aria-hidden="true">
                 <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pedidoModalTitle">
 
-                    <!-- ✅ Barra superior fija SOLO para la X -->
-                    <div class="modal-topbar" aria-hidden="true">
+                    <!-- En el PC, solo la X. En el celular, una barra fija: rayita para arrastrar, de quién es el pedido y la X -->
+                    <div class="modal-topbar" id="pedidoModalBarra">
+                        <span class="pd-barra__asa" aria-hidden="true"></span>
+                        <span class="pd-barra__txt" id="pedidoModalBarraTxt" aria-hidden="true"></span>
                         <button class="modal-close" type="button" id="pedidoModalClose" aria-label="Cerrar">
-                            &times;
+                            <i class="fas fa-xmark" aria-hidden="true"></i>
                         </button>
                     </div>
 

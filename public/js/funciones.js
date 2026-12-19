@@ -1001,14 +1001,51 @@
     modalOverlay.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
     if (trampaFoco) trampaFoco.desactivar();
-    // Limpia contenido (opcional, pero deja el loading listo para la próxima)
-    modalBody.innerHTML = `
-      <div class="modal-loading">
-        <div class="modal-spinner"></div>
-        <p>Cargando detalle...</p>
-      </div>
-    `;
+    // Deja el «cargando» listo para la próxima, cuando ya terminó de bajar (si no, se vería vaciarse)
+    setTimeout(() => {
+      if (!modalOverlay.classList.contains('is-open')) modalBody.innerHTML = LOADING_HTML;
+    }, 300);
   };
+
+  // -------- Celular: barra de arriba. Dice el número del pedido y, al bajar, el nombre del cliente
+  const barra = document.getElementById('pedidoModalBarra');
+  const barraTxt = document.getElementById('pedidoModalBarraTxt');
+  if (barra && barraTxt) {
+    const ponerBarra = () => {
+      const nombre = modalBody.querySelector('.pd-nombre');
+      const paso = !!nombre && nombre.getBoundingClientRect().bottom < barra.getBoundingClientRect().bottom;
+      const texto = (paso ? nombre : modalBody.querySelector('.pd-meta'))?.textContent.trim() || '';
+      if (barraTxt.textContent !== texto) barraTxt.textContent = texto;
+      barra.classList.toggle('is-bajando', paso);
+    };
+    modalBody.addEventListener('scroll', ponerBarra, { passive: true });
+    new MutationObserver(ponerBarra).observe(modalBody, { childList: true });
+
+    // Arrastrar la barra hacia abajo cierra; si se suelta antes, vuelve a su sitio
+    const tarjeta = barra.closest('.modal-card');
+    let y0 = null, t0 = 0, baja = 0;
+    barra.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || !window.matchMedia('(max-width: 599px)').matches) return;
+      y0 = e.clientY; t0 = e.timeStamp; baja = 0;
+      barra.setPointerCapture(e.pointerId);
+      tarjeta.style.transition = 'none';
+    });
+    barra.addEventListener('pointermove', (e) => {
+      if (y0 === null) return;
+      baja = Math.max(0, e.clientY - y0);
+      tarjeta.style.transform = `translateY(${baja}px)`;
+    });
+    const soltar = (e) => {
+      if (y0 === null) return;
+      const rapido = baja > 40 && baja / Math.max(1, e.timeStamp - t0) > 0.6;
+      y0 = null;
+      tarjeta.style.transition = '';
+      tarjeta.style.transform = ''; // sigue desde donde está: hacia abajo si cierra, hacia arriba si no
+      if (e.type === 'pointerup' && (baja > 120 || rapido)) closeModal();
+    };
+    barra.addEventListener('pointerup', soltar);
+    barra.addEventListener('pointercancel', soltar);
+  }
 
   // Cierra por botón
   if (modalClose) modalClose.addEventListener('click', closeModal);
