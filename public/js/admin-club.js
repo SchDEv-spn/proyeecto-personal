@@ -51,8 +51,12 @@
             return;
         }
         var foco = document.activeElement && caja.contains(document.activeElement) ? document.activeElement : null;
+        var texto = caja.querySelector('[data-club-solo]'), borrador = texto ? texto.value : '';
         var id = opciones.foco || (foco ? foco.id : ''), escrito = foco && foco.id === 'clubQ' ? foco.value : null;
+        if (texto) guardarTexto(texto);
         caja.innerHTML = j.html;
+        var sigue = texto && caja.querySelector('[data-club-solo]');
+        if (sigue && sigue.form.elements.id.value === texto.form.elements.id.value) sigue.value = borrador; // al subir una foto se repinta: lo escrito no se pierde
         var nuevo = id ? document.getElementById(id) : null;
         if (nuevo && nuevo.disabled) nuevo = nuevo.closest('.club-fila__orden').querySelector('button:not(:disabled)');
         if (nuevo) {
@@ -150,6 +154,39 @@
         // Sin respaldo de reenvío: si la respuesta se perdió, el cambio pudo hacerse; se recarga y se ve cómo quedó.
         pedir(f.getAttribute('action'), { method: 'POST', body: datos }, { foco: f.getAttribute('data-club-foco') || (b ? b.id : ''), url: f.getAttribute('data-club-url') || '', reemplazar: true, alFinal: soltar, respaldo: function () { soltar(); aviso('No hubo conexión. Revisa si el cambio quedó hecho y vuelve a intentarlo.', true); } });
     });
+
+    /* La descripción se guarda sola: al dejar de escribir y al salir del campo. No repinta nada. */
+    var relojTexto = null, cola = Promise.resolve();
+    function guardarTexto(t) {
+        clearTimeout(relojTexto);
+        var valor = t.value, f = t.form, antes = t.getAttribute('data-guardado');
+        if (valor === (antes === null ? t.defaultValue : antes)) return;
+        t.setAttribute('data-guardado', valor);
+        var datos = new FormData(f);
+        function decir(x) { var va = document.getElementById('clubDescVa'); if (va) va.textContent = x; }
+        decir('Guardando…');
+        cola = cola.then(function () { // en orden: que un guardado viejo no pise al nuevo
+            return window.fetch(f.getAttribute('action'), { method: 'POST', body: datos, credentials: 'same-origin', keepalive: true, headers: { 'X-Requested-With': 'fetch' } });
+        }).then(function (r) {
+            if (r.status === 401 || r.status === 403) throw new Error('Tu sesión se cerró. Copia el texto, vuelve a entrar y pégalo.');
+            if (!r.ok) throw new Error('');
+            return r.json();
+        }).then(function (j) {
+            if (j.error) throw new Error(j.error);
+            if (t.value === valor) decir('Guardada');
+        }).catch(function (e) {
+            t.setAttribute('data-guardado', antes === null ? t.defaultValue : antes);
+            decir('Sin guardar');
+            aviso(/sesión|No se pudo/.test(e.message) ? e.message : 'La descripción no se guardó. Revisa la conexión y toca fuera del cuadro para intentar otra vez.', true);
+        });
+    }
+    caja.addEventListener('input', function (ev) {
+        if (!ev.target.hasAttribute('data-club-solo')) return;
+        clearTimeout(relojTexto);
+        relojTexto = setTimeout(function () { guardarTexto(ev.target); }, 1200);
+    });
+    caja.addEventListener('focusout', function (ev) { if (ev.target.hasAttribute('data-club-solo')) guardarTexto(ev.target); });
+    window.addEventListener('pagehide', function () { var t = caja.querySelector('[data-club-solo]'); if (t) guardarTexto(t); });
 
     /* Fotos y video: se suben al escogerlos. La foto se achica aquí (gasta menos datos y sube más rápido) y del video
        se saca un cuadro para la portada; si el navegador no puede hacerlo, se sube tal cual. */

@@ -1,7 +1,7 @@
 <?php
 /**
  * «Fotos y video» de un producto del club. Lo incluye _contenido.php (usa sus $e y $accion).
- * Espera $medios = ['producto' => fila, 'lista' => por puesto]. Los cuadros van en el orden de la tienda y cada
+ * Espera $medios = ['producto' => fila, 'lista' => por puesto, 'descripcion' => texto]. Los cuadros van en el orden de la tienda y cada
  * archivo se guarda al escogerlo: el campo tapa todo el cuadro, así que se toca en cualquier parte.
  */
 $mp      = $medios['producto'];
@@ -15,7 +15,7 @@ if ($princ !== '' && !preg_match('#^(https?://|/)#i', $princ)) $princ = BASE_URL
 <section class="panel"><div class="panel__body club-medios">
     <div class="club-medios__tit">
         <h2 class="club-tit" id="clubMediosTit" tabindex="-1"><?= $e($mp['nombre']) ?></h2>
-        <p class="club-nota">Toca un cuadro para subir. Se guarda solo.</p>
+        <p class="club-nota">Toca un cuadro para subir: fotos cuadradas y un video de 20 a 30 segundos, de hasta <?= tamano_legible(ClubMedios::tope(true)) ?>. Todo se guarda solo.</p>
     </div>
     <div class="club-gal">
         <a class="club-medio club-medio--princ" href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $mp['id'] ?>" aria-label="Foto principal: se cambia en Editar producto">
@@ -48,8 +48,13 @@ if ($princ !== '' && !preg_match('#^(https?://|/)#i', $princ)) $princ = BASE_URL
             </div>
         <?php endforeach; ?>
     </div>
+    <form method="post" action="<?= $accion('descripcion') ?>" class="club-desc">
+        <?= $ocultos ?>
+        <label for="clubDesc">Descripción <span id="clubDescVa" role="status"></span></label>
+        <textarea id="clubDesc" name="descripcion" rows="6" maxlength="4000" class="form-textarea" data-club-solo placeholder="Qué es, de qué está hecho, medidas y qué incluye."><?= $e($medios['descripcion']) ?></textarea>
+        <noscript><button type="submit" class="btn-primary">Guardar descripción</button></noscript>
+    </form>
     <div class="club-medios__pie">
-        <p class="club-nota">Las fotos se ven mejor cuadradas. El video, de 20 a 30 segundos y hasta <?= tamano_legible(ClubMedios::tope(true)) ?>.</p>
         <?php if ($mp['club_activo']): ?><a class="btn-primary" href="<?= BASE_URL ?>/club/vista/producto/<?= $mp['id'] ?>" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i> Ver cómo queda en la tienda</a>
         <?php else: ?><p class="club-nota">Está oculto: enciéndelo en la lista para verlo en la tienda.</p><?php endif; ?>
     </div>

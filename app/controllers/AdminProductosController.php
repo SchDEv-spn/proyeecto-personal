@@ -201,6 +201,14 @@ class AdminProductosController extends Controller
         $productoModel = new Producto();
         $productos     = $productoModel->obtenerTodos();
 
+        // Dos grupos: los tuyos y los que solo se venden en el club (del proveedor del club y sin landing encendida).
+        $provClub = (new Club())->proveedor()['id'];
+        foreach ($productos as &$p) {
+            $p['en_club']   = $provClub > 0 && (int)($p['dropi_proveedor_id'] ?? 0) === $provClub && !empty($p['club_activo']);
+            $p['solo_club'] = empty($p['activo']) && $provClub > 0 && (int)($p['dropi_proveedor_id'] ?? 0) === $provClub;
+        }
+        unset($p);
+
         $success = '';
         if (!empty($_SESSION['admin_productos_success'])) {
             $success = $_SESSION['admin_productos_success'];

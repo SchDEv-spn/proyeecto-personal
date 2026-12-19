@@ -33,7 +33,8 @@
         if (!empty($p['activo'])) $activosCount++;
     }
 
-    $inactivosCount = $totalProductos - $activosCount;
+    $clubCount      = count(array_filter($productos, static fn($p) => $p['solo_club']));
+    $inactivosCount = $totalProductos - $activosCount - $clubCount;
     $utilidadProm   = $totalProductos > 0 ? ($utilidadAcum / $totalProductos) : 0.0;
 
     // ✅ AJUSTA ESTO a tu carpeta real de imágenes (si guardas solo el nombre del archivo)
@@ -150,10 +151,11 @@
                     <div class="table-container">
                         <div class="table-header">
                             <h2>Listado de productos</h2>
-                            <div class="range-btns" id="filtroEstadoProductos" role="group" aria-label="Filtrar por estado">
+                            <div class="range-btns<?= $clubCount ? ' con-club' : '' ?>" id="filtroEstadoProductos" role="group" aria-label="Filtrar por estado">
                                 <button type="button" class="range-btn is-active" data-estado="" aria-pressed="true">Todos <?= number_format($totalProductos, 0, ',', '.') ?></button>
                                 <button type="button" class="range-btn" data-estado="activo" aria-pressed="false">Activos <?= number_format($activosCount, 0, ',', '.') ?></button>
                                 <button type="button" class="range-btn" data-estado="inactivo" aria-pressed="false">Inactivos <?= number_format($inactivosCount, 0, ',', '.') ?></button>
+                                <?php if ($clubCount): ?><button type="button" class="range-btn" data-estado="club" aria-pressed="false">Club <?= number_format($clubCount, 0, ',', '.') ?></button><?php endif; ?>
                             </div>
                         </div>
                         <!-- En celulares angostos el buscador de arriba se esconde: aquí queda a mano -->
@@ -170,6 +172,7 @@
                                         <th>Utilidad</th>
                                         <th>Estado</th>
                                         <th><span class="vh">Acciones</span></th>
+                                        <th>Grupo</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -179,6 +182,7 @@
                                     $utilidad        = $precioVenta - $precioProveedor;
                                     $slug            = $p['slug'] ?? '';
                                     $activo          = !empty($p['activo']);
+                                    $soloClub        = $p['solo_club'];
                                     $landingUrl      = $slug !== ''
                                         ? BASE_URL . '/producto/' . urlencode($slug)
                                         : BASE_URL . '/Landing/index?producto_id=' . urlencode($p['id']);
@@ -217,7 +221,8 @@
                                                 <?php endif; ?>
                                                 <span class="prod-celda__texto">
                                                     <strong><?= $nombre ?></strong>
-                                                    <?php if ($slug !== ''): ?>
+                                                    <?php if ($activo && $p['en_club']): ?><span class="club-tag"><i class="fas fa-gift" aria-hidden="true"></i>También en el club</span><?php endif; ?>
+                                                    <?php if ($slug !== '' && !$soloClub): ?>
                                                         <small class="dt-cell-sub">/<?= htmlspecialchars($slug) ?></small>
                                                     <?php endif; ?>
                                                 </span>
@@ -236,18 +241,28 @@
                                             <?php endif; ?>
                                         </td>
 
-                                        <td data-search="<?= $activo ? 'activo' : 'inactivo' ?>" data-order="<?= $activo ? 1 : 0 ?>">
-                                            <span class="prod-estado<?= $activo ? '' : ' prod-estado--no' ?>"><?= $activo ? 'Activo' : 'Inactivo' ?></span>
+                                        <?php $bien = $soloClub ? $p['en_club'] : $activo; ?>
+                                        <td data-search="<?= $soloClub ? 'club' : ($activo ? 'activo' : 'inactivo') ?>" data-order="<?= $bien ? 1 : 0 ?>">
+                                            <span class="prod-estado<?= $bien ? '' : ' prod-estado--no' ?>"><?= $soloClub ? ($bien ? 'A la vista' : 'Oculto') : ($bien ? 'Activo' : 'Inactivo') ?></span>
                                         </td>
 
                                         <td>
                                             <div class="prod-acciones">
+                                                <?php if ($soloClub): ?>
+                                                <a href="<?= BASE_URL ?>/AdminClub/index?tab=productos&amp;medios=<?= $idProd ?>"
+                                                   class="prod-btn prod-btn--principal"
+                                                   aria-label="Fotos, video y descripción de <?= $nombre ?>">
+                                                    <i class="far fa-image" aria-hidden="true"></i>
+                                                    <span class="solo-ancho">Fotos y texto</span><span class="solo-cel">Fotos</span>
+                                                </a>
+                                                <?php else: ?>
                                                 <a href="<?= BASE_URL ?>/AdminLanding/index?producto_id=<?= $idProd ?>"
                                                    class="prod-btn prod-btn--principal"
                                                    aria-label="Editar página de <?= $nombre ?>">
                                                     <i class="fas fa-layer-group" aria-hidden="true"></i>
                                                     <span class="solo-ancho">Editar página</span><span class="solo-cel">Página</span>
                                                 </a>
+                                                <?php endif; ?>
                                                 <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $idProd ?>"
                                                    class="prod-btn"
                                                    aria-label="Producto: editar <?= $nombre ?>"><span class="solo-ancho">Producto</span><span class="solo-cel">Editar</span></a>
@@ -260,6 +275,7 @@
                                                     <i class="fas fa-link" aria-hidden="true"></i><span class="solo-cel">Copiar link</span>
                                                 </button>
                                                 <?php endif; ?>
+                                                <?php if (!$soloClub): ?>
                                                 <a href="<?= htmlspecialchars($landingUrl) ?>"
                                                    target="_blank" rel="noopener"
                                                    class="prod-ico"
@@ -267,6 +283,12 @@
                                                    aria-label="Ver la página de <?= $nombre ?>">
                                                     <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
                                                 </a>
+                                                <?php elseif ($p['en_club']): ?>
+                                                <a href="<?= BASE_URL ?>/club/vista/producto/<?= $idProd ?>" target="_blank" rel="noopener" class="prod-ico"
+                                                   title="Verlo en la tienda del club" aria-label="Ver en la tienda del club: <?= $nombre ?>">
+                                                    <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
+                                                </a>
+                                                <?php endif; ?>
                                                 <button type="button"
                                                         class="prod-ico prod-mas"
                                                         popovertarget="prodMas<?= $idProd ?>"
@@ -275,6 +297,7 @@
                                                     <i class="fas fa-ellipsis" aria-hidden="true"></i>
                                                 </button>
                                                 <div id="prodMas<?= $idProd ?>" class="prod-menu" popover>
+                                                    <?php if ($soloClub): ?><a class="prod-menu__ir" href="<?= BASE_URL ?>/AdminLanding/index?producto_id=<?= $idProd ?>"><i class="fas fa-layer-group" aria-hidden="true"></i><span>Editar su página<small>Hoy está apagada</small></span></a><?php endif; ?>
                                                     <form method="POST"
                                                           action="<?= BASE_URL ?>/AdminProductos/eliminar"
                                                           onsubmit="return confirm('¿Eliminar &quot;<?= $nombreConfirm ?>&quot;? Esto borra también su landing. Esta acción no se puede deshacer.');">
@@ -288,6 +311,7 @@
                                                 </div>
                                             </div>
                                         </td>
+                                        <td><?= $soloClub ? 1 : 0 ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                                 </tbody>
@@ -310,13 +334,44 @@
     (function () {
         if (!document.getElementById('tablaProductos')) return;
 
+        // El título de cada grupo, delante de su primera fila. Si no hay productos solo del club, no hay títulos.
+        var hayClub = !!document.querySelector('#filtroEstadoProductos [data-estado="club"]');
+        function grupos() {
+            if (!hayClub) return;
+            var api = this.api(), antes = null, cuantos = [0, 0];
+            api.column(5, { search: 'applied' }).data().each(function (g) { cuantos[+g]++; });
+            api.rows({ page: 'current' }).every(function () {
+                var g = +this.data()[5], tr, td, t, n;
+                if (g === antes) return;
+                antes = g;
+                tr = document.createElement('tr'); td = document.createElement('td'); t = document.createElement('h3'); n = document.createElement('small');
+                tr.className = 'prod-grupo';
+                td.colSpan = 5;
+                t.textContent = (g ? 'Club de clientes' : 'Tus productos') + ' ';
+                n.textContent = cuantos[g];
+                t.appendChild(n);
+                td.appendChild(t);
+                if (g) {
+                    var a = document.createElement('a');
+                    a.href = '<?= BASE_URL ?>/AdminClub/index';
+                    a.textContent = 'Abrir el club';
+                    td.appendChild(a);
+                }
+                tr.appendChild(td);
+                this.node().parentNode.insertBefore(tr, this.node());
+            });
+        }
+
         var table = new DataTable('#tablaProductos', {
             pageLength: 25,
             autoWidth: false,
             order: [[0, 'asc']],
+            orderFixed: [5, 'asc'],   // primero los tuyos, después los del club; dentro de cada grupo, el orden elegido
             columnDefs: [
-                { orderable: false, targets: [4] }
+                { orderable: false, targets: [4] },
+                { visible: false, searchable: false, targets: [5] }
             ],
+            drawCallback: grupos,
             language: {
                 search: '', searchPlaceholder: 'Buscar…',
                 info: '_TOTAL_ productos', infoEmpty: 'Sin productos',

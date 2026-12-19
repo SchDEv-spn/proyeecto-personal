@@ -106,6 +106,17 @@ class AdminClubController extends Controller
         });
     }
 
+    /** La misma descripción de «Editar producto»; en la tienda sale en «Sobre el producto». */
+    public function descripcion()
+    {
+        $this->accion('productos', function (Club $club) {
+            $id = (int)($_POST['id'] ?? 0);
+            if (!$club->esDelClub($id) || !is_string($_POST['descripcion'] ?? null)) throw new InvalidArgumentException('No se pudo guardar la descripción.');
+            (new Producto())->guardarDescripcion($id, $_POST['descripcion']);
+            return 'Descripción guardada.';
+        });
+    }
+
     public function quitarMedio()
     {
         $this->accion('productos', function () {
@@ -186,7 +197,7 @@ class AdminClubController extends Controller
             $medios = new ClubMedios();
             $datos['conMedios'] = $medios->resumen();
             foreach ($datos['productos']['club'] as $p) {
-                if ($p['id'] === (int)$texto('medios')) $datos['medios'] = ['producto' => $p, 'lista' => $medios->de($p['id'])];
+                if ($p['id'] === (int)$texto('medios')) $datos['medios'] = ['producto' => $p, 'lista' => $medios->de($p['id']), 'descripcion' => (string)((new Producto())->obtenerPorId($p['id'])['descripcion'] ?? '')];
             }
             $b = trim($texto('b'));
             if ($this->esAjax()) { // Dropi tarda: que no detenga el resto del panel
