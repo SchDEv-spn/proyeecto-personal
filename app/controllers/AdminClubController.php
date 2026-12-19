@@ -143,7 +143,8 @@ class AdminClubController extends Controller
             $n      = max(30, min(1000, (int)$texto('n')));
             $datos += ['filtro' => $filtro, 'buscar' => $buscar, 'n' => $n, 'conteo' => $club->conteo(), 'lista' => $club->accesos($filtro, $buscar, $n), 'base' => Club::baseEnlace()];
         } elseif ($tab === 'resultados') {
-            $datos += ['embudo' => $club->embudo()];
+            $p = isset(Club::PERIODOS[$texto('p')]) ? $texto('p') : 'todo';
+            $datos += ['p' => $p, 'r' => $club->resultados($p)];
         }
 
         if ($this->esAjax()) {

@@ -1,7 +1,7 @@
 <?php
 /**
  * Sección "Ventas reales · Dropi" del dashboard: lo que se vendió, entregó y devolvió según las
- * órdenes de Dropi importadas en Seguimiento, de todos los canales (landing, WhatsApp, vendedoras).
+ * órdenes de Dropi importadas en Seguimiento, de todos los canales (landing, club, WhatsApp, vendedoras).
  * Tiene su propio período (dropi_rango) y su propio canal (dropi_canal); se cambian recargando la
  * página y dejando el filtro de los pedidos de la landing como estaba.
  *
@@ -32,9 +32,11 @@ $conCanal   = $canalSel !== 'todos' ? ['dropi_canal' => $canalSel] : [];
 $conPeriodo = ['dropi_rango' => $periodo['rango']] + ($periodo['rango'] === 'personalizado' ? ['dropi_desde' => $periodo['desde'], 'dropi_hasta' => $periodo['hasta']] : []);
 
 $rangos = ['hoy' => 'Hoy', 'ayer' => 'Ayer', 'semana' => 'Semana', 'mes' => 'Mes', 'mes_pasado' => 'Mes pasado', 'trimestre' => 'Trimestre', 'siempre' => 'Siempre'];
-$canales = ['todos' => 'Todos los canales', 'landing' => 'Landing', 'whatsapp' => 'WhatsApp / directo'];
-$canalCorto  = ['todos' => 'Todos', 'landing' => 'Landing', 'whatsapp' => 'WhatsApp']; // en el celular
-$nombreCanal = ['landing' => 'Landing', 'whatsapp' => 'WhatsApp / directo'];
+$nombreCanal = ['landing' => 'Landing', 'club' => 'Club', 'whatsapp' => 'WhatsApp / directo'];
+$hayClub     = !empty($dropi['hay_club']); // sin pedidos del club ni club encendido no se muestra
+if (!$hayClub) unset($nombreCanal['club']);
+$canales     = ['todos' => 'Todos los canales'] + $nombreCanal;
+$canalCorto  = ['todos' => 'Todos', 'whatsapp' => 'WhatsApp']; // en el celular
 
 // "hoy a las 10:05", "ayer a las 10:05" o la fecha.
 $cuando = static function (?string $fecha): string {
@@ -52,7 +54,7 @@ $cuando = static function (?string $fecha): string {
         <div>
             <h2 id="dropiTitulo">Ventas reales · Dropi</h2>
             <p class="help solo-pc">
-                Todos los canales: landing, WhatsApp y tus vendedoras.
+                Todos los canales: landing, <?= $hayClub ? 'club, ' : '' ?>WhatsApp y tus vendedoras.
                 <?php if (!empty($dropi['hay_datos'])): ?>
                     Cuenta los pedidos hechos en el período: los de la landing desde que entran (estén o no ya en Dropi) y
                     lo demás según tu última importación de Dropi<?= !empty($dropi['hay_dropi']) ? ' (' . $h($cuando($dropi['ultima_actualizacion'] ?? null)) . ')' : '' ?>.
@@ -120,7 +122,7 @@ $cuando = static function (?string $fecha): string {
         <div class="dash-filtros__grupo dash-filtros__grupo--canal" role="group" aria-label="Canal">
             <?php foreach ($canales as $k => $nombre): ?>
                 <a class="state-chip state-chip--canal<?= $canalSel === $k ? ' is-active' : '' ?>" href="<?= $h($enlace($conPeriodo + ($k !== 'todos' ? ['dropi_canal' => $k] : []))) ?>"
-                   <?= $canalSel === $k ? 'aria-current="true"' : '' ?>><span class="canal-largo"><?= $h($nombre) ?></span><span class="canal-corto"><?= $h($canalCorto[$k] ?? $nombre) ?></span></a>
+                   <?= $canalSel === $k ? 'aria-current="true"' : '' ?>><?php if ($k === 'club'): ?><i class="fas fa-gift canal-club" aria-hidden="true"></i><?php endif; ?><span class="canal-largo"><?= $h($nombre) ?></span><span class="canal-corto"><?= $h($canalCorto[$k] ?? $nombre) ?></span></a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -188,7 +190,7 @@ $cuando = static function (?string $fecha): string {
                 <div class="hero-tasa__pista" aria-hidden="true"><span style="width:<?= $tasaPct ?>%"></span></div>
                 <span class="hero-tasa__nota">
                     <?= $plural($t['entregadas'], 'entregada', 'entregadas') ?> · <?= $plural($t['devoluciones'], 'devuelta', 'devueltas') ?>.
-                    Ganancia de lo entregado: <b><?= $money($t['ganancia_entregada_neta']) ?></b><?= $t['flete_devolucion'] > 0 ? ' (' . $money($t['ganancia_entregada']) . ' − fletes de regreso ' . $money($t['flete_devolucion']) . ')' : '' ?>
+                    Ganancia de lo entregado: <b><?= $money($t['ganancia_entregada_neta']) ?></b><?= $t['flete_devolucion'] > 0 ? ' (' . $money($t['ganancia_entregada']) . ' − fletes de regreso ' . $money($t['flete_devolucion']) . ')' : '' ?><?= $canalSel === 'club' ? ', ya descontado el regalo' : '' ?>
                 </span>
             </div>
             <?php endif; ?>
@@ -199,7 +201,7 @@ $cuando = static function (?string $fecha): string {
                 <small>Órdenes</small>
                 <h2><?= number_format($t['ordenes'], 0, ',', '.') ?></h2>
                 <?php if ($canalSel === 'todos'): ?>
-                    <span class="target"><?= number_format($cn['landing']['ordenes'], 0, ',', '.') ?> landing · <?= number_format($cn['whatsapp']['ordenes'], 0, ',', '.') ?> WhatsApp</span>
+                    <span class="target"><?= number_format($cn['landing']['ordenes'], 0, ',', '.') ?> landing · <?php if ($hayClub): ?><b class="canal-club"><?= number_format($cn['club']['ordenes'], 0, ',', '.') ?> club</b> · <?php endif; ?><?= number_format($cn['whatsapp']['ordenes'], 0, ',', '.') ?> WhatsApp</span>
                 <?php else: ?>
                     <span class="target">Solo <?= $h($nombreCanal[$canalSel]) ?></span>
                 <?php endif; ?>
@@ -245,19 +247,23 @@ $cuando = static function (?string $fecha): string {
         </div>
     </div>
 
+    <?php if ($canalSel === 'club'): ?>
+        <a class="btn-detail dash-ver-club" href="<?= BASE_URL ?>/AdminClub/index?tab=resultados"><i class="fas fa-gift canal-club" aria-hidden="true"></i> Ver resultados del club <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+    <?php endif; ?>
+
     <?php /* solo-pc: en el celular se ve tras «Ver análisis completo» (ver index.php) */ ?>
     <section class="dash-grid solo-pc" aria-label="Gráficos de Dropi">
         <article class="panel panel--kpi kpi-purple">
             <div class="panel__head"><h2>Órdenes por <?= $h($porPaso) ?></h2></div>
             <div class="panel__body dash-grafico">
-                <canvas id="chartDropiOrdenes" role="img" aria-label="Órdenes de Dropi por <?= $h($porPaso) ?>, separadas entre landing y WhatsApp"></canvas>
+                <canvas id="chartDropiOrdenes" role="img" aria-label="Órdenes de Dropi por <?= $h($porPaso) ?>, separadas por canal"></canvas>
             </div>
         </article>
 
         <article class="panel panel--kpi kpi-cyan">
             <div class="panel__head"><h2>Ventas por <?= $h($porPaso) ?></h2><span class="chip">COP</span></div>
             <div class="panel__body dash-grafico">
-                <canvas id="chartDropiVentas" role="img" aria-label="Ventas de Dropi por <?= $h($porPaso) ?> en pesos, separadas entre landing y WhatsApp"></canvas>
+                <canvas id="chartDropiVentas" role="img" aria-label="Ventas de Dropi por <?= $h($porPaso) ?> en pesos, separadas por canal"></canvas>
             </div>
         </article>
 
@@ -271,6 +277,7 @@ $cuando = static function (?string $fecha): string {
         <script type="application/json" id="dropiGraficos"><?= json_encode([
             'serie'  => $serie,
             'canal'  => $canalSel,
+            'club'   => $hayClub,
             'estados' => $t['estados'],
         ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     </section>
@@ -289,7 +296,7 @@ $cuando = static function (?string $fecha): string {
             };
         ?>
         <article class="panel">
-            <div class="panel__head"><h2>Embudo de entrega · <?= $h($nombre) ?></h2><span class="chip"><?= $plural($base, 'orden', 'órdenes') ?></span></div>
+            <div class="panel__head"><h2>Entrega · <?= $h($k === 'whatsapp' ? 'WhatsApp' : $nombre) ?></h2><span class="chip"><?= $plural($base, 'orden', 'órdenes') ?></span></div>
             <div class="panel__body">
                 <?php if ($base === 0): ?>
                     <p class="help dash-vacio-p">Sin órdenes de este canal en el período.</p>
@@ -303,13 +310,13 @@ $cuando = static function (?string $fecha): string {
                     </div>
                     <p class="help dash-nota">
                         <b>En camino</b> son las que ya están en Dropi y aún no se entregan ni se devuelven (preparándose, en camino o esperando recogida).
-                        <?php if ($k === 'landing'): ?><b>Por confirmar</b> son pedidos de la landing nuevos o contactados que todavía no pasan a Dropi.<?php endif; ?>
+                        <?php if ($k !== 'whatsapp'): ?><b>Por confirmar</b> son pedidos <?= $k === 'club' ? 'del club' : 'de la landing' ?> nuevos o contactados que todavía no pasan a Dropi.<?php endif; ?>
                         De las ya cerradas, se entrega el <b><?= $pct($c['tasa_entrega']) ?></b>.
                     </p>
                 <?php endif; ?>
                 <?php if ($k === 'whatsapp'): ?>
                     <p class="help dash-nota">Empieza cuando la orden se crea en Dropi: las conversaciones que no llegaron a ser orden no se ven aquí.</p>
-                <?php else: ?>
+                <?php elseif ($k === 'landing'): ?>
                     <p class="help dash-nota">El embudo completo de la landing, con cada estado que les pones (nuevo, contactado, confirmado…), sigue más abajo.</p>
                 <?php endif; ?>
             </div>
@@ -320,7 +327,7 @@ $cuando = static function (?string $fecha): string {
     <div class="dash-dropi__grid solo-pc">
 
         <article class="panel">
-            <div class="panel__head"><h2>Por canal</h2><span class="chip">Landing vs WhatsApp</span></div>
+            <div class="panel__head"><h2>Por canal</h2><span class="chip"><?= $hayClub ? 'Landing, Club y WhatsApp' : 'Landing vs WhatsApp' ?></span></div>
             <div class="panel__body">
                 <div class="dash-tabla-wrap">
                     <table class="dash-tabla">
@@ -328,15 +335,15 @@ $cuando = static function (?string $fecha): string {
                             <tr><th scope="col">Canal</th><th scope="col" class="num">Órdenes</th><th scope="col" class="num dash-opc">Entregadas</th><th scope="col" class="num dash-opc">Devol.</th><th scope="col" class="num dash-opc">Canceladas</th><th scope="col" class="num">Entrega</th><th scope="col" class="num">Ganancia neta</th></tr>
                         </thead>
                         <tbody>
-                        <?php foreach ([['landing', 'Landing', 'fa-globe'], ['whatsapp', 'WhatsApp / directo', 'fa-whatsapp']] as [$k, $nombre, $icono]): $c = $cn[$k]; ?>
-                            <tr>
+                        <?php foreach ($nombreCanal as $k => $nombre): $c = $cn[$k]; $icono = ['landing' => 'fa-globe', 'club' => 'fa-gift canal-club', 'whatsapp' => 'fa-whatsapp'][$k]; ?>
+                            <tr<?= $k === 'club' ? ' class="fila-club"' : '' ?>>
                                 <th scope="row"><i class="<?= $k === 'whatsapp' ? 'fab' : 'fas' ?> <?= $icono ?>" aria-hidden="true"></i> <?= $h($nombre) ?></th>
                                 <td class="num"><?= number_format($c['ordenes'], 0, ',', '.') ?></td>
                                 <td class="num dash-opc"><?= number_format($c['entregadas'], 0, ',', '.') ?></td>
                                 <td class="num dash-opc"><?= number_format($c['devoluciones'], 0, ',', '.') ?></td>
                                 <td class="num dash-opc"><?= number_format($c['canceladas'], 0, ',', '.') ?></td>
                                 <td class="num"><?= $pct($c['tasa_entrega']) ?></td>
-                                <td class="num"><?= $money($c['ganancia_neta']) ?></td>
+                                <td class="num"><?= $money($c['ganancia_entregada_neta']) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
@@ -345,7 +352,9 @@ $cuando = static function (?string $fecha): string {
                 <p class="help dash-nota">
                     <b>Landing</b> es todo pedido que entra por tu landing, esté o no ya en Dropi: mientras sigue nuevo o contactado cuenta como orden
                     (por confirmar), y cuando lo creas en Dropi (mismo teléfono en esos días, o el mismo ID) pasa a mostrar el estado de Dropi.
-                    También cuentan los cancelados, aparte. Lo demás que hay en Dropi —lo que vendes por WhatsApp o directo— es <b>WhatsApp / directo</b>.
+                    También cuentan los cancelados, aparte.
+                    <?php if ($hayClub): ?><b>Club</b> es lo que piden tus clientes desde su enlace; la ganancia ya tiene descontado el regalo.<?php endif; ?>
+                    Lo demás que hay en Dropi —lo que vendes por WhatsApp o directo— es <b>WhatsApp / directo</b>.
                 </p>
             </div>
         </article>
@@ -397,7 +406,7 @@ $cuando = static function (?string $fecha): string {
                                     <td class="num"><?= number_format($f['ordenes'], 0, ',', '.') ?></td>
                                     <td class="num"><?= $pct($f['tasa_entrega']) ?></td>
                                     <td class="num dash-opc"><?= number_format($f['devoluciones'], 0, ',', '.') ?></td>
-                                    <td class="num"><?= $money($f['ganancia_neta']) ?></td>
+                                    <td class="num"><?= $money($f['ganancia_entregada_neta']) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             <?php if (!$dropi['producto']): ?><tr><td colspan="5" class="dash-vacio">Sin órdenes en este período.</td></tr><?php endif; ?>

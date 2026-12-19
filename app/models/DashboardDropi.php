@@ -14,6 +14,7 @@
  *    Dropi por el ID que dejó la API (pedidos.dropi_order_id) o, si no, por el mismo teléfono (últimos
  *    8 dígitos) y fechas cercanas. Cada pedido de la landing reclama A LO SUMO UNA orden de Dropi: si el
  *    mismo cliente vuelve a comprar por WhatsApp, esa segunda orden no se le atribuye a la landing.
+ *    Los pedidos del Club de clientes (pedidos.canal = 'club') siguen la misma regla y son su propio canal, "club".
  *  - Un pedido de la landing que todavía no está en Dropi cuenta con su propio estado (nuevo, contactado,
  *    confirmado, cancelado…): los nuevos y contactados son "por confirmar". Cuando ya está en Dropi manda
  *    el estado de Dropi, pero la fecha sigue siendo la del pedido de la landing.
@@ -32,7 +33,7 @@
 class DashboardDropi extends Model
 {
     public const RANGOS = ['hoy', 'ayer', 'semana', 'mes', 'mes_pasado', 'trimestre', 'siempre', 'personalizado'];
-    public const CANALES = ['todos', 'landing', 'whatsapp'];
+    public const CANALES = ['todos', 'landing', 'club', 'whatsapp'];
 
     /** La orden de Dropi se escribe después del pedido de la landing: hasta 14 días. */
     private const VENTANA_ADELANTE = 14 * 86400;
@@ -132,9 +133,9 @@ class DashboardDropi extends Model
     /* ─────────────────────────────  Resumen  ───────────────────────────── */
 
     /**
-     * Resumen del período. $canal ('todos', 'landing' o 'whatsapp') recorta tarjetas, tablas de
+     * Resumen del período. $canal ('todos', 'landing', 'club' o 'whatsapp') recorta tarjetas, tablas de
      * transportadora/producto, estados y gráficos; el desglose por canal y los embudos siempre
-     * traen los dos canales, para compararlos.
+     * traen todos los canales, para compararlos.
      *
      * @return array|null  ['hay_datos' => false] si no hay ni órdenes de Dropi ni pedidos de la landing.
      */
@@ -158,7 +159,7 @@ class DashboardDropi extends Model
         $res   = self::agregar($filtrar($entradas), []);   // lo que se ve según el canal elegido
         $ambos = self::agregar($entradas, []);             // comparación entre canales
         $res['canal']   = $ambos['canal'];
-        $res['embudos'] = ['landing' => $ambos['canal']['landing'], 'whatsapp' => $ambos['canal']['whatsapp']];
+        $res['embudos'] = $ambos['canal'];
         $res['anterior'] = $hayPrev ? self::agregar($filtrar($anteriores), [])['total'] : null;
 
         // "Desde siempre" arranca en la primera orden, no en el año 2000.
@@ -187,7 +188,7 @@ class DashboardDropi extends Model
      * landing que pueden corresponderles y aplica la misma regla del dashboard.
      *
      * @param array<int, array<string, mixed>> $ordenes filas con id, dropi_id, telefono, fecha_pedido
-     * @return array<int, 'landing'|'whatsapp'>
+     * @return array<int, 'landing'|'club'|'whatsapp'>
      */
     public function canalesDe(array $ordenes): array
     {
@@ -203,6 +204,21 @@ class DashboardDropi extends Model
             (clone $min)->modify('-' . (self::VENTANA_ADELANTE / 86400) . ' days'),
             (clone $max)->modify('+2 days')
         ));
+    }
+
+    /**
+     * Los pedidos del club hechos en [desde, hasta), con el estado y el dinero que ya dice Dropi (los mismos números del
+     * dashboard), por id de pedido.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function delClub(DateTime $desde, DateTime $hasta): array
+    {
+        $out = [];
+        foreach ($this->entradas($desde, $hasta) as $o) {
+            if ($o['canal'] === 'club') $out[(int)substr($o['id'], 1)] = $o + ['esperado' => self::esperadoDe($o)];
+        }
+        return $out;
     }
 
     /* ─────────────────────────────  Lectura  ───────────────────────────── */
@@ -238,6 +254,7 @@ class DashboardDropi extends Model
      */
     private function entradas(DateTime $desde, DateTime $hasta): array
     {
+        new Pedido(); // asegura las columnas canal y dropi_estado
         $antes = (clone $desde)->modify('-30 days');
         return self::construirEntradas(
             $this->pedidosDelPeriodo($desde, $hasta),
@@ -276,12 +293,12 @@ class DashboardDropi extends Model
         }
     }
 
-    /** Todos los pedidos que entraron por la landing en el período, en cualquier estado (también los cancelados). */
+    /** Todos los pedidos que entraron por la landing o el club en el período, en cualquier estado (también los cancelados). */
     private function pedidosDelPeriodo(DateTime $desde, DateTime $hasta): array
     {
         try {
             $stmt = $this->db->prepare('
-                SELECT p.id, p.telefono, p.created_at, p.estado, p.precio_total, p.utilidad_total, pr.nombre AS producto
+                SELECT p.id, p.telefono, p.created_at, p.estado, p.precio_total, p.utilidad_total, p.canal, pr.nombre AS producto
                 FROM pedidos p
                 LEFT JOIN productos pr ON pr.id = p.producto_id
                 WHERE p.created_at >= :desde AND p.created_at < :hasta
@@ -303,7 +320,7 @@ class DashboardDropi extends Model
         try {
             new Pedido(); // asegura la columna dropi_estado
             $stmt = $this->db->prepare("
-                SELECT id, telefono, created_at, dropi_order_id
+                SELECT id, telefono, created_at, dropi_order_id, canal
                 FROM pedidos
                 WHERE created_at >= :desde AND created_at < :hasta
                   AND (estado <> 'cancelado' OR dropi_estado IN ('cancelado', 'devolucion'))
@@ -372,14 +389,28 @@ class DashboardDropi extends Model
     /**
      * Qué órdenes de Dropi vienen de la landing y cuáles no.
      *
-     * @return array<int, 'landing'|'whatsapp'>  canal por id de orden
+     * @return array<int, 'landing'|'club'|'whatsapp'>  canal por id de orden
      */
     public static function clasificarCanales(array $ordenes, array $pedidos): array
     {
         $pares = self::emparejar($ordenes, $pedidos);
+        $delPedido = [];
+        foreach ($pedidos as $p) $delPedido[(int)$p['id']] = self::canalDePedido($p);
         $canales = [];
-        foreach ($ordenes as $o) $canales[(int)$o['id']] = isset($pares[(int)$o['id']]) ? 'landing' : 'whatsapp';
+        foreach ($ordenes as $o) $canales[(int)$o['id']] = $delPedido[$pares[(int)$o['id']] ?? 0] ?? 'whatsapp';
         return $canales;
+    }
+
+    private static function canalDePedido(array $p): string
+    {
+        return ($p['canal'] ?? null) === 'club' ? 'club' : 'landing';
+    }
+
+    /** Canal de una orden: el suyo o el del mapa id → canal; lo que no se reconoce es WhatsApp / directo. */
+    private static function canalDe(array $o, array $canales): string
+    {
+        $c = $o['canal'] ?? ($canales[(int)$o['id']] ?? 'whatsapp');
+        return in_array($c, ['landing', 'club'], true) ? $c : 'whatsapp';
     }
 
     /** Estado con el que se cuenta un pedido de la landing que todavía no está en Dropi. */
@@ -390,7 +421,7 @@ class DashboardDropi extends Model
 
     /**
      * Las órdenes del período, de todos los canales, listas para sumar:
-     *  - cada pedido de la landing del período (cualquier estado): si ya está en Dropi manda el estado, el
+     *  - cada pedido de la landing o del club del período (cualquier estado): si ya está en Dropi manda el estado, el
      *    dinero y la transportadora de Dropi; si no, cuenta con su propio estado y su precio. La fecha es la
      *    del pedido, esté donde esté la orden de Dropi;
      *  - cada orden de Dropi del período que NO corresponde a un pedido de la landing: es de WhatsApp.
@@ -417,13 +448,17 @@ class DashboardDropi extends Model
 
         $entradas = [];
         foreach ($pedidosPeriodo as $p) {
+            $canal = self::canalDePedido($p);
             $oid = $ordenDe[(int)$p['id']] ?? null;
             $o = $oid !== null ? ($porId[$oid] ?? null) : null;
             if ($o !== null) {
                 $producto = trim((string)$o['producto']) !== '' ? trim((string)$o['producto']) : trim((string)($p['producto'] ?? ''));
-                $entradas[] = $entrada('p' . $p['id'], 'landing', (string)$o['estado'], $p['created_at'], $o, $producto, true);
+                $e = $entrada('p' . $p['id'], $canal, (string)$o['estado'], $p['created_at'], $o, $producto, true);
+                // Del club siempre se sabe el costo: se guardó con el pedido, aunque la orden de Dropi no esté emparejada.
+                if ($canal === 'club') $e['ganancia_estimada'] ??= isset($p['utilidad_total']) ? (float)$p['utilidad_total'] : null;
+                $entradas[] = $e;
             } else {
-                $entradas[] = $entrada('p' . $p['id'], 'landing', self::estadoDePedido((string)$p['estado']), $p['created_at'],
+                $entradas[] = $entrada('p' . $p['id'], $canal, self::estadoDePedido((string)$p['estado']), $p['created_at'],
                     ['valor' => $p['precio_total'] ?? 0, 'utilidad_landing' => $p['utilidad_total'] ?? null], trim((string)($p['producto'] ?? '')), false);
             }
         }
@@ -447,13 +482,13 @@ class DashboardDropi extends Model
     public static function agregar(array $ordenes, ?array $canales): array
     {
         $total = self::vacio();
-        $porCanal = ['landing' => self::vacio(), 'whatsapp' => self::vacio()];
+        $porCanal = ['landing' => self::vacio(), 'club' => self::vacio(), 'whatsapp' => self::vacio()];
         $porTransp = [];
         $porProducto = [];
 
         foreach ($ordenes as $o) {
             self::sumar($total, $o);
-            if ($canales !== null) self::sumar($porCanal[($o['canal'] ?? ($canales[(int)$o['id']] ?? 'whatsapp')) === 'landing' ? 'landing' : 'whatsapp'], $o);
+            if ($canales !== null) self::sumar($porCanal[self::canalDe($o, $canales)], $o);
 
             $t = self::nombreTransportadora((string)($o['transportadora'] ?? ''));
             $porTransp[$t] ??= self::vacio();
@@ -477,7 +512,7 @@ class DashboardDropi extends Model
         $productos = $lista($porProducto);
         return [
             'total'          => self::derivados($total),
-            'canal'          => $canales !== null ? ['landing' => self::derivados($porCanal['landing']), 'whatsapp' => self::derivados($porCanal['whatsapp'])] : [],
+            'canal'          => $canales !== null ? array_map([self::class, 'derivados'], $porCanal) : [],
             'transportadora' => $lista($porTransp),
             'producto'       => array_slice($productos, 0, self::MAX_PRODUCTOS),
             'productos_extra' => max(0, count($productos) - self::MAX_PRODUCTOS),
@@ -490,7 +525,7 @@ class DashboardDropi extends Model
      * por mes después. No grafica el futuro: termina en $hasta.
      *
      * @return array{paso: string, etiquetas: string[], claves: string[],
-     *               landing: array{ordenes: int[], ventas: float[]}, whatsapp: array{ordenes: int[], ventas: float[]}}
+     *               landing: array{ordenes: int[], ventas: float[]}, club: array{ordenes: int[], ventas: float[]}, whatsapp: array{ordenes: int[], ventas: float[]}}
      */
     public static function serie(array $ordenes, array $canales, DateTime $inicio, DateTime $hasta): array
     {
@@ -524,7 +559,7 @@ class DashboardDropi extends Model
         $salto = ['hora' => '+1 hour', 'dia' => '+1 day', 'semana' => '+1 week', 'mes' => '+1 month'][$paso];
 
         $out = ['paso' => $paso, 'etiquetas' => [], 'claves' => [],
-                'landing' => ['ordenes' => [], 'ventas' => []], 'whatsapp' => ['ordenes' => [], 'ventas' => []]];
+                'landing' => ['ordenes' => [], 'ventas' => []], 'club' => ['ordenes' => [], 'ventas' => []], 'whatsapp' => ['ordenes' => [], 'ventas' => []]];
         $indice = [];
         $limite = 0;
         while ($t < $hasta && $limite++ < 400) {
@@ -533,7 +568,7 @@ class DashboardDropi extends Model
                 $indice[$k] = count($out['claves']);
                 $out['claves'][] = $k;
                 $out['etiquetas'][] = $etiqueta($t);
-                foreach (['landing', 'whatsapp'] as $c) { $out[$c]['ordenes'][] = 0; $out[$c]['ventas'][] = 0.0; }
+                foreach (['landing', 'club', 'whatsapp'] as $c) { $out[$c]['ordenes'][] = 0; $out[$c]['ventas'][] = 0.0; }
             }
             $t = (clone $t)->modify($salto);
         }
@@ -542,7 +577,7 @@ class DashboardDropi extends Model
             try { $f = new DateTime((string)$o['fecha_pedido']); } catch (Exception $e) { continue; }
             $k = $clave($f);
             if (!isset($indice[$k])) continue;
-            $c = ($o['canal'] ?? ($canales[(int)$o['id']] ?? 'whatsapp')) === 'landing' ? 'landing' : 'whatsapp';
+            $c = self::canalDe($o, $canales);
             $out[$c]['ordenes'][$indice[$k]]++;
             if (($o['estado'] ?? '') !== 'cancelado') $out[$c]['ventas'][$indice[$k]] += (float)($o['valor'] ?? 0);
         }

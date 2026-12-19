@@ -12,6 +12,7 @@
 
     // Colores validados contra el fondo blanco (ver .claude/rediseno): verde de marca y violeta, separables aun con daltonismo
     var VERDE = { borde: '#17855F', relleno: 'rgba(23,133,95,.12)' };
+    var DORADO = { borde: '#D99200', relleno: 'rgba(217,146,0,.10)' }; // Club de clientes
     var MORADO = { borde: '#6A4CE2', relleno: 'rgba(106,76,226,.10)' };
 
     function plata(v) {
@@ -29,8 +30,10 @@
 
             var lineas = function (campo) {
                 var out = [];
-                if (d.canal !== 'whatsapp') out.push({ label: 'Landing', data: s.landing[campo], borderColor: MORADO.borde, backgroundColor: MORADO.relleno, fill: true });
-                if (d.canal !== 'landing') out.push({ label: 'WhatsApp / directo', data: s.whatsapp[campo], borderColor: VERDE.borde, backgroundColor: VERDE.relleno, fill: true });
+                var ver = function (c) { return d.canal === 'todos' || d.canal === c; };
+                if (ver('landing')) out.push({ label: 'Landing', data: s.landing[campo], borderColor: MORADO.borde, backgroundColor: MORADO.relleno, fill: true });
+                if (d.club && ver('club')) out.push({ label: 'Club', data: s.club[campo], borderColor: DORADO.borde, backgroundColor: DORADO.relleno, fill: true });
+                if (ver('whatsapp')) out.push({ label: 'WhatsApp / directo', data: s.whatsapp[campo], borderColor: VERDE.borde, backgroundColor: VERDE.relleno, fill: true });
                 return out.map(function (x) { x.tension = .35; x.pointRadius = 2; x.pointHoverRadius = 4; x.borderWidth = 2; return x; });
             };
             var base = function (extraY) {

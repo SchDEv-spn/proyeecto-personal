@@ -288,17 +288,49 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
 <?php endif; ?>
 
 <?php else: /* resultados */ ?>
-<?php if ($embudo['enviados'] === 0): ?>
+<?php if (!$r['hay']): ?>
     <section class="panel"><div class="panel__body club-vacio">
         <span class="club-vacio__ico" aria-hidden="true"><i class="fas fa-chart-simple"></i></span>
         <h2 class="club-tit">Aún no hay resultados</h2>
         <p class="club-nota">Aquí verás cuántos clientes abren su enlace, cuántos compran y cuánto ganas con el club.</p>
     </div></section>
-<?php else: ?>
-    <section class="panel"><div class="panel__head"><h2>Del enlace al pedido</h2></div><div class="panel__body">
-        <?php foreach ([['Enlaces creados', $embudo['enviados'], 'f-nuevo'], ['Abrieron la tienda', $embudo['abiertos'], 'f-enviado'], ['Usaron el regalo', $embudo['pedidos'], 'f-confirmado']] as [$t, $n, $c]): ?>
-            <div class="club-emb"><div><span><?= $t ?></span><b><?= $num($n) ?></b></div><div class="club-emb__barra"><span class="<?= $c ?>" style="width:<?= round($n / $embudo['enviados'] * 100, 1) ?>%"></span></div></div>
+<?php else:
+    $em = $r['embudo'];
+    // «De cada 10 clientes que reciben el enlace, 6 entran y 1 compra» (de cada 100 si compran muy pocos)
+    $cada = $em['pidieron'] > 0 && round($em['pidieron'] / max(1, $em['enviados']) * 10) < 1 ? 100 : 10;
+    $de   = static fn(int $x) => (int)round($x / max(1, $em['enviados']) * $cada);
+    $tarjetas = [
+        ['Vendido y entregado', $pesos($r['vendido']), $r['entregados'] ? $plural($r['entregados'], 'pedido', 'pedidos') . ', ' . $plural($r['art_entregados'], 'artículo', 'artículos') : 'Aún no hay entregados'],
+        ['Ganancia', $pesos($r['ganancia']), $r['fletes'] > 0 ? 'Descontados el regalo y ' . $pesos($r['fletes']) . ' de devoluciones' : 'Ya descontado el regalo'],
+        ['Regalos dados', $pesos($r['regalos']), $r['entregados'] === 1 ? 'En el entregado' : 'En los ' . $num($r['entregados']) . ' entregados'],
+        ['Artículos por pedido', $r['pedidos'] ? rtrim(rtrim(number_format($r['articulos'] / $r['pedidos'], 1, ',', '.'), '0'), ',') : '—', $plural($r['articulos'], 'artículo', 'artículos') . ' en ' . $plural($r['pedidos'], 'pedido', 'pedidos')],
+    ];
+?>
+    <nav class="club-filtros club-periodo" aria-label="Período">
+        <?php foreach (Club::PERIODOS as $k => $nombre): ?>
+            <a href="<?= $accion('index') ?>?tab=resultados&amp;p=<?= $k ?>" id="clubP-<?= $k ?>" data-club-ir<?= (string)$k === $p ? ' aria-current="true"' : '' ?>><?= $nombre ?></a>
         <?php endforeach; ?>
-    </div></section>
+    </nav>
+    <div class="club-kpis">
+        <?php foreach ($tarjetas as [$t, $v, $nota]): ?><section class="club-kpi"><h2><?= $t ?></h2><strong><?= $v ?></strong><span><?= $nota ?></span></section><?php endforeach; ?>
+    </div>
+    <div class="club-cols">
+        <section class="panel"><div class="panel__head"><h2>Del enlace a la entrega</h2></div><div class="panel__body">
+            <?php if ($em['enviados'] === 0): ?>
+                <p class="club-nota">No enviaste enlaces en este período.</p>
+            <?php else: ?>
+                <?php foreach ([['Enlaces enviados', $em['enviados'], 'f-nuevo'], ['Abrieron la tienda', $em['abiertos'], 'f-enviado'], ['Hicieron pedido', $em['pidieron'], 'f-confirmado'], ['Lo recibieron', $em['recibieron'], 'f-entregado']] as [$t, $n, $c]): ?>
+                    <div class="club-emb"><div><span><?= $t ?></span><b><?= $num($n) ?></b></div><div class="club-emb__barra"><span class="<?= $c ?>" style="width:<?= round($n / $em['enviados'] * 100, 1) ?>%"></span></div></div>
+                <?php endforeach; ?>
+                <?php if ($em['enviados'] >= 10): ?><p class="club-nota">De cada <?= $cada ?> clientes que reciben el enlace, <?= $plural($de($em['abiertos']), 'entra', 'entran') ?> y <?= $plural($de($em['pidieron']), 'compra', 'compran') ?>.</p><?php endif; ?>
+            <?php endif; ?>
+        </div></section>
+        <section class="panel"><div class="panel__head"><h2>Lo más pedido</h2></div><div class="panel__body">
+            <?php if (!$r['top']): ?><p class="club-nota">Todavía no hay pedidos en este período.</p><?php endif; ?>
+            <?php foreach ($r['top'] as $t): ?>
+                <div class="club-top"><?= $foto($t['foto']) ?><span><?= $e($t['nombre']) ?></span><b><?= $num($t['cantidad']) ?></b></div>
+            <?php endforeach; ?>
+        </div></section>
+    </div>
 <?php endif; ?>
 <?php endif; ?>

@@ -445,9 +445,71 @@ class Club extends Model
     }
 
     /** Del enlace al pedido (las ventas y la ganancia llegan con los pedidos del club). */
-    public function embudo(): array
+    public const PERIODOS = ['7' => '7 días', '30' => '30 días', 'mes' => 'Este mes', 'todo' => 'Todo'];
+
+    /**
+     * Pestaña «Resultados». El dinero y los estados salen de DashboardDropi: son los mismos números del canal «Club» en
+     * «Ventas reales». Las tarjetas y lo más pedido cuentan los pedidos hechos en el período; el embudo, los enlaces enviados
+     * en el período y hasta dónde llegó cada uno.
+     */
+    public function resultados(string $p): array
     {
-        $r = $this->db->query('SELECT COUNT(*) AS enviados, COALESCE(SUM(visto_at IS NOT NULL), 0) AS abiertos, COALESCE(SUM(cupon_usado_pedido_id IS NOT NULL), 0) AS pedidos FROM club_accesos')->fetch(PDO::FETCH_ASSOC);
-        return array_map('intval', $r);
+        $hoy = new DateTime('now', new DateTimeZone('America/Bogota'));
+        $periodo = in_array($p, ['7', '30'], true)
+            ? DashboardDropi::periodo('personalizado', (clone $hoy)->modify('-' . ((int)$p - 1) . ' days')->format('Y-m-d'), $hoy->format('Y-m-d'))
+            : DashboardDropi::periodo($p === 'mes' ? 'mes' : 'siempre');
+        $rango = [$periodo['inicio']->format('Y-m-d H:i:s'), $periodo['fin']->format('Y-m-d H:i:s')];
+        $ordenes = (new DashboardDropi())->delClub($periodo['inicio'], $periodo['fin']);
+
+        $leer = function (string $sql) use ($rango): array {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($rango);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        };
+
+        $r = ['vendido' => 0.0, 'ganancia' => 0.0, 'fletes' => 0.0, 'regalos' => 0.0, 'entregados' => 0, 'art_entregados' => 0,
+              'pedidos' => 0, 'articulos' => 0, 'top' => [], 'embudo' => ['enviados' => 0, 'abiertos' => 0, 'pidieron' => 0, 'recibieron' => 0]];
+
+        $pidio = $recibio = [];   // enlace => true
+        foreach ($leer("SELECT id, club_acceso_id, cantidad_total, descuento_total FROM pedidos WHERE canal = 'club' AND created_at >= ? AND created_at < ?") as $f) {
+            $o = $ordenes[(int)$f['id']] ?? null;
+            if (!$o) continue;
+            $pidio[(int)$f['club_acceso_id']] = true;
+            if ($o['estado'] === 'devolucion') $r['fletes'] += $o['flete_devolucion'];
+            if ($o['estado'] === 'cancelado') continue;
+            $r['pedidos']++;
+            $r['articulos'] += (int)$f['cantidad_total'];
+            if ($o['estado'] !== 'entregado') continue;
+            $recibio[(int)$f['club_acceso_id']] = true;
+            $r['entregados']++;
+            $r['art_entregados'] += (int)$f['cantidad_total'];
+            $r['vendido']  += $o['valor'];
+            $r['ganancia'] += (float)$o['esperado'];
+            $r['regalos']  += (float)$f['descuento_total'];
+        }
+        $r['ganancia'] -= $r['fletes'];
+
+        foreach ($leer('SELECT id, visto_at FROM club_accesos WHERE creado_at >= ? AND creado_at < ?') as $a) {
+            $pidioEste = isset($pidio[(int)$a['id']]);
+            $r['embudo']['enviados']++;
+            $r['embudo']['abiertos']   += (int)($a['visto_at'] !== null || $pidioEste);
+            $r['embudo']['pidieron']   += (int)$pidioEste;
+            $r['embudo']['recibieron'] += (int)isset($recibio[(int)$a['id']]);
+        }
+
+        foreach ($leer("
+            SELECT i.pedido_id, i.producto_id, i.nombre, i.cantidad, COALESCE(NULLIF(pr.imagen_principal, ''), i.foto) AS foto
+            FROM pedido_items i JOIN pedidos p ON p.id = i.pedido_id LEFT JOIN productos pr ON pr.id = i.producto_id
+            WHERE p.canal = 'club' AND p.created_at >= ? AND p.created_at < ? ORDER BY i.id") as $i) {
+            if (($ordenes[(int)$i['pedido_id']]['estado'] ?? 'cancelado') === 'cancelado') continue;
+            $t = &$r['top'][(int)$i['producto_id']];
+            $t = ['nombre' => $i['nombre'], 'foto' => $i['foto'], 'cantidad' => ($t['cantidad'] ?? 0) + (int)$i['cantidad']];
+            unset($t);
+        }
+        usort($r['top'], static fn($a, $b) => $b['cantidad'] <=> $a['cantidad']);
+        $r['top'] = array_slice($r['top'], 0, 5);
+
+        $r['hay'] = (bool)$this->db->query('SELECT 1 FROM club_accesos LIMIT 1')->fetchColumn();
+        return $r;
     }
 }

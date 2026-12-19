@@ -120,6 +120,7 @@ class Vendedora extends Model
     public static function elegibilidad(array $o, string $canal, int $vendedoraId): array
     {
         if ($canal === 'landing') return [false, 'Vino de la landing'];
+        if ($canal === 'club') return [false, 'Vino del club'];
         if (!empty($o['liquidacion_id'])) return [false, 'Ya liquidada'];
         if (!empty($o['vendedora_id']) && (int)$o['vendedora_id'] === $vendedoraId) return [false, 'Ya está con ella'];
         if (!empty($o['vendedora_id'])) return [false, 'Ya es de ' . ($o['vendedora_nombre'] ?? 'otra vendedora')];

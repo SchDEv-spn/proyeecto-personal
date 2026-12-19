@@ -38,7 +38,7 @@ class AdminPedidosController extends Controller
             'precio_total'   => $p['precio_total']   ?? null,
             'precio_venta'   => $p['precio_venta']   ?? null,
             'cantidad_total' => $p['cantidad_total'] ?? null,
-        ], $filas);
+        ], self::sinClub($filas));
     }
 
     /**
@@ -121,14 +121,17 @@ class AdminPedidosController extends Controller
         }
 
         // ======= Métricas sobre el rango =======
-        $totalPedidos    = count($pedidos);
+        // Las tarjetas, el embudo y los gráficos de «Landing» no cuentan los pedidos del club (la tabla sí los trae):
+        // el club tiene su canal en «Ventas reales».
+        $deLanding       = self::sinClub($pedidos);
+        $totalPedidos    = count($deLanding);
         $totalUtilidad   = 0.0;
         $totalVenta      = 0.0;
         $totalProveedor  = 0.0;
         $pedidosNuevos   = 0;
         $pedidosActivos  = 0;
 
-        foreach ($pedidos as $p) {
+        foreach ($deLanding as $p) {
             $estado = $p['estado'] ?? '';
 
             $cantidad = (int)($p['cantidad_total'] ?? 1);
@@ -188,6 +191,7 @@ class AdminPedidosController extends Controller
                 300
             );
         }
+        $pedidosPrev = self::sinClub($pedidosPrev);
 
         $prevPedidos  = count($pedidosPrev);
         $prevVenta    = 0.0;
@@ -253,8 +257,13 @@ class AdminPedidosController extends Controller
                 'producto_costo_envio' => $p['producto_costo_envio'] ?? null,
                 'cantidad_total'       => $p['cantidad_total']       ?? null,
                 'telefono'             => $p['telefono']             ?? null,
-            ], $pedidos),
+            ], $deLanding),
         ];
+    }
+
+    private static function sinClub(array $pedidos): array
+    {
+        return array_values(array_filter($pedidos, static fn($p) => ($p['canal'] ?? null) !== 'club'));
     }
 
     /**
@@ -300,7 +309,7 @@ class AdminPedidosController extends Controller
     /**
      * Ventas reales: lo que dicen las órdenes de Dropi importadas en Seguimiento y los pedidos de la landing, de
      * todos los canales. Tiene su propio período (dropi_rango: hoy, ayer, semana, mes, mes_pasado, trimestre,
-     * siempre, personalizado) y su propio canal (dropi_canal: todos, landing, whatsapp), distintos del filtro de
+     * siempre, personalizado) y su propio canal (dropi_canal: todos, landing, club, whatsapp), distintos del filtro de
      * los pedidos de la landing de más abajo. Lee los parámetros de la dirección. null si no se pudo leer.
      */
     private function datosDropi(): ?array
@@ -314,6 +323,7 @@ class AdminPedidosController extends Controller
             );
             $canalD = (string)($_GET['dropi_canal'] ?? 'todos');
             $dropi  = $dash->resumen($periodoD, $canalD);
+            if ($dropi) $dropi['hay_club'] = $canalD === 'club' || (new Pedido())->hayDelClub() || (new Club())->encendido();
             if ($dropi && !empty($dropi['hay_datos'])) {
                 $act = $dropi['total'];
                 $ant = $dropi['anterior'];
