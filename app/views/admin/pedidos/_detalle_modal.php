@@ -104,6 +104,18 @@ $_entrega = [
     </div>
     <?php endif; ?>
 
+    <?php $_porSalir = empty($pedido['dropi_order_id']) && in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true); ?>
+    <?php if ($_porSalir && $telLimpio !== ''): ?>
+    <!-- ¿POSITIVO O NEGATIVO?: lo llena funciones.js con el historial del teléfono en Dropi -->
+    <div class="pd-card pd-cliente js-cliente-dropi" data-id="<?= (int)$pedido['id'] ?>" role="status">
+      <div class="pd-fila__txt">
+        <span class="pd-fila__lb">Cliente en Dropi</span>
+        <span class="pd-cliente__texto js-cliente-texto">Consultando si recibe o devuelve…</span>
+      </div>
+      <span class="status-tag js-cliente-nivel" hidden></span>
+    </div>
+    <?php endif; ?>
+
     <!-- ESTADO: pasos que se guardan al tocar -->
     <section class="pd-sec" aria-labelledby="pdEstado<?= (int)$pedido['id'] ?>">
       <h3 class="pd-sec__titulo" id="pdEstado<?= (int)$pedido['id'] ?>">¿En qué va? · se guarda al tocar</h3>
@@ -264,11 +276,11 @@ $_entrega = [
     <details class="pd-card pd-dropi"<?= $_abrirDropi ? ' open' : '' ?>>
       <summary class="pd-dropi__resumen">
         <span class="pd-dropi__titulo">Envío en Dropi</span>
-        <span class="pd-fila__lb"><?= $_transElegida !== '' ? htmlspecialchars($_transElegida) : 'Automática' ?></span>
+        <span class="pd-dropi__precio js-env-precio" role="status"><?= $_transElegida !== '' ? htmlspecialchars($_transElegida) : 'Automática' ?></span>
         <i class="fas fa-chevron-down pd-dropi__chev" aria-hidden="true"></i>
       </summary>
       <form class="js-envio-dropi envio-dropi" data-id="<?= (int)$pedido['id'] ?>" data-oficina="<?= $_esOficina ? '1' : '0' ?>"
-            data-cotizar="<?= in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true) ? '1' : '0' ?>">
+            data-cotizar="<?= $_porSalir ? '1' : '0' ?>">
         <div class="envio-dropi__fila">
           <label class="envio-dropi__label" for="envTrans<?= (int)$pedido['id'] ?>">Transportadora</label>
           <div class="envio-dropi__control">
@@ -299,6 +311,11 @@ $_entrega = [
         <div class="js-env-enviar" data-dropi-badge></div>
       </form>
     </details>
+    <?php elseif ($_porSalir): ?>
+    <div class="pd-card pd-dropi pd-dropi--fijo">
+      <p class="pd-dropi__titulo">Envío en Dropi</p>
+      <p class="envio-dropi__resumen">Este producto no está unido a uno de Dropi: por eso no se puede cotizar el envío.</p>
+    </div>
     <?php elseif (!empty($pedido['dropi_order_id']) && ($_transElegida !== '' || $_ofiElegida !== '')): ?>
     <div class="pd-card pd-dropi pd-dropi--fijo">
       <p class="pd-dropi__titulo">Envío en Dropi</p>

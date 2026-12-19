@@ -39,6 +39,7 @@ class EnvioDropi
     private const CLAVE_TRANSPORTADORAS = 'dropi_transportadoras_cache';
 
     private DropiMcpCliente $mcp;
+    private string $errorConexion = 'Dropi no está conectado: conéctalo en Seguimiento.';
 
     public static function conectado(): bool
     {
@@ -70,10 +71,9 @@ class EnvioDropi
             }
         }
 
-        if (!$this->conectar()) return $this->fallo('Dropi no está conectado: conéctalo en Seguimiento.');
+        if (!$this->conectar()) return $this->fallo($this->errorConexion);
 
-        $telefono = preg_replace('/\D+/', '', (string)($pedido['telefono'] ?? ''));
-        if (strlen($telefono) === 12 && str_starts_with($telefono, '57')) $telefono = substr($telefono, 2);
+        $telefono = self::telefonoNacional((string)($pedido['telefono'] ?? ''));
 
         // 1) Si un intento anterior quedó en duda, ¿Dropi sí la creó?
         if (str_starts_with((string)($pedido['dropi_sync_error'] ?? ''), self::PREFIJO_DUDA)) {
@@ -193,7 +193,10 @@ class EnvioDropi
         $d = self::aplanar((array)($r['datos'] ?? []));
         $ent = self::porcentaje($d['delivery_probability'] ?? null);
         $dev = self::porcentaje($d['return_probability'] ?? null);
-        if ($ent === null && $dev === null) return $sin;
+        if ($ent === null && $dev === null) {
+            error_log('[Dropi] historial del cliente sin porcentajes; campos: ' . implode(', ', array_keys($d)));
+            return $sin;
+        }
         $ent = (float)$ent; $dev = (float)$dev;
         if ($ent <= 0 && $dev <= 0) return $sin;
 
@@ -205,6 +208,39 @@ class EnvioDropi
             'etiqueta'     => $etiqueta,
             'texto'        => 'Entrega ' . self::fmt($ent) . ' % · Devuelve ' . self::fmt($dev) . ' %' . ($etiqueta !== '' ? ' · ' . $etiqueta : ''),
         ];
+    }
+
+    /**
+     * ¿Cliente positivo o negativo? Para mostrarlo al abrir el pedido, con la misma regla con que se retiene
+     * el envío (UMBRAL_ENTREGAS). Con pocas entregas pero ninguna devolución (lo demás va en camino) no se le
+     * llama negativo: queda por verificar.
+     * @return array{ok: bool, nivel?: string, titulo?: string, texto?: string, error?: string}
+     */
+    public function cliente(string $telefono): array
+    {
+        $telefono = self::telefonoNacional($telefono);
+        if ($telefono === '') return ['ok' => false, 'error' => 'El pedido no tiene teléfono.'];
+        if (!$this->conectar()) return ['ok' => false, 'error' => $this->errorConexion];
+        $r = $this->riesgo($telefono);
+        if (!empty($r['fallo'])) return ['ok' => false, 'error' => $r['fallo']];
+        if (!$r['con_datos']) {
+            [$nivel, $titulo] = ['sin_datos', 'Sin historial'];
+        } elseif ($r['entregas'] > self::UMBRAL_ENTREGAS) {
+            [$nivel, $titulo] = ['positivo', 'Positivo'];
+        } elseif ($r['devoluciones'] > 0) {
+            [$nivel, $titulo] = ['negativo', 'Negativo'];
+        } else {
+            [$nivel, $titulo] = ['verificar', 'Por verificar'];
+        }
+        return ['ok' => true, 'nivel' => $nivel, 'titulo' => $titulo,
+                'texto' => $r['con_datos'] ? $r['texto'] : 'Dropi todavía no tiene entregas ni devoluciones de este número.'];
+    }
+
+    /** Solo dígitos y sin el 57 del país, como lo espera Dropi. */
+    private static function telefonoNacional(string $telefono): string
+    {
+        $telefono = preg_replace('/\D+/', '', $telefono);
+        return strlen($telefono) === 12 && str_starts_with($telefono, '57') ? substr($telefono, 2) : $telefono;
     }
 
     /** @return array{ok: bool, ciudad?: string, departamento?: string, zip?: string, error?: string} */
@@ -285,7 +321,10 @@ class EnvioDropi
     {
         if (isset($this->mcp)) return true;
         $t = (new DropiMcpAuth())->tokenVigente();
-        if (empty($t['ok'])) return false;
+        if (empty($t['ok'])) {
+            if (!empty($t['error'])) $this->errorConexion = (string)$t['error'];
+            return false;
+        }
         $this->mcp = new DropiMcpCliente($t['token']);
         return true;
     }
@@ -329,7 +368,7 @@ class EnvioDropi
      */
     public function cotizar(array $pedido, int $dropiProductId, array $lineas): array
     {
-        if (!$this->conectar()) return ['ok' => false, 'error' => 'Dropi no está conectado: conéctalo en Seguimiento.'];
+        if (!$this->conectar()) return ['ok' => false, 'error' => $this->errorConexion];
         $destino = $this->destino((string)($pedido['departamento'] ?? ''), (string)($pedido['municipio'] ?? ''));
         if (!$destino['ok']) return ['ok' => false, 'error' => $destino['error']];
         if ($destino['id'] <= 0 || $destino['dane'] === '') {
@@ -369,13 +408,16 @@ class EnvioDropi
             $opciones[] = [
                 'id'       => $id,
                 'nombre'   => $nombre !== '' ? self::nombreBonito($nombre) : 'Transportadora ' . $id,
-                'costo'    => $costo !== null ? (int)round((float)preg_replace('/[^\d.]/', '', (string)$costo)) : null,
+                'costo'    => $costo !== null ? self::pesos((string)$costo) : null,
                 'servicio' => trim((string)self::buscar($o, ['service', 'servicio'])),
                 'trayecto' => trim((string)self::buscar($o, ['trajectory', 'trayecto'])),
             ];
         }
         usort($opciones, fn($a, $b) => ($a['costo'] ?? PHP_INT_MAX) <=> ($b['costo'] ?? PHP_INT_MAX));
-        if (!$opciones) return ['ok' => false, 'error' => 'Dropi respondió pero no se entendieron las opciones.', 'crudo' => $r['datos'] ?? null];
+        if (!$opciones) {
+            error_log('[Dropi] cotización sin opciones: ' . mb_substr((string)json_encode($r['datos'] ?? null, JSON_UNESCAPED_UNICODE), 0, 600));
+            return ['ok' => false, 'error' => 'Dropi respondió, pero sin precios de envío para ' . $destino['ciudad'] . '.', 'crudo' => $r['datos'] ?? null];
+        }
         return ['ok' => true, 'opciones' => $opciones, 'ciudad' => $destino['ciudad']];
     }
 
@@ -478,6 +520,14 @@ class EnvioDropi
         if ($v === null || $v === '' || $v === 'null') return null;
         $n = (float)str_replace(',', '.', preg_replace('/[^\d.,]/', '', (string)$v));
         return $n;
+    }
+
+    /** "12500.5", "12.500", "$ 12.500,00" → pesos enteros: un punto o coma con 3 cifras detrás separa miles. */
+    private static function pesos(string $v): int
+    {
+        $v = preg_replace('/[^\d.,]/', '', $v);
+        $v = preg_replace('/[.,](?=\d{3}(?:[.,]|$))/', '', $v);
+        return (int)round((float)str_replace(',', '.', $v));
     }
 
     private static function fmt(float $n): string

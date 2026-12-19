@@ -7298,6 +7298,14 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .pd-dropi[open] .pd-dropi__chev { transform: rotate(180deg); }
 .pd-dropi > .envio-dropi { padding: 0 var(--sp-4) var(--sp-4); }
 .pd-dropi--fijo { padding: var(--sp-3) var(--sp-4); }
+.pd-dropi__precio { font-size: var(--text-sm); font-weight: 700; color: var(--tx-muted); text-align: right; }
+.pd-dropi__precio.is-listo { color: var(--tx); }
+.pd-dropi__precio.is-error { color: var(--red); }
+
+/* Cliente en Dropi: positivo o negativo */
+.pd-cliente { display: flex; align-items: center; gap: var(--sp-3); min-height: 52px; padding: var(--sp-2) var(--sp-4); }
+.pd-cliente__texto { font-size: var(--text-sm); color: var(--tx); overflow-wrap: anywhere; }
+.pd-cliente .status-tag { flex: none; }
 .pd-dropi--fijo .envio-dropi__resumen { margin: var(--sp-1) 0 0; }
 
 @media (max-width: 991px) {

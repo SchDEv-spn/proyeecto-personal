@@ -1698,6 +1698,7 @@
 
       if (json.ok) {
         if (display) display.textContent = json.telefono;
+        window.consultarClienteDropi?.(form.closest('.pedido-modal-wrap')?.querySelector('.js-cliente-dropi'));
         form.style.display = 'none';
         if (display) display.style.display = '';
         const btn = wrap?.querySelector('.btn-edit-field');
@@ -2762,7 +2763,11 @@ document.addEventListener('submit', async (e) => {
     try {
       const r = await fetch(baseUrl() + '/AdminPedidos/opcionesEnvio?id=' + encodeURIComponent(form.dataset.id));
       const d = await r.json();
-      if (!d.ok) { form.querySelector('.js-env-msg').textContent = d.error || ''; return; }
+      if (!d.ok) {
+        form.querySelector('.js-env-msg').textContent = d.error || '';
+        precio(form, 'No se pudo cotizar', 'is-error');
+        return;
+      }
       const sel = form.querySelector('.js-env-trans');
       const actual = String(d.elegida?.transportadora_id || 0);
       [...sel.options].forEach((o) => { if (o.value !== '0') o.remove(); });
@@ -2777,20 +2782,77 @@ document.addEventListener('submit', async (e) => {
         sel.appendChild(o);
       }
       sel.value = actual;
-      if (!d.conectado) form.querySelector('.js-env-msg').textContent = 'Dropi no está conectado: conéctalo en Seguimiento para ver las transportadoras.';
+      if (!d.conectado) {
+        form.querySelector('.js-env-msg').textContent = 'Dropi no está conectado: conéctalo en Seguimiento para ver las transportadoras.';
+        if (form.dataset.cotizar === '1') precio(form, 'Dropi sin conectar', 'is-error');
+      }
       pintarOficinas(form, d.oficinas || []);
       // Pedidos que aún no salen: los precios se piden solos al abrir el detalle.
       if (d.conectado && form.dataset.cotizar === '1') cotizar(form);
     } catch (e) {
-      delete form.dataset.cargado;
+      form.querySelector('.js-env-msg').textContent = 'No se pudo consultar Dropi. Cierra el pedido y vuelve a abrirlo.';
+      precio(form, 'No se pudo cotizar', 'is-error');
     }
   }
 
+  // El precio se ve sin desplegar «Envío en Dropi», en su encabezado.
+  function precio(form, texto, clase) {
+    const el = form.closest('.pd-dropi')?.querySelector('.js-env-precio');
+    if (!el) return;
+    el.textContent = texto;
+    el.className = 'pd-dropi__precio js-env-precio' + (clase ? ' ' + clase : '');
+  }
+
+  // El de la transportadora elegida; en automática, Interrapidísimo si es a oficina o el más barato si es a domicilio.
+  function pintarPrecio(form) {
+    const opciones = (form._opciones || []).filter((o) => o.costo != null);
+    const sel = form.querySelector('.js-env-trans');
+    if (!form._opciones) return;
+    if (sel.value !== '0') {
+      const op = opciones.find((o) => String(o.id) === sel.value);
+      const nombre = sel.options[sel.selectedIndex]?.textContent || '';
+      precio(form, op ? op.nombre + ' · ' + fmt(op.costo) : nombre + ' · sin precio', op ? 'is-listo' : 'is-error');
+      return;
+    }
+    const inter = form.dataset.oficina === '1' ? opciones.find((o) => /^inter/i.test(o.nombre)) : null;
+    if (inter) precio(form, inter.nombre + ' · ' + fmt(inter.costo), 'is-listo');
+    else if (opciones.length) precio(form, 'Desde ' + fmt(opciones[0].costo) + ' · ' + opciones[0].nombre, 'is-listo');
+    else precio(form, 'Sin precio', 'is-error');
+  }
+
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('.js-env-trans')) pintarPrecio(e.target.closest('.js-envio-dropi'));
+  });
+
+  // «Cliente en Dropi»: positivo o negativo según su teléfono.
+  async function cliente(caja) {
+    if (!caja) return;
+    caja.dataset.cargado = '1';
+    const texto = caja.querySelector('.js-cliente-texto');
+    const nivel = caja.querySelector('.js-cliente-nivel');
+    nivel.hidden = true;
+    texto.textContent = 'Consultando si recibe o devuelve…';
+    try {
+      const r = await fetch(baseUrl() + '/AdminPedidos/clienteDropi?id=' + encodeURIComponent(caja.dataset.id));
+      const d = await r.json();
+      texto.textContent = d.ok ? d.texto : (d.error || 'No se pudo consultar.');
+      if (!d.ok) return;
+      nivel.textContent = d.titulo;
+      nivel.className = 'status-tag js-cliente-nivel ' + ({ positivo: 'status-entregado', negativo: 'status-cancelado', verificar: 'status-contactado' }[d.nivel] || 'status-nuevo');
+      nivel.hidden = false;
+    } catch (e) {
+      texto.textContent = 'No se pudo consultar Dropi. Cierra el pedido y vuelve a abrirlo.';
+    }
+  }
+  window.consultarClienteDropi = cliente;
+
   // El detalle llega por Ajax: se carga cuando aparece el formulario.
   new MutationObserver(() => {
+    document.querySelectorAll('.js-cliente-dropi:not([data-cargado])').forEach(cliente);
     document.querySelectorAll('.js-envio-dropi:not([data-cargado])').forEach(cargar);
   }).observe(document.body, { childList: true, subtree: true });
-  document.querySelectorAll('.js-envio-dropi').forEach(cargar);
+  document.querySelectorAll('.js-cliente-dropi:not([data-cargado])').forEach(cliente);
+  document.querySelectorAll('.js-envio-dropi:not([data-cargado])').forEach(cargar);
 
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.js-env-cotizar');
@@ -2804,11 +2866,19 @@ document.addEventListener('submit', async (e) => {
     const sel = form.querySelector('.js-env-trans');
     caja.hidden = false;
     caja.textContent = 'Preguntando precios a Dropi…';
+    precio(form, 'Cotizando…');
     btn.disabled = true;
     try {
       const d = await post('cotizarEnvio', { id: form.dataset.id });
       caja.innerHTML = '';
-      if (!d.ok) { caja.textContent = d.error || 'No se pudo cotizar.'; return; }
+      if (!d.ok) {
+        caja.textContent = d.error || 'No se pudo cotizar.';
+        precio(form, 'No se pudo cotizar', 'is-error');
+        form.closest('details')?.setAttribute('open', ''); // que el motivo no quede escondido
+        return;
+      }
+      form._opciones = d.opciones;
+      pintarPrecio(form);
       d.opciones.forEach((op) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -2826,6 +2896,7 @@ document.addEventListener('submit', async (e) => {
             const o = document.createElement('option'); o.value = op.id; o.textContent = op.nombre; sel.appendChild(o);
           }
           sel.value = String(op.id);
+          pintarPrecio(form);
           caja.querySelectorAll('.envio-dropi__opcion').forEach((x) => x.classList.toggle('is-elegida', x === b));
           guardar(form); // se guarda sola: no hace falta «Guardar envío»
         });
@@ -2837,6 +2908,7 @@ document.addEventListener('submit', async (e) => {
       caja.appendChild(nota);
     } catch (err) {
       caja.textContent = 'Error de red. Intenta de nuevo.';
+      precio(form, 'No se pudo cotizar', 'is-error');
     } finally {
       btn.disabled = false;
     }

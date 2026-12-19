@@ -178,6 +178,8 @@ class DropiMcpCliente
             $j = json_decode($texto, true);
             if (is_array($j)) return $j;
         }
+        // Una lista sin nombre («[2]{id,name}:») se lee igual que las demás, bajo «items».
+        if (preg_match('/^\[\d*\]/', $texto)) $texto = 'items' . $texto;
         $lineas = preg_split('/\R/', $texto) ?: [];
         $i = 0;
         return self::bloque($lineas, $i, 0);
@@ -275,7 +277,8 @@ class DropiMcpCliente
 
     /**
      * Parte una fila por comas respetando las comillas ("a, b",c → ["a, b", "c"]); quita las
-     * comillas y resuelve los escapes. Un valor sin comillas se devuelve recortado.
+     * comillas y resuelve los escapes. Un valor sin comillas se devuelve recortado; null (p. ej. un
+     * municipio sin código postal) queda vacío, para no devolverle a Dropi la palabra «null».
      *
      * @return string[]
      */
@@ -302,14 +305,19 @@ class DropiMcpCliente
                 $conComillas = true;
                 $actual = ''; // lo que hubiera antes de la comilla son solo espacios
             } elseif ($ch === ',') {
-                $vals[] = $conComillas ? $actual : trim($actual);
+                $vals[] = $conComillas ? $actual : self::sinNull(trim($actual));
                 $actual = '';
                 $conComillas = false;
             } else {
                 $actual .= $ch;
             }
         }
-        $vals[] = $conComillas ? $actual : trim($actual);
+        $vals[] = $conComillas ? $actual : self::sinNull(trim($actual));
         return $vals;
+    }
+
+    private static function sinNull(string $v): string
+    {
+        return $v === 'null' ? '' : $v;
     }
 }
