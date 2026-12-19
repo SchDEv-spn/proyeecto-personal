@@ -771,6 +771,10 @@ class AdminPedidosController extends Controller
      */
     private function sincronizarDropi(int $pedidoId, bool $forzar = false): ?array
     {
+        // Igual que la Conversions API: un pedido de prueba en local jamás
+        // debe convertirse en un envío real a un proveedor.
+        if (es_entorno_local()) return null;
+
         try {
             $pedidoModel = new Pedido();
             $pedido = $pedidoModel->obtenerPorId($pedidoId);
@@ -779,24 +783,13 @@ class AdminPedidosController extends Controller
             // Idempotencia: si ya tiene orden creada, no reintentar solo.
             if (!empty($pedido['dropi_order_id'])) return null;
 
-            // Varios productos (club): enviarlo con uno solo saldría mal. Se avisa para crearla a mano; al aparecer
-            // en Dropi, DropiPedidosSync la une a este pedido por el teléfono.
-            if ($pedido['productos_n'] > 1) {
-                $error = EnvioDropi::PREFIJO_VARIOS . 'Trae ' . $pedido['productos_n'] . ' productos distintos. Cuando la crees, el pedido se une solo.';
-                $pedidoModel->guardarDropiResultado($pedidoId, null, $error);
-                return ['ok' => false, 'error' => $error, 'dropi_order_id' => null];
-            }
-
             $productoModel = new Producto();
             $producto = $productoModel->obtenerPorId((int)$pedido['producto_id']);
             $dropiProductId = (int)($producto['dropi_product_id'] ?? 0);
 
             // Este producto no viene de Dropi: no es un error, es un no-op.
-            if ($dropiProductId <= 0) return null;
-
-            // Igual que la Conversions API: un pedido de prueba en local jamás
-            // debe convertirse en un envío real a un proveedor.
-            if (es_entorno_local()) return null;
+            // Con varios productos sigue: lineasDropiVarios() dice cuál falta por unir.
+            if ($dropiProductId <= 0 && $pedido['productos_n'] <= 1) return null;
 
             // Reclama el pedido antes de tocar la red: un doble clic en
             // "Confirmar", o el fallback de funciones.js reintentando por un
@@ -846,6 +839,8 @@ class AdminPedidosController extends Controller
      */
     private function lineasDropi(array $pedido, Producto $productoModel): array
     {
+        if ($pedido['productos_n'] > 1) return $this->lineasDropiVarios($pedido, $productoModel);
+
         // Mapa color => variation_id (solo tiene valores si el producto es
         // VARIABLE en Dropi; se llena al importarlo o al editarlo).
         $variacionesPorColor = [];
@@ -871,12 +866,40 @@ class AdminPedidosController extends Controller
         return ['ok' => true, 'lineas' => $lineas];
     }
 
+    /**
+     * Las líneas de un pedido con varios productos (club), cada una con su producto de Dropi y su precio ya descontado.
+     * Si algo no cuadra no se manda nada a medias: se dice qué arreglar.
+     */
+    private function lineasDropiVarios(array $pedido, Producto $productoModel): array
+    {
+        $lineas = [];
+        $proveedores = [];
+        $variantes = [];   // por producto: color => variante de Dropi
+        foreach ((new Pedido())->items((int)$pedido['id']) as $i) {
+            $id = (int)$i['producto_id'];
+            $producto = $productoModel->obtenerPorId($id) ?: [];
+            $dropiId = (int)($producto['dropi_product_id'] ?? 0);
+            if ($dropiId <= 0) return ['ok' => false, 'error' => "«{$i['nombre']}» no está unido a un producto de Dropi. Únelo en el producto o crea la orden a mano."];
+            $proveedores[(int)($producto['dropi_proveedor_id'] ?? 0)] = true;
+
+            $variantes[$id] ??= array_filter(array_column($productoModel->obtenerColoresConVariacionDropi($id), 'dropi_variation_id', 'color'));
+            $variante = (int)($variantes[$id][$i['color']] ?? 0);
+            if ($variantes[$id] && $variante <= 0) return ['ok' => false, 'error' => "El color '{$i['color']}' de «{$i['nombre']}» no está unido a su variante de Dropi (edítalo en el producto)."];
+
+            // El mismo producto en dos colores que Dropi no distingue va en una sola línea.
+            $k = $dropiId . '-' . $variante;
+            $lineas[$k] ??= ['id' => $dropiId, 'variation_id' => $variante ?: null, 'quantity' => 0, 'price' => (float)$i['precio']];
+            $lineas[$k]['quantity'] += (int)$i['cantidad'];
+        }
+        if (count($proveedores) > 1) return ['ok' => false, 'error' => 'Los productos de este pedido ya no son del mismo proveedor: saldría en varios envíos. Crea las órdenes a mano en Dropi.'];
+        return ['ok' => true, 'lineas' => EnvioDropi::repartir(array_values($lineas), (int)round((float)$pedido['precio_total']))];
+    }
+
     /** Pedido + su producto de Dropi, para las acciones de «Envío en Dropi». */
     private function pedidoParaEnvio(int $id): array
     {
         $pedido = $id > 0 ? (new Pedido())->obtenerPorId($id) : null;
         if (!$pedido) return ['error' => 'Pedido no encontrado.'];
-        if ($pedido['productos_n'] > 1) return ['error' => 'Este pedido trae varios productos: crea la orden a mano en Dropi.'];
         $producto = (new Producto())->obtenerPorId((int)$pedido['producto_id']);
         $dropiProductId = (int)($producto['dropi_product_id'] ?? 0);
         if ($dropiProductId <= 0) return ['error' => 'El producto de este pedido no viene de Dropi.'];

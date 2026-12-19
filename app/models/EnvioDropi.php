@@ -40,9 +40,6 @@ class EnvioDropi
 
     private DropiMcpCliente $mcp;
 
-    /** Con esto empieza el aviso de un pedido con varios productos (club): todavía no se envía solo. */
-    public const PREFIJO_VARIOS = 'VARIOS: ';
-
     public static function conectado(): bool
     {
         return (new DropiMcpAuth())->conectado();
@@ -53,7 +50,8 @@ class EnvioDropi
      *                        municipio, tipo_entrega, direccion, nota_entrega, cantidad_total,
      *                        precio_total, dropi_sync_error, created_at)
      * @param int   $dropiProductId
-     * @param array $lineas   [['variation_id' => ?int, 'quantity' => int], …] (una por color)
+     * @param array $lineas   [['variation_id' => ?int, 'quantity' => int], …] (una por color). Si el pedido trae varios
+     *                        productos, cada línea dice además el suyo y su precio: 'id' y 'price' (ver repartir())
      * @param bool  $forzar   true = no mirar el riesgo (el admin ya decidió enviarlo)
      * @return array{ok: bool, dropi_order_id: ?int, error: ?string, retenido?: bool, riesgo?: array}
      */
@@ -104,7 +102,7 @@ class EnvioDropi
 
         $productos = [];
         foreach ($lineas as $l) {
-            $item = ['id' => $dropiProductId, 'price' => $precioUnidad, 'quantity' => max(1, (int)$l['quantity'])];
+            $item = ['id' => $l['id'] ?? $dropiProductId, 'price' => $l['price'] ?? $precioUnidad, 'quantity' => max(1, (int)$l['quantity'])];
             if (!empty($l['variation_id'])) $item['variation_id'] = (int)$l['variation_id'];
             $productos[] = $item;
         }
@@ -343,8 +341,8 @@ class EnvioDropi
         $precioUnidad = (int)round((float)($pedido['precio_total'] ?? 0) / $cantidad);
         $productos = [];
         foreach ($lineas as $l) {
-            $item = ['id' => $dropiProductId, 'type' => !empty($l['variation_id']) ? 'VARIABLE' : 'SIMPLE',
-                     'quantity' => max(1, (int)$l['quantity']), 'price' => $precioUnidad];
+            $item = ['id' => $l['id'] ?? $dropiProductId, 'type' => !empty($l['variation_id']) ? 'VARIABLE' : 'SIMPLE',
+                     'quantity' => max(1, (int)$l['quantity']), 'price' => (int)round($l['price'] ?? $precioUnidad)];
             if (!empty($l['variation_id'])) $item['variation_id'] = (int)$l['variation_id'];
             $productos[] = $item;
         }
@@ -418,6 +416,35 @@ class EnvioDropi
         $ajustes->set(self::CLAVE_OFICINAS, json_encode($todas, JSON_UNESCAPED_UNICODE));
     }
 
+    /**
+     * Reparte el descuento entre las líneas de un pedido con varios productos, en proporción a su precio: Dropi le cobra
+     * al cliente la suma de las líneas, y tiene que dar exactamente el total que él vio. Cuando sobran unos pesos que no
+     * se dejan repartir en pesos enteros (todas las líneas con varias unidades), van como centavos en una línea.
+     *
+     * @param array $lineas  con 'price' (por unidad, sin descuento) y 'quantity'
+     */
+    public static function repartir(array $lineas, int $total): array
+    {
+        $subtotal = array_sum(array_map(static fn($l) => $l['price'] * $l['quantity'], $lineas));
+        if ($subtotal <= 0) return $lineas;
+        $resto = $total;
+        foreach ($lineas as &$l) {
+            $l['price'] = (int)floor($l['price'] * $total / $subtotal);
+            $resto -= $l['price'] * $l['quantity'];
+        }
+        unset($l);
+
+        $orden = array_keys($lineas);
+        usort($orden, static fn($a, $b) => $lineas[$b]['quantity'] <=> $lineas[$a]['quantity']);
+        foreach ($orden as $k) {   // de la que tiene más unidades a la que tiene menos: con una de 1 siempre queda exacto
+            $mas = intdiv($resto, $lineas[$k]['quantity']);
+            $lineas[$k]['price'] += $mas;
+            $resto -= $mas * $lineas[$k]['quantity'];
+        }
+        if ($resto > 0) $lineas[$k]['price'] = round($lineas[$k]['price'] + $resto / $lineas[$k]['quantity'], 2);
+        return $lineas;
+    }
+
     /** Orden ya creada para este pedido (por shop_order_id o por teléfono), últimos 3 días. */
     private function buscarOrdenExistente(array $pedido, string $telefono): ?int
     {
@@ -430,7 +457,8 @@ class EnvioDropi
             $tel  = preg_replace('/\D+/', '', (string)($o['customer_phone'] ?? ($o['phone'] ?? '')));
             if (($shop !== '' && $shop === (string)($pedido['id'] ?? '')) || ($telefono !== '' && str_ends_with($tel, $telefono))) {
                 $id = self::idDeOrden($o);
-                if ($id) return $id;
+                // Un cliente del club puede tener varios pedidos seguidos: la orden de otro no es la de este.
+                if ($id && !(new Pedido())->ordenEsDeOtro($id, (int)($pedido['id'] ?? 0))) return $id;
             }
         }
         return null;

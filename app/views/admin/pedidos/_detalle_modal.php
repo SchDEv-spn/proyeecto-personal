@@ -291,12 +291,7 @@ $_entrega = [
       $_transElegida = trim((string)($pedido['dropi_transportadora'] ?? ''));
       $_ofiElegida = trim((string)($pedido['dropi_oficina'] ?? ''));
     ?>
-    <?php if ($_varios && empty($pedido['dropi_order_id'])): ?>
-    <div class="pd-card pd-dropi pd-dropi--fijo">
-      <p class="pd-dropi__titulo">Envío en Dropi</p>
-      <p class="envio-dropi__resumen">Trae varios productos: crea la orden a mano en Dropi, por $<?= number_format($precioTotal,0,',','.') ?>. Cuando aparezca allá, el pedido se une solo.</p>
-    </div>
-    <?php elseif ($_prodDropi > 0 && empty($pedido['dropi_order_id'])):
+    <?php if ($_prodDropi > 0 && empty($pedido['dropi_order_id'])):
       // Plegado; se abre solo si falta escoger la oficina y el pedido aún no sale.
       $_abrirDropi = $_esOficina && $_ofiElegida === '' && in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true); ?>
     <details class="pd-card pd-dropi"<?= $_abrirDropi ? ' open' : '' ?>>

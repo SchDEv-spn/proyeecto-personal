@@ -366,10 +366,6 @@ function dropi_badge_html(int $pedidoId, $orderId, ?string $error): string
             . '<small class="dropi-badge__hint">' . $h($dato) . '</small>'
             . $boton('Enviar a Dropi', $autorizado ? 1 : 0, '');
     }
-    if (str_starts_with($error, EnvioDropi::PREFIJO_VARIOS)) {
-        return '<small class="dropi-badge--retenido"><i class="fas fa-hand"></i> Créala a mano en Dropi</small>'
-            . '<small class="dropi-badge__hint">' . $h(substr($error, strlen(EnvioDropi::PREFIJO_VARIOS))) . '</small>';
-    }
     if (str_starts_with($error, EnvioDropi::PREFIJO_DUDA)) {
         return '<small class="dropi-badge--error" title="' . $h($error) . '"><i class="fas fa-circle-question"></i> Dropi: revisar</small>'
             . $boton('Revisar y reintentar', 1, '');

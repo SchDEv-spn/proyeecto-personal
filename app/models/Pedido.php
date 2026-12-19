@@ -492,6 +492,14 @@ class Pedido extends Model
         return true;
     }
 
+    /** ¿Esa orden de Dropi ya es de otro pedido? */
+    public function ordenEsDeOtro(int $dropiOrderId, int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM pedidos WHERE dropi_order_id = ? AND id <> ? LIMIT 1');
+        $stmt->execute([$dropiOrderId, $id]);
+        return (bool)$stmt->fetchColumn();
+    }
+
     public function guardarDropiResultado(int $id, ?int $dropiOrderId, ?string $error): bool
     {
         $sql = "UPDATE pedidos SET dropi_order_id = :oid, dropi_sync_error = :err WHERE id = :id";
