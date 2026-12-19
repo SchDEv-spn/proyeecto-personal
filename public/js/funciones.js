@@ -989,7 +989,31 @@
   };
   const trampaFoco = window.crearTrampaFoco ? window.crearTrampaFoco(modalOverlay) : null;
 
+  // Celular: el botón «atrás» cierra el pedido en vez de sacar de la pantalla. Al abrir se deja una entrada en
+  // el historial; si se cierra de otra forma, esa entrada se quita (y su popstate no debe hacer nada más).
+  let enHistorial = false, quitandoEntrada = false;
+  const dejarEntrada = () => {
+    if (enHistorial || quitandoEntrada || !window.matchMedia('(max-width: 991px)').matches) return;
+    try { history.pushState({ pedidoAbierto: true }, ''); enHistorial = true; } catch { /* sin historial */ }
+  };
+  // En captura: este «atrás» es solo del pedido, no del filtro de fechas ni de las otras hojas
+  window.addEventListener('popstate', (e) => {
+    if (quitandoEntrada) {
+      quitandoEntrada = false;
+      e.stopImmediatePropagation();
+      if (modalOverlay.classList.contains('is-open')) dejarEntrada(); // se volvió a abrir muy rápido
+      return;
+    }
+    if (!enHistorial) return;
+    enHistorial = false;
+    e.stopImmediatePropagation();
+    const mensaje = document.querySelector('.wa-picker-overlay .wa-picker-close');
+    if (mensaje) { mensaje.click(); dejarEntrada(); return; } // primero se cierra el mensaje de WhatsApp
+    closeModal();
+  }, true);
+
   const openModal = () => {
+    if (!modalOverlay.classList.contains('is-open')) dejarEntrada();
     modalOverlay.classList.add('is-open');
     modalOverlay.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
@@ -997,6 +1021,10 @@
   };
 
   const closeModal = () => {
+    if (enHistorial) {
+      enHistorial = false;
+      if (history.state?.pedidoAbierto) { quitandoEntrada = true; history.back(); }
+    }
     modalOverlay.classList.remove('is-open');
     modalOverlay.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');

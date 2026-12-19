@@ -7213,12 +7213,27 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
     font-size: var(--text-sm); color: var(--tx-muted);
   }
   .is-bajando .pd-barra__txt { font-size: var(--text-base); font-weight: 700; color: var(--tx); }
-  #pedidoModal .modal-close { flex: none; box-shadow: none; font-size: 18px; }
+  /* Rojita para que se encuentre de una vez; entra girando cuando el pedido termina de subir y gira al tocarla */
+  #pedidoModal .modal-close, #pedidoModal .modal-close:hover { flex: none; box-shadow: none; font-size: 18px; background: var(--coral-bg); color: var(--coral-tx); }
+  #pedidoModal .modal-close { transition: scale .14s ease-out; }
+  #pedidoModal .modal-close i { transition: rotate .2s ease-out; }
+  #pedidoModal.is-open .modal-close { animation: x-entra .38s ease-out .16s backwards; }
+  #pedidoModal .modal-close:active { scale: .86; }
+  #pedidoModal .modal-close:active i { rotate: 90deg; }
   #pedidoModal .modal-body { overscroll-behavior: contain; }
 }
 /* Al abrir desde un aviso el foco va a la X: en pantallas táctiles ese aro sobra (con teclado sí se ve) */
 @media (max-width: 599px) and (pointer: coarse) { #pedidoModal .modal-close:focus-visible { outline: none; } }
-@media (max-width: 599px) and (prefers-reduced-motion: reduce) { #pedidoModal .modal-card { transition: none; } }
+@keyframes x-entra {
+  0%   { opacity: 0; transform: scale(.3) rotate(-120deg); }
+  65%  { opacity: 1; transform: scale(1.14) rotate(8deg); }
+  100% { transform: none; }
+}
+@media (max-width: 599px) and (prefers-reduced-motion: reduce) {
+  #pedidoModal .modal-card { transition: none; }
+  #pedidoModal.is-open .modal-close { animation: none; }
+  #pedidoModal .modal-close:active, #pedidoModal .modal-close:active i { scale: none; rotate: none; }
+}
 
 .pd-head { padding: var(--sp-5) calc(44px + var(--sp-6)) var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: 2px; }
 .pd-meta { margin: 0; font-size: var(--text-sm); color: var(--tx-muted); }
