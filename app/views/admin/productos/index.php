@@ -251,6 +251,7 @@
                                                 <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $idProd ?>"
                                                    class="prod-btn"
                                                    aria-label="Producto: editar <?= $nombre ?>"><span class="solo-ancho">Producto</span><span class="solo-cel">Editar</span></a>
+                                                <?php if ($activo): /* apagada, el enlace no le abre a nadie */ ?>
                                                 <button type="button"
                                                         class="prod-ico js-copy"
                                                         data-copy="<?= htmlspecialchars($landingUrlAbs) ?>"
@@ -258,10 +259,11 @@
                                                         aria-label="Copiar el enlace para anuncios de <?= $nombre ?>">
                                                     <i class="fas fa-link" aria-hidden="true"></i><span class="solo-cel">Copiar link</span>
                                                 </button>
+                                                <?php endif; ?>
                                                 <a href="<?= htmlspecialchars($landingUrl) ?>"
                                                    target="_blank" rel="noopener"
                                                    class="prod-ico"
-                                                   title="Ver la página"
+                                                   title="<?= $activo ? 'Ver la página' : 'Ver la página (apagada: solo la ves tú)' ?>"
                                                    aria-label="Ver la página de <?= $nombre ?>">
                                                     <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
                                                 </a>

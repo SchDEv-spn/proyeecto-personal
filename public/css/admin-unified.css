@@ -7571,6 +7571,7 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   }
   #tablaProductos .prod-estado--no::before { content: none; }
   #tablaProductos .prod-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #tablaProductos .prod-acciones:not(:has(.js-copy)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* landing apagada: no hay enlace que copiar */
   #tablaProductos .prod-acciones > a.prod-ico,
   #tablaProductos .prod-acciones > .prod-mas { display: none; }   /* Ver página y ⋯ (eliminar) quedan para el PC */
   #tablaProductos .prod-btn,

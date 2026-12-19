@@ -372,7 +372,7 @@ class AdminProductosController extends Controller
             // Costo: lo que Dropi te cobra a ti, no el precio sugerido al público.
             'precio_proveedor'       => $n['costo'] > 0 ? $n['costo'] : '',
             'costo_envio'            => 0,
-            'activo'                 => 1,
+            'activo'                 => $volver === 'club' ? 0 : 1, // traído desde el club: sin landing, salvo que el dueño la marque
             'colores'                => $colores,
             'dropi_product_id'       => (string)$n['id'],
             // Proveedor con el id al que pertenece: si el admin cambia el id, el proveedor ya no vale.

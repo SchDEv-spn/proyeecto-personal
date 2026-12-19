@@ -46,6 +46,17 @@ class LandingController extends Controller
         header('Cache-Control: no-cache, must-revalidate');
     }
 
+    /**
+     * Landing apagada (producto inactivo): no existe para nadie, salvo el dueño con su sesión (la vista previa
+     * del editor) y quien acaba de pedir y vuelve a ver su confirmación. Los pedidos de quien ya tenía la
+     * página abierta sí entran: enviarPedido() no pregunta esto.
+     */
+    private function exigirLandingEncendida(array $producto): void
+    {
+        if ((int)($producto['activo'] ?? 1) === 1 || !empty($_SESSION['usuario_id']) || !empty($_SESSION['success'])) return;
+        $this->notFound('Este producto no está disponible en este momento.');
+    }
+
     public function index()
     {
         $this->permitirBfcache();
@@ -68,6 +79,8 @@ class LandingController extends Controller
             }
             $productoId = (int)$producto['id'];
         }
+
+        $this->exigirLandingEncendida($producto);
 
         $success = $_SESSION['success'] ?? '';
         unset($_SESSION['success']);
@@ -814,6 +827,8 @@ class LandingController extends Controller
 
         $configModel = new LandingConfig();
         $config      = $configModel->obtenerPorProducto($productoId) ?? [];
+
+        $this->exigirLandingEncendida($producto);
 
         $success = $_SESSION['success'] ?? '';
         unset($_SESSION['success']);

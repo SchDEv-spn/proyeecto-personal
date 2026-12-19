@@ -114,7 +114,7 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
                             <div>
                                 <h3><?= $e($p['nombre']) ?></h3>
                                 <span class="club-fila__precio-movil"><?= $pesos($p['precio_venta']) ?></span>
-                                <?php if (!(int)$p['activo']): ?><span class="club-nota">Inactivo en Productos</span><?php endif; ?>
+                                <?php if (!(int)$p['activo']): ?><span class="club-nota">Sin landing, solo en el club</span><?php endif; ?>
                             </div>
                         </div>
                         <span class="club-dato club-dato--pc"><?= $pesos($p['precio_venta']) ?></span>

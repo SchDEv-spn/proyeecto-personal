@@ -144,8 +144,9 @@
                                 <label class="check-row">
                                     <input type="checkbox" name="activo" value="1"
                                            <?= ((int)$activoVal === 1) ? 'checked' : '' ?>>
-                                    <span>Producto activo (visible en landings)</span>
+                                    <span>Landing encendida (página de venta)</span>
                                 </label>
+                                <small class="help">Apagada, nadie puede abrir la página y el producto queda «Inactivo». Igual se puede vender en el Club. Ojo: si tienes anuncios con ese enlace, dejan de funcionar.</small>
                             </div>
                         </div>
                     </div>

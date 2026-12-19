@@ -136,8 +136,9 @@
                                 <label class="check-row">
                                     <input type="checkbox" name="activo" value="1"
                                            <?= (!isset($old['activo']) || $old['activo']) ? 'checked' : '' ?>>
-                                    <span>Producto activo (visible en landings)</span>
+                                    <span>Crear su landing (página de venta)</span>
                                 </label>
+                                <small class="help">Sin marcar, nadie puede abrir la página y el producto queda «Inactivo». Igual se puede vender en el Club. La enciendes cuando quieras desde «Editar producto».</small>
                             </div>
                         </div>
                     </div>
