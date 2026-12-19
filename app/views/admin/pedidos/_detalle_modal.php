@@ -107,12 +107,17 @@ $_entrega = [
     <?php $_porSalir = empty($pedido['dropi_order_id']) && in_array($estadoActual, ['nuevo', 'contactado', 'confirmado'], true); ?>
     <?php if ($_porSalir && $telLimpio !== ''): ?>
     <!-- ¿POSITIVO O NEGATIVO?: lo llena funciones.js con el historial del teléfono en Dropi -->
-    <div class="pd-card pd-cliente js-cliente-dropi" data-id="<?= (int)$pedido['id'] ?>" role="status">
-      <div class="pd-fila__txt">
-        <span class="pd-fila__lb">Cliente en Dropi</span>
-        <span class="pd-cliente__texto js-cliente-texto">Consultando si recibe o devuelve…</span>
+    <div class="pd-card pd-cliente js-cliente-dropi" data-id="<?= (int)$pedido['id'] ?>" data-nivel="cargando" role="status">
+      <span class="pd-cliente__icono" aria-hidden="true"><i class="fas fa-user js-cliente-icono"></i></span>
+      <div class="pd-cliente__txt">
+        <strong class="pd-cliente__titulo js-cliente-nivel">Revisando al cliente…</strong>
+        <span class="pd-cliente__nota js-cliente-texto">Consultando su historial en Dropi</span>
       </div>
-      <span class="status-tag js-cliente-nivel" hidden></span>
+      <div class="pd-cliente__datos js-cliente-datos">
+        <div class="pd-cliente__barra" aria-hidden="true"><span class="js-cliente-barra-si"></span><span class="js-cliente-barra-no"></span></div>
+        <span class="pd-cliente__dato"><i class="fas fa-check" aria-hidden="true"></i> Recibe <strong class="js-cliente-recibe">–</strong></span>
+        <span class="pd-cliente__dato pd-cliente__dato--no"><i class="fas fa-rotate-left" aria-hidden="true"></i> Devuelve <strong class="js-cliente-devuelve">–</strong></span>
+      </div>
     </div>
     <?php endif; ?>
 

@@ -7302,10 +7302,34 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .pd-dropi__precio.is-listo { color: var(--tx); }
 .pd-dropi__precio.is-error { color: var(--red); }
 
-/* Cliente en Dropi: positivo o negativo */
-.pd-cliente { display: flex; align-items: center; gap: var(--sp-3); min-height: 52px; padding: var(--sp-2) var(--sp-4); }
-.pd-cliente__texto { font-size: var(--text-sm); color: var(--tx); overflow-wrap: anywhere; }
-.pd-cliente .status-tag { flex: none; }
+/* Cliente en Dropi: positivo o negativo. El color solo tiñe el círculo; el nivel se lee también en el ícono y el título */
+.pd-cliente {
+  --cli-bg: var(--surface-3); --cli-tx: var(--tx-muted);
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center;
+  gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+}
+.pd-cliente[data-nivel="positivo"]  { --cli-bg: var(--mint);     --cli-tx: var(--green-dark); }
+.pd-cliente[data-nivel="negativo"]  { --cli-bg: var(--coral-bg); --cli-tx: var(--coral-tx); }
+.pd-cliente[data-nivel="verificar"],
+.pd-cliente[data-nivel="error"]     { --cli-bg: var(--sun-bg);   --cli-tx: var(--sun-tx); }
+.pd-cliente[data-nivel="sin_datos"] { --cli-bg: var(--lilac);    --cli-tx: var(--lilac-tx); }
+.pd-cliente__icono {
+  width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--cli-bg); color: var(--cli-tx); font-size: 17px; transition: background var(--t), color var(--t);
+}
+.pd-cliente__txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pd-cliente__titulo { font-size: var(--text-base); font-weight: 700; line-height: 1.3; color: var(--tx); }
+.pd-cliente__nota { font-size: var(--text-sm); line-height: 1.4; color: var(--tx-muted); overflow-wrap: anywhere; }
+.pd-cliente__datos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2) var(--sp-3); }
+.pd-cliente__datos[hidden] { display: none; }
+.pd-cliente__barra { flex: 1 0 100%; height: 8px; border-radius: var(--r-full); background: var(--surface-3); display: flex; gap: 2px; overflow: hidden; }
+.pd-cliente__barra span { width: 0; background: var(--green-light); transition: width .4s ease-out; }
+.pd-cliente__barra span:last-child { background: var(--coral); }
+.pd-cliente__dato { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--tx-muted); }
+.pd-cliente__dato i { font-size: 12px; color: var(--green-dark); }
+.pd-cliente__dato--no i { color: var(--coral-tx); }
+.pd-cliente__dato strong { color: var(--tx); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .pd-cliente__icono, .pd-cliente__barra span { transition: none; } }
 .pd-dropi--fijo .envio-dropi__resumen { margin: var(--sp-1) 0 0; }
 
 @media (max-width: 991px) {

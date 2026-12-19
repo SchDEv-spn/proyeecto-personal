@@ -2829,19 +2829,29 @@ document.addEventListener('submit', async (e) => {
     if (!caja) return;
     caja.dataset.cargado = '1';
     const texto = caja.querySelector('.js-cliente-texto');
-    const nivel = caja.querySelector('.js-cliente-nivel');
-    nivel.hidden = true;
-    texto.textContent = 'Consultando si recibe o devuelve…';
+    const titulo = caja.querySelector('.js-cliente-nivel');
+    const datos = caja.querySelector('.js-cliente-datos');
+    const pct = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' %';
+    const pintar = (nivel, t, nota, d) => {
+      caja.dataset.nivel = nivel;
+      titulo.textContent = t;
+      texto.textContent = nota;
+      caja.querySelector('.js-cliente-icono').className = 'js-cliente-icono fas ' + ({ positivo: 'fa-thumbs-up', negativo: 'fa-thumbs-down', verificar: 'fa-hourglass-half', error: 'fa-triangle-exclamation' }[nivel] || 'fa-user');
+      const hay = d && d.recibe != null;
+      datos.hidden = !hay && nivel !== 'cargando';
+      caja.querySelector('.js-cliente-recibe').textContent = hay ? pct(d.recibe) : '–';
+      caja.querySelector('.js-cliente-devuelve').textContent = hay ? pct(d.devuelve) : '–';
+      caja.querySelector('.js-cliente-barra-si').style.width = (hay ? d.recibe : 0) + '%';
+      caja.querySelector('.js-cliente-barra-no').style.width = (hay ? d.devuelve : 0) + '%';
+    };
+    pintar('cargando', 'Revisando al cliente…', 'Consultando su historial en Dropi');
     try {
       const r = await fetch(baseUrl() + '/AdminPedidos/clienteDropi?id=' + encodeURIComponent(caja.dataset.id));
       const d = await r.json();
-      texto.textContent = d.ok ? d.texto : (d.error || 'No se pudo consultar.');
-      if (!d.ok) return;
-      nivel.textContent = d.titulo;
-      nivel.className = 'status-tag js-cliente-nivel ' + ({ positivo: 'status-entregado', negativo: 'status-cancelado', verificar: 'status-contactado' }[d.nivel] || 'status-nuevo');
-      nivel.hidden = false;
+      if (d.ok) pintar(d.nivel, d.titulo, d.texto, d);
+      else pintar('error', 'No se pudo revisar al cliente', d.error || 'Intenta de nuevo en un momento.');
     } catch (e) {
-      texto.textContent = 'No se pudo consultar Dropi. Cierra el pedido y vuelve a abrirlo.';
+      pintar('error', 'No se pudo revisar al cliente', 'Cierra el pedido y vuelve a abrirlo.');
     }
   }
   window.consultarClienteDropi = cliente;

@@ -214,7 +214,7 @@ class EnvioDropi
      * ¿Cliente positivo o negativo? Para mostrarlo al abrir el pedido, con la misma regla con que se retiene
      * el envío (UMBRAL_ENTREGAS). Con pocas entregas pero ninguna devolución (lo demás va en camino) no se le
      * llama negativo: queda por verificar.
-     * @return array{ok: bool, nivel?: string, titulo?: string, texto?: string, error?: string}
+     * @return array{ok: bool, nivel?: string, titulo?: string, texto?: string, recibe?: float, devuelve?: float, error?: string}
      */
     public function cliente(string $telefono): array
     {
@@ -224,16 +224,20 @@ class EnvioDropi
         $r = $this->riesgo($telefono);
         if (!empty($r['fallo'])) return ['ok' => false, 'error' => $r['fallo']];
         if (!$r['con_datos']) {
-            [$nivel, $titulo] = ['sin_datos', 'Sin historial'];
+            [$nivel, $titulo] = ['sin_datos', 'Cliente sin historial'];
         } elseif ($r['entregas'] > self::UMBRAL_ENTREGAS) {
-            [$nivel, $titulo] = ['positivo', 'Positivo'];
+            [$nivel, $titulo] = ['positivo', 'Cliente positivo'];
         } elseif ($r['devoluciones'] > 0) {
-            [$nivel, $titulo] = ['negativo', 'Negativo'];
+            [$nivel, $titulo] = ['negativo', 'Cliente negativo'];
         } else {
-            [$nivel, $titulo] = ['verificar', 'Por verificar'];
+            [$nivel, $titulo] = ['verificar', 'Cliente por verificar'];
+        }
+        if (!$r['con_datos']) {
+            return ['ok' => true, 'nivel' => $nivel, 'titulo' => $titulo, 'texto' => 'Dropi aún no tiene entregas ni devoluciones de este número.'];
         }
         return ['ok' => true, 'nivel' => $nivel, 'titulo' => $titulo,
-                'texto' => $r['con_datos'] ? $r['texto'] : 'Dropi todavía no tiene entregas ni devoluciones de este número.'];
+                'texto' => 'Según Dropi' . ($r['etiqueta'] !== '' ? ' · ' . $r['etiqueta'] : ''),
+                'recibe' => round($r['entregas'], 1), 'devuelve' => round($r['devoluciones'], 1)];
     }
 
     /** Solo dígitos y sin el 57 del país, como lo espera Dropi. */
