@@ -1,65 +1,56 @@
 <?php
 /**
- * «Fotos y video» de un producto del club. Lo incluye _contenido.php (usa sus $e, $accion y $foto).
- * Espera $medios = ['producto' => fila, 'lista' => por puesto]. Cada archivo se guarda al escogerlo.
+ * «Fotos y video» de un producto del club. Lo incluye _contenido.php (usa sus $e y $accion).
+ * Espera $medios = ['producto' => fila, 'lista' => por puesto]. Los cuadros van en el orden de la tienda y cada
+ * archivo se guarda al escogerlo: el campo tapa todo el cuadro, así que se toca en cualquier parte.
  */
 $mp      = $medios['producto'];
 $lista   = $medios['lista'];
 $ocultos = csrf_field() . '<input type="hidden" name="id" value="' . $mp['id'] . '"><input type="hidden" name="medios" value="' . $mp['id'] . '">';
-$subir = static function (int $puesto, bool $lleno, string $texto) use ($accion, $ocultos): void {
-    $video = $puesto === ClubMedios::VIDEO; ?>
-    <form method="post" action="<?= $accion('subirMedio') ?>" enctype="multipart/form-data" class="<?= $lleno ? 'btn-detail club-cambiar' : 'club-subir' ?>" data-club-subir="<?= $video ? 'video' : 'foto' ?>" data-tope="<?= ClubMedios::tope($video) ?>">
-        <?= $ocultos ?><input type="hidden" name="puesto" value="<?= $puesto ?>">
-        <?php if ($lleno): ?><span>Cambiar</span><?php else: ?>
-            <i class="fas fa-<?= $video ? 'video' : 'image' ?>" aria-hidden="true"></i><b><?= $texto ?></b>
-            <small class="club-subir__cel">Desde tu celular</small><small class="club-subir__pc">O arrástral<?= $video ? 'o' : 'a' ?> aquí</small>
-        <?php endif; ?>
-        <input type="file" name="archivo" id="clubMedio-<?= $puesto ?>" required accept="<?= $video ? 'video/mp4,video/quicktime,video/webm' : 'image/jpeg,image/png,image/webp' ?>" aria-label="<?= $lleno ? 'Cambiar ' . ($video ? 'el video' : 'la foto ' . $puesto) : $texto ?>">
-        <noscript><button type="submit" class="btn-primary">Guardar</button></noscript>
-    </form>
-<?php };
-$quitar = static function (int $puesto) use ($accion, $ocultos): void {
-    $cosa = $puesto === ClubMedios::VIDEO ? 'el video' : 'la foto ' . $puesto; ?>
-    <form method="post" action="<?= $accion('quitarMedio') ?>" data-club data-club-foco="clubMedio-<?= $puesto ?>" data-club-confirmar="¿Quitar <?= $cosa ?>?">
-        <?= $ocultos ?><input type="hidden" name="puesto" value="<?= $puesto ?>">
-        <button type="submit" class="btn-detail club-rojo" aria-label="Quitar <?= $cosa ?>">Quitar</button>
-    </form>
-<?php };
-$v = $lista[ClubMedios::VIDEO] ?? null;
+$puestos = [1 => 'Foto 1', 2 => 'Foto 2', 3 => 'Foto 3', ClubMedios::VIDEO => 'Video'];
+$princ   = trim((string)$mp['imagen_principal']);
+if ($princ !== '' && !preg_match('#^(https?://|/)#i', $princ)) $princ = BASE_URL . (preg_match('#uploads/|public/#i', $princ) ? '/' : '/public/uploads/productos/') . $princ;
 ?>
 <a class="club-volver" href="<?= $accion('index') ?>?tab=productos" data-club-ir data-club-foco="clubMedios-<?= $mp['id'] ?>"><i class="fas fa-chevron-left" aria-hidden="true"></i> Volver a los productos</a>
-<section class="panel"><div class="panel__body club-medios__prod">
-    <?= $foto($mp['imagen_principal']) ?>
-    <div><h2 class="club-tit" id="clubMediosTit" tabindex="-1"><?= $e($mp['nombre']) ?></h2>
-        <p class="club-nota">Esta es la foto principal. Siempre sale de primera y se cambia en <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $mp['id'] ?>">«Editar producto»</a>.</p></div>
+<section class="panel"><div class="panel__body club-medios">
+    <div class="club-medios__tit">
+        <h2 class="club-tit" id="clubMediosTit" tabindex="-1"><?= $e($mp['nombre']) ?></h2>
+        <p class="club-nota">Toca un cuadro para subir. Se guarda solo.</p>
+    </div>
+    <div class="club-gal">
+        <a class="club-medio club-medio--princ" href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $mp['id'] ?>" aria-label="Foto principal: se cambia en Editar producto">
+            <?php if ($princ !== ''): ?><img src="<?= $e($princ) ?>" alt=""><?php else: ?><i class="fas fa-image" aria-hidden="true"></i><?php endif; ?>
+            <span class="club-medio__pie">Foto principal</span>
+        </a>
+        <?php foreach ($puestos as $i => $nombre):
+            $m = $lista[$i] ?? null; $video = $i === ClubMedios::VIDEO; $cosa = $video ? 'el video' : 'la foto ' . $i; ?>
+            <div class="club-medio<?= $m ? '' : ' is-vacio' ?><?= $video ? ' club-medio--video' : '' ?>">
+                <form method="post" action="<?= $accion('subirMedio') ?>" enctype="multipart/form-data" class="club-subir" data-club-subir="<?= $video ? 'video' : 'foto' ?>" data-tope="<?= ClubMedios::tope($video) ?>">
+                    <?= $ocultos ?><input type="hidden" name="puesto" value="<?= $i ?>">
+                    <?php if (!$m): ?><i class="fas fa-<?= $video ? 'video' : 'plus' ?>" aria-hidden="true"></i><b><?= $nombre ?></b>
+                    <?php else: ?>
+                        <?php if (!$video): ?><img src="<?= $e($m['url']) ?>" alt="<?= $nombre ?>">
+                        <?php else: ?>
+                            <?php if ($m['portada'] !== ''): ?><img src="<?= $e($m['portada']) ?>" alt="Video"><?php else: ?><video src="<?= $e($m['url']) ?>#t=0.5" preload="metadata" muted playsinline></video><?php endif; ?>
+                            <span class="club-medio__play" aria-hidden="true"><i class="fas fa-play"></i></span>
+                        <?php endif; ?>
+                        <span class="club-medio__pie">Cambiar<?= $video && $m['segundos'] ? ' · ' . intdiv($m['segundos'], 60) . ':' . str_pad((string)($m['segundos'] % 60), 2, '0', STR_PAD_LEFT) : '' ?></span>
+                    <?php endif; ?>
+                    <input type="file" name="archivo" id="clubMedio-<?= $i ?>" required accept="<?= $video ? 'video/mp4,video/quicktime,video/webm' : 'image/jpeg,image/png,image/webp' ?>" aria-label="<?= ($m ? 'Cambiar ' : 'Subir ') . $cosa ?>">
+                    <noscript><button type="submit" class="btn-primary">Guardar</button></noscript>
+                </form>
+                <?php if ($m): ?>
+                    <form method="post" action="<?= $accion('quitarMedio') ?>" class="club-medio__quitar" data-club data-club-foco="clubMedio-<?= $i ?>" data-club-confirmar="¿Quitar <?= $cosa ?>?">
+                        <?= $ocultos ?><input type="hidden" name="puesto" value="<?= $i ?>">
+                        <button type="submit" aria-label="Quitar <?= $cosa ?>"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <div class="club-medios__pie">
+        <p class="club-nota">Las fotos se ven mejor cuadradas. El video, de 20 a 30 segundos y hasta <?= tamano_legible(ClubMedios::tope(true)) ?>.</p>
+        <?php if ($mp['club_activo']): ?><a class="btn-primary" href="<?= BASE_URL ?>/club/vista/producto/<?= $mp['id'] ?>" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i> Ver cómo queda en la tienda</a>
+        <?php else: ?><p class="club-nota">Está oculto: enciéndelo en la lista para verlo en la tienda.</p><?php endif; ?>
+    </div>
 </div></section>
-<div class="club-medios">
-    <section class="panel">
-        <div class="panel__head"><div><h2>Más fotos</h2><span class="club-nota">Hasta <?= ClubMedios::FOTOS ?>, además de la principal. Cuadradas se ven mejor.</span></div></div>
-        <div class="panel__body"><div class="club-medios__fotos">
-            <?php for ($i = 1; $i <= ClubMedios::FOTOS; $i++): $m = $lista[$i] ?? null; ?>
-                <div class="club-medio">
-                    <?php if ($m): ?>
-                        <div class="club-medio__marco"><img src="<?= $e($m['url']) ?>" alt="Foto <?= $i ?>"><span class="club-medio__chip">Foto <?= $i ?></span></div>
-                        <div class="club-medio__acc"><?php $subir($i, true, ''); $quitar($i); ?></div>
-                    <?php else: $subir($i, false, 'Subir foto ' . $i); endif; ?>
-                </div>
-            <?php endfor; ?>
-        </div></div>
-    </section>
-    <section class="panel">
-        <div class="panel__head"><div><h2>Video</h2><span class="club-nota">Uno, de hasta <?= tamano_legible(ClubMedios::tope(true)) ?>. Mejor corto, de unos 20 o 30 segundos.</span></div></div>
-        <div class="panel__body"><div class="club-medio club-medio--video">
-            <?php if ($v): ?>
-                <div class="club-medio__marco"><video src="<?= $e($v['url']) ?>" controls playsinline preload="<?= $v['portada'] !== '' ? 'none' : 'metadata' ?>"<?= $v['portada'] !== '' ? ' poster="' . $e($v['portada']) . '"' : '' ?>></video>
-                    <span class="club-medio__chip">Video<?= $v['segundos'] ? ' · ' . intdiv($v['segundos'], 60) . ':' . str_pad((string)($v['segundos'] % 60), 2, '0', STR_PAD_LEFT) : '' ?></span></div>
-                <div class="club-medio__acc"><?php $subir(ClubMedios::VIDEO, true, ''); $quitar(ClubMedios::VIDEO); ?></div>
-            <?php else: $subir(ClubMedios::VIDEO, false, 'Subir video'); endif; ?>
-        </div></div>
-    </section>
-</div>
-<div class="club-medios__pie">
-    <p class="club-solo"><i class="fas fa-check" aria-hidden="true"></i> Cada archivo se guarda solo al subirlo.</p>
-    <?php if ($mp['club_activo']): ?><a class="btn-detail" href="<?= BASE_URL ?>/club/vista/producto/<?= $mp['id'] ?>"><i class="fas fa-eye" aria-hidden="true"></i> Ver cómo queda en la tienda</a>
-    <?php else: ?><p class="club-nota">Este producto está oculto. Enciéndelo en la lista para verlo en la tienda.</p><?php endif; ?>
-</div>

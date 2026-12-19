@@ -54,13 +54,15 @@ class ClubMedios extends Model
         return $out;
     }
 
-    /** @return array<int, array{fotos: int, video: bool}>  por producto, solo los que tienen algo */
-    public function conteo(): array
+    /** @return array<int, array{fotos: string[], video: ?string}>  por producto, solo los que tienen algo; video = su portada ('' si no tiene) */
+    public function resumen(): array
     {
         $out = [];
-        $sql = 'SELECT producto_id, SUM(puesto < 4) AS fotos, MAX(puesto = 4) AS video FROM club_medios GROUP BY producto_id';
-        foreach ($this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC) as $f) {
-            $out[(int)$f['producto_id']] = ['fotos' => (int)$f['fotos'], 'video' => (bool)$f['video']];
+        foreach ($this->db->query('SELECT producto_id, puesto, archivo, portada FROM club_medios ORDER BY producto_id, puesto')->fetchAll(PDO::FETCH_ASSOC) as $f) {
+            $id = (int)$f['producto_id'];
+            $out[$id] ??= ['fotos' => [], 'video' => null];
+            if ((int)$f['puesto'] === self::VIDEO) $out[$id]['video'] = self::url($f['portada']);
+            else $out[$id]['fotos'][] = self::url($f['archivo']);
         }
         return $out;
     }

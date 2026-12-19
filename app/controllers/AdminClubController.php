@@ -184,7 +184,7 @@ class AdminClubController extends Controller
             $datos += ['productos' => $club->productos(), 'conocidos' => $club->proveedoresConocidos(), 'cambiar' => $texto('cambiar') === '1',
                        'medios' => null, 'conMedios' => [], 'hallado' => null, 'catalogo' => null, 'cq' => mb_substr(trim($texto('cq')), 0, 60)];
             $medios = new ClubMedios();
-            $datos['conMedios'] = $medios->conteo();
+            $datos['conMedios'] = $medios->resumen();
             foreach ($datos['productos']['club'] as $p) {
                 if ($p['id'] === (int)$texto('medios')) $datos['medios'] = ['producto' => $p, 'lista' => $medios->de($p['id'])];
             }

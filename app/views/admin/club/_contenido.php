@@ -26,7 +26,7 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
     <div class="club-estado<?= $encendido ? '' : ' club-estado--off' ?>">
         <strong><span class="club-estado__punto" aria-hidden="true"></span><?= $encendido ? 'Club encendido' : 'Club apagado' ?></strong>
         <span><?= $proveedor['id'] > 0 ? $plural($nVisibles, 'producto', 'productos') . ($encendido ? ' a la vista' : ' para mostrar') : 'Falta escoger el proveedor' ?></span>
-        <?php if ($nVisibles): ?><a class="club-ver" href="<?= BASE_URL ?>/club/vista"><i class="fas fa-eye" aria-hidden="true"></i> Ver la tienda</a><?php endif; ?>
+        <?php if ($nVisibles): ?><a class="club-ver" href="<?= BASE_URL ?>/club/vista" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i> Ver la tienda</a><?php endif; ?>
     </div>
     <nav class="club-tabs" aria-label="Secciones del club">
         <?php foreach ($pestanas as $k => $nombre): ?>
@@ -136,10 +136,11 @@ $pestanas = ['productos' => 'Productos', 'reglas' => 'Reglas', 'clientes' => 'Cl
                             <?= csrf_field() ?><input type="hidden" name="id" value="<?= $p['id'] ?>"><input type="hidden" name="valor" value="<?= $p['club_activo'] ? 0 : 1 ?>">
                             <?= $interruptor('clubVer-' . $p['id'], $p['club_activo'], 'Mostrar ' . $p['nombre'] . ' en el club') ?>
                         </form>
-                        <?php $cm = $conMedios[$p['id']] ?? ['fotos' => 0, 'video' => false];
-                              $cuantos = implode(' y ', array_filter([$cm['fotos'] ? $plural($cm['fotos'], 'foto', 'fotos') : '', $cm['video'] ? 'video' : ''])); ?>
-                        <a class="club-fila__medios" id="clubMedios-<?= $p['id'] ?>" href="<?= $accion('index') ?>?tab=productos&amp;medios=<?= $p['id'] ?>" data-club-ir data-club-foco="clubMediosTit" aria-label="Fotos y video de <?= $e($p['nombre']) ?>: <?= $cuantos ?: 'sin subir' ?>">
-                            <i class="far fa-image" aria-hidden="true"></i><span>Fotos y video</span><small><?= $cuantos ? ucfirst($cuantos) : 'Sin subir' ?></small><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+                        <?php $cm = $conMedios[$p['id']] ?? ['fotos' => [], 'video' => null];
+                              $cuantos = implode(' y ', array_filter([$cm['fotos'] ? $plural(count($cm['fotos']), 'foto', 'fotos') : '', $cm['video'] !== null ? 'video' : ''])); ?>
+                        <a class="club-fila__medios<?= $cuantos ? '' : ' is-vacio' ?>" id="clubMedios-<?= $p['id'] ?>" href="<?= $accion('index') ?>?tab=productos&amp;medios=<?= $p['id'] ?>" data-club-ir data-club-foco="clubMediosTit" aria-label="Fotos y video de <?= $e($p['nombre']) ?>: <?= $cuantos ?: 'sin subir' ?>">
+                            <?php if ($cuantos): ?><span class="club-minis" aria-hidden="true"><?php foreach ($cm['fotos'] as $u): ?><img src="<?= $e($u) ?>" alt="" loading="lazy"><?php endforeach; ?><?php if ($cm['video'] !== null): ?><span><?php if ($cm['video'] !== ''): ?><img src="<?= $e($cm['video']) ?>" alt="" loading="lazy"><?php endif; ?><i class="fas fa-play"></i></span><?php endif; ?></span><small><?= ucfirst($cuantos) ?></small><b>Editar</b>
+                            <?php else: ?><i class="fas fa-plus" aria-hidden="true"></i><b>Agregar fotos y video</b><?php endif; ?></a>
                         <?php if ($p['falta_costo']): ?>
                             <p class="club-aviso"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>La ganancia no es real: falta el costo o el envío. <a href="<?= BASE_URL ?>/AdminProductos/editar?id=<?= $p['id'] ?>">Ponerlo en la ficha</a></span></p>
                         <?php elseif ($p['poca']): ?>
