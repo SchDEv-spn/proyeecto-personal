@@ -2689,22 +2689,65 @@ document.addEventListener('click', async (e) => {
 });
 
 // ── «Cambiar color» en el detalle del pedido ──
+// Ajusta los botones − / + y dice cuántas unidades faltan. Devuelve si ya se puede guardar.
+function revisarColores(form) {
+  const total = parseInt(form.dataset.total, 10);
+  const nums = [...form.querySelectorAll('input[type=number]')];
+  const van = nums.length
+    ? nums.reduce((a, i) => a + (parseInt(i.value, 10) || 0), 0)
+    : form.querySelectorAll('[name=color_unico]:checked').length;
+  nums.forEach((i) => {
+    const n = parseInt(i.value, 10) || 0;
+    i.closest('.pd-colores__fila').classList.toggle('is-con', n > 0);
+    i.parentNode.querySelector('[data-paso="-1"]').disabled = n <= 0;
+    i.parentNode.querySelector('[data-paso="1"]').disabled = van >= total;
+  });
+  const listo = van === total;
+  const msg = form.querySelector('.js-colores-msg');
+  form.querySelector('[type=submit]').disabled = !listo;
+  msg.classList.remove('is-listo', 'is-error');
+  msg.textContent = listo ? 'El precio no cambia.'
+    : !nums.length ? 'Toca un color.'
+    : van < total ? 'Van ' + van + ' de ' + total + ' unidades.'
+    : 'Sobran ' + (van - total) + ': el pedido es de ' + total + '.';
+  return listo;
+}
+document.addEventListener('click', (e) => {
+  const paso = e.target.closest('.js-color-paso');
+  if (paso) {
+    const i = paso.parentNode.querySelector('input');
+    i.value = Math.max(0, (parseInt(i.value, 10) || 0) + parseInt(paso.dataset.paso, 10));
+    revisarColores(paso.closest('form'));
+    return;
+  }
+  // Al abrir la sección se revisa lo que ya trae el pedido.
+  const form = e.target.closest('.pd-colores > summary')?.parentNode.querySelector('.js-colores-form');
+  if (form) revisarColores(form);
+});
+document.addEventListener('input', (e) => {
+  const form = e.target.closest('.js-colores-form');
+  if (form) revisarColores(form);
+});
 document.addEventListener('submit', async (e) => {
   const form = e.target.closest('.js-colores-form');
   if (!form) return;
   e.preventDefault();
-  const msg = form.querySelector('.mii-colores__msg');
-  const total = [...form.querySelectorAll('input[type=number]')].reduce((a, i) => a + (parseInt(i.value, 10) || 0), 0);
-  if (total !== parseInt(form.dataset.total, 10)) { msg.textContent = 'Las unidades deben sumar ' + form.dataset.total + ' (van ' + total + ').'; return; }
+  const msg = form.querySelector('.js-colores-msg');
+  if (!revisarColores(form)) return;
   const datos = new URLSearchParams(new FormData(form));
+  // Una sola unidad: el color tocado viaja como «1 de ese color».
+  if (datos.has('color_unico')) { datos.set('colores[' + datos.get('color_unico') + ']', '1'); datos.delete('color_unico'); }
   datos.set('csrf_token', window.__CSRF__ || '');
   const base = document.querySelector('form.status-form')?.action.replace(/\/AdminPedidos\/cambiarEstado.*$/, '') || '';
-  msg.textContent = 'Guardando…';
+  const decir = (texto, clase) => { msg.textContent = texto; msg.classList.toggle('is-listo', clase === 'is-listo'); msg.classList.toggle('is-error', clase === 'is-error'); };
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true;
+  decir('Guardando…');
   try {
     const r = await fetch(base + '/AdminPedidos/actualizarColores', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: datos });
     const d = await r.json();
-    if (!d.ok) { msg.textContent = d.error || 'No se pudo guardar.'; return; }
-    msg.textContent = 'Listo: ' + d.color;
+    if (!d.ok) { decir(d.error || 'No se pudo guardar.', 'is-error'); return; }
+    decir('Guardado: ' + d.color, 'is-listo');
     // Refleja el cambio en la fila de la tabla y en el detalle.
     const id = form.querySelector('[name=id]').value;
     const sub = document.querySelector('tr[data-pedido-id="' + id + '"] .ped-producto + .dt-cell-sub');
@@ -2712,7 +2755,9 @@ document.addEventListener('submit', async (e) => {
     form.closest('.pedido-modal-wrap')?.querySelectorAll('.js-color-valor').forEach((el) => { el.textContent = d.color; });
     form.closest('.pedido-modal-wrap')?.querySelectorAll('.mii__extra').forEach((el) => { el.textContent = el.textContent.replace(/· [^·]*$/, '· ' + d.color); });
   } catch (err) {
-    msg.textContent = 'Error de red. Intenta de nuevo.';
+    decir('Error de red. Intenta de nuevo.', 'is-error');
+  } finally {
+    btn.disabled = false;
   }
 });
 

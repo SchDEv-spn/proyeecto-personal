@@ -244,20 +244,42 @@ $_entrega = [
           foreach ((new PedidoColor())->obtenerPorPedido((int)($pedido['id'] ?? 0)) as $_c) $coloresPed[$_c['color']] = (int)$_c['cantidad'];
         ?>
         <?php if (count($coloresProd) > 1 && empty($pedido['dropi_order_id'])): ?>
-        <details class="mii-colores pd-colores">
-          <summary><i class="fas fa-palette" aria-hidden="true"></i> Cambiar color</summary>
-          <form class="js-colores-form mii-colores__form" data-total="<?= (int)$cantidadTotal ?>">
+        <details class="pd-colores">
+          <summary class="pd-colores__resumen">
+            <i class="fas fa-palette pd-colores__icono" aria-hidden="true"></i>
+            <span class="pd-colores__titulo">Cambiar color</span>
+            <i class="fas fa-chevron-down pd-dropi__chev" aria-hidden="true"></i>
+          </summary>
+          <form class="js-colores-form pd-colores__form" data-total="<?= (int)$cantidadTotal ?>">
             <input type="hidden" name="id" value="<?= (int)$pedido['id'] ?>">
-            <?php foreach ($coloresProd as $_col): ?>
-              <label class="mii-colores__fila">
-                <span><?= htmlspecialchars($_col) ?></span>
-                <input type="number" name="colores[<?= htmlspecialchars($_col) ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
-                       value="<?= (int)($coloresPed[$_col] ?? 0) ?>" class="form-input">
+            <?php if ((int)$cantidadTotal === 1): // Una unidad: se toca el color y ya ?>
+            <div class="pd-colores__opciones" role="radiogroup" aria-label="Color del pedido">
+              <?php foreach ($coloresProd as $_col): ?>
+              <label class="pd-color">
+                <input type="radio" name="color_unico" value="<?= htmlspecialchars($_col) ?>"<?= !empty($coloresPed[$_col]) ? ' checked' : '' ?>>
+                <span><i class="fas fa-check" aria-hidden="true"></i><?= htmlspecialchars($_col) ?></span>
               </label>
-            <?php endforeach; ?>
-            <small class="mii-colores__ayuda">Las unidades deben sumar <?= (int)$cantidadTotal ?>. El precio no cambia.</small>
-            <button type="submit" class="btn-primary btn-primary--sm">Guardar colores</button>
-            <small class="mii-colores__msg" role="status"></small>
+              <?php endforeach; ?>
+            </div>
+            <?php else: // Varias: se reparten las unidades ?>
+            <div class="pd-colores__lista">
+              <?php foreach ($coloresProd as $_col): $_colSafe = htmlspecialchars($_col); ?>
+              <div class="pd-colores__fila">
+                <span class="pd-colores__nombre"><?= $_colSafe ?></span>
+                <span class="pd-cant">
+                  <button type="button" class="js-color-paso" data-paso="-1" aria-label="Quitar una de <?= $_colSafe ?>"><i class="fas fa-minus" aria-hidden="true"></i></button>
+                  <input type="number" inputmode="numeric" name="colores[<?= $_colSafe ?>]" min="0" max="<?= (int)$cantidadTotal ?>"
+                         value="<?= (int)($coloresPed[$_col] ?? 0) ?>" aria-label="Unidades de <?= $_colSafe ?>">
+                  <button type="button" class="js-color-paso" data-paso="1" aria-label="Agregar una de <?= $_colSafe ?>"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                </span>
+              </div>
+              <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+            <div class="pd-colores__pie">
+              <small class="pd-colores__msg js-colores-msg" role="status">El precio no cambia.</small>
+              <button type="submit" class="btn-primary pd-colores__guardar">Guardar color</button>
+            </div>
           </form>
         </details>
         <?php endif; ?>

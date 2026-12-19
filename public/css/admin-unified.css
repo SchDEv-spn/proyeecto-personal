@@ -6841,14 +6841,6 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .dropi-badge__btn:hover { border-color: var(--green-mid); }
 .dropi-badge__btn:disabled { opacity: .6; cursor: progress; }
 
-/* «Cambiar color» en el detalle del pedido (2026-12-14) */
-.mii-colores { grid-column: 1 / -1; border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
-.mii-colores > summary { cursor: pointer; font-size: var(--text-sm); font-weight: 700; color: var(--green-mid); }
-.mii-colores__form { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
-.mii-colores__fila { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: var(--text-sm); }
-.mii-colores__fila .form-input { width: 80px; padding: 6px 10px; }
-.mii-colores__ayuda, .mii-colores__msg { font-size: var(--text-xs); color: var(--tx-muted); }
-.mii-colores__form .btn-primary { align-self: flex-start; }
 
 /* «Envío en Dropi» en el detalle del pedido: transportadora y oficina (2026-12-14) */
 .envio-dropi { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -7286,7 +7278,46 @@ a.vend-card { display: block; color: inherit; text-decoration: none; }
 .pd.is-guardando .pd-pasos, .pd.is-guardando .pd-cancelar { opacity: .6; pointer-events: none; }
 
 /* Producto: «Cambiar color» dentro de la tarjeta */
-.pd-colores { margin: var(--sp-2) var(--sp-4); }
+.pd-colores { border-bottom: 1px solid var(--border); }
+.pd-colores__resumen { list-style: none; min-height: 52px; padding: 0 var(--sp-4); display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
+.pd-colores__resumen::-webkit-details-marker { display: none; }
+.pd-colores__resumen:focus-visible { outline: 2px solid var(--green-dark); outline-offset: -2px; border-radius: var(--r-sm); }
+.pd-colores__icono { color: var(--green-dark); }
+.pd-colores__titulo { flex: 1; font-size: var(--text-base); font-weight: 700; color: var(--tx); }
+.pd-colores[open] .pd-dropi__chev { transform: rotate(180deg); }
+.pd-colores__form { padding: 0 var(--sp-4) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
+/* Una unidad: se toca el color */
+.pd-colores__opciones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pd-color { position: relative; cursor: pointer; }
+.pd-color input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.pd-color span {
+  min-height: 44px; padding: 0 var(--sp-4); display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface);
+  font-size: var(--text-sm); font-weight: 600; color: var(--tx); transition: background var(--t), border-color var(--t);
+}
+.pd-color i { display: none; font-size: 12px; }
+.pd-color:hover span { border-color: var(--green-dark); }
+.pd-color input:checked + span { background: var(--mint); border-color: var(--green-dark); color: var(--green-dark); font-weight: 700; }
+.pd-color input:checked + span i { display: inline-block; }
+.pd-color input:focus-visible + span { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+/* Varias unidades: se reparten con − y + */
+.pd-colores__fila { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.pd-colores__fila + .pd-colores__fila { border-top: 1px solid var(--border); }
+.pd-colores__nombre { min-width: 0; font-size: var(--text-base); font-weight: 600; color: var(--tx-muted); overflow-wrap: anywhere; }
+.pd-colores__fila.is-con .pd-colores__nombre { color: var(--tx); }
+.pd-cant { flex: none; display: inline-flex; align-items: center; border-radius: var(--r-full); background: var(--surface-3); }
+.pd-cant button { width: 44px; height: 44px; border: none; border-radius: var(--r-full); background: transparent; color: var(--green-dark); font-size: 13px; cursor: pointer; transition: background var(--t); }
+.pd-cant button:hover:not(:disabled) { background: var(--mint); }
+.pd-cant button:disabled { color: var(--tx-muted); opacity: .45; cursor: default; }
+.pd-cant button:focus-visible, .pd-cant input:focus-visible { outline: 2px solid var(--green-dark); outline-offset: -2px; }
+.pd-cant input { width: 36px; height: 44px; padding: 0; border: none; background: transparent; text-align: center; font-family: inherit; font-size: 16px; font-weight: 700; color: var(--tx); appearance: textfield; -moz-appearance: textfield; }
+.pd-cant input::-webkit-inner-spin-button, .pd-cant input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pd-colores__pie { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.pd-colores__msg { min-width: 0; font-size: var(--text-sm); color: var(--tx-muted); overflow-wrap: anywhere; }
+.pd-colores__msg.is-listo { color: var(--green-dark); font-weight: 700; }
+.pd-colores__msg.is-error { color: var(--red); font-weight: 700; }
+.pd-colores__guardar { flex: none; min-height: 44px; box-shadow: none; }
+.pd-colores__guardar:disabled { opacity: .5; cursor: default; }
 
 /* Envío en Dropi: plegado */
 .pd-dropi > .pd-dropi__resumen {
