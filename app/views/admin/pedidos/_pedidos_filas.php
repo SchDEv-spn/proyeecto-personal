@@ -62,6 +62,10 @@ $_tzBogota = new DateTimeZone('America/Bogota');
                     <strong><?= htmlspecialchars($nombreCompleto) ?><?= pedido_club_html($p) ?></strong>
                     <small class="dt-cell-sub"><?= htmlspecialchars($p['municipio'] ?? '') ?><?= !empty($p['departamento']) ? ', ' . htmlspecialchars($p['departamento']) : '' ?></small>
                     <?= riesgo_cliente_chip(($riesgos ?? [])[DropiOrden::sufijo((string)$telRaw)] ?? null) ?>
+                    <?php if ($telLimpio !== ''): ?>
+                        <!-- Solo para el buscador: el teléfono tal como se guardó y en dígitos (con y sin 57), para encontrarlo escriba como lo escriba -->
+                        <span hidden><?= htmlspecialchars($telRaw . ' ' . $telLimpio . ' ' . preg_replace('/^57/', '', $telLimpio)) ?></span>
+                    <?php endif; ?>
                 </span>
             </div>
         </td>

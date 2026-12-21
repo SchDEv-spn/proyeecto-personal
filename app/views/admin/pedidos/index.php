@@ -196,7 +196,7 @@
 
                             <!-- Búsqueda -->
                             <form class="buscador" data-buscador role="search">
-                                <input type="search" id="dtSearchInput" placeholder="Nombre, ciudad o producto" aria-label="Buscar un pedido por nombre, ciudad o producto" autocomplete="off" enterkeyhint="search">
+                                <input type="search" id="dtSearchInput" placeholder="Nombre, teléfono, ciudad o producto" aria-label="Buscar un pedido por nombre, teléfono, ciudad o producto" autocomplete="off" enterkeyhint="search">
                                 <button type="submit" class="buscador__btn" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
                             </form>
 
@@ -615,7 +615,7 @@
         ],
         language: {
             search:          '',
-            searchPlaceholder: 'Buscar nombre, ciudad, producto…',
+            searchPlaceholder: 'Buscar nombre, teléfono, ciudad, producto…',
             lengthMenu:      'Mostrar _MENU_ por página',
             info:            '_TOTAL_ pedidos',
             infoEmpty:       'Sin pedidos',
