@@ -344,5 +344,79 @@ CREATE TABLE IF NOT EXISTS clientes_etiquetas (
     KEY idx_etiqueta (etiqueta)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- ── WhatsApp (fase 2 del CRM): cola del webhook, conversaciones y mensajes ──
+CREATE TABLE IF NOT EXISTS wa_cola (
+        id            INT AUTO_INCREMENT PRIMARY KEY,
+        payload_hash  CHAR(64)    NOT NULL,
+        payload       MEDIUMTEXT  NOT NULL,
+        recibido_at   TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reclamado_at  DATETIME    NULL,
+        procesado_at  DATETIME    NULL,
+        intentos      TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        error         VARCHAR(255) NULL,
+        UNIQUE KEY uq_hash (payload_hash),
+        KEY idx_pendientes (procesado_at, intentos, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS wa_conversaciones (
+        id                   INT AUTO_INCREMENT PRIMARY KEY,
+        negocio_id           INT NOT NULL DEFAULT 1,
+        wa_id                VARCHAR(20)  NOT NULL,
+        telefono             CHAR(10)     NULL,
+        cliente_id           INT          NULL,
+        nombre_perfil        VARCHAR(150) NOT NULL DEFAULT '',
+        estado               VARCHAR(10)  NOT NULL DEFAULT 'abierta',
+        modo                 VARCHAR(10)  NOT NULL DEFAULT 'humano',
+        asignada_a           INT          NULL,
+        no_leidos            INT          NOT NULL DEFAULT 0,
+        ultimo_entrante_at   DATETIME     NULL,
+        ultimo_mensaje_at    DATETIME     NULL,
+        ultimo_mensaje_dir   VARCHAR(3)   NULL,
+        ultimo_mensaje_texto VARCHAR(255) NOT NULL DEFAULT '',
+        referral_ad_id       VARCHAR(64)  NULL,
+        referral_fuente      VARCHAR(20)  NULL,
+        referral_titulo      VARCHAR(255) NULL,
+        referral_url         VARCHAR(500) NULL,
+        referral_clid        VARCHAR(255) NULL,
+        creado_at            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        actualizado_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_negocio_wa (negocio_id, wa_id),
+        KEY idx_bandeja (negocio_id, estado, ultimo_mensaje_at),
+        KEY idx_cliente (cliente_id),
+        KEY idx_telefono (telefono)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS wa_mensajes (
+        id               INT AUTO_INCREMENT PRIMARY KEY,
+        conversacion_id  INT          NOT NULL,
+        wamid            VARCHAR(128) NOT NULL,
+        direccion        VARCHAR(3)   NOT NULL,
+        tipo             VARCHAR(30)  NOT NULL DEFAULT 'text',
+        cuerpo           TEXT         NULL,
+        media_id         VARCHAR(100) NULL,
+        media_mime       VARCHAR(100) NULL,
+        media_nombre     VARCHAR(255) NULL,
+        media_ruta       VARCHAR(255) NULL,
+        transcripcion    TEXT         NULL,
+        contexto_wamid   VARCHAR(128) NULL,
+        extra            TEXT         NULL,
+        estado           VARCHAR(10)  NOT NULL DEFAULT 'received',
+        error            VARCHAR(255) NULL,
+        enviado_por      VARCHAR(80)  NOT NULL DEFAULT 'cliente',
+        creado_at        DATETIME     NOT NULL,
+        estado_at        DATETIME     NULL,
+        recibido_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_wamid (wamid),
+        KEY idx_chat (conversacion_id, creado_at, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS wa_estados_sueltos (
+        wamid     VARCHAR(128) NOT NULL PRIMARY KEY,
+        estado    VARCHAR(10)  NOT NULL,
+        error     VARCHAR(255) NULL,
+        ocurrio_at DATETIME    NOT NULL,
+        guardado_at TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ── Fin de migración ──
 SELECT 'Migración completada OK' AS resultado;

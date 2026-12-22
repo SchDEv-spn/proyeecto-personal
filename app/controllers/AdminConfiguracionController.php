@@ -29,6 +29,7 @@ class AdminConfiguracionController extends Controller
             'waEstado'    => $wa->estado(),
             'waFaltan'    => $wa->faltan(),
             'waVerify'    => $wa->verifyToken(),
+            'waHook'      => (new WhatsappInbox())->resumen(),
             'waWebhook'   => $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'tu-dominio') . BASE_URL . '/WhatsappWebhook',
         ]);
     }
@@ -68,6 +69,19 @@ class AdminConfiguracionController extends Controller
             return;
         }
         echo json_encode(['ok' => true, 'resultados' => (new WhatsappConfig())->probar()]);
+    }
+
+    /** Suscribe la app a la cuenta de WhatsApp Business (AJAX). */
+    public function whatsappSuscribir()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        echo json_encode((new WhatsappConfig())->suscribirApp());
     }
 
     /** Cambia el texto de verificación del webhook (hay que pegarlo de nuevo en Meta). */

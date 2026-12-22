@@ -136,8 +136,9 @@
                     <div class="wa-cfg__hook">
                         <h3>Para el paso del webhook en Meta</h3>
                         <p class="help">
-                            Cuando Meta pida «URL de devolución de llamada» y «Token de verificación», pega estos dos valores.
-                            <strong>Todavía no están activos:</strong> el sistema empieza a recibir mensajes en la fase 2, no los pegues en Meta antes.
+                            En developers.facebook.com → tu app → WhatsApp → Configuración → Webhooks → «Editar»: pega estos dos valores,
+                            pulsa «Verificar y guardar» y, en «Campos del webhook», suscríbete a <strong>messages</strong>.
+                            Después pulsa aquí «Suscribir la app» (si no, Meta verifica el webhook pero no manda mensajes).
                         </p>
                         <div class="form-group">
                             <label for="waUrl">URL de devolución de llamada</label>
@@ -154,6 +155,24 @@
                                 <button type="button" class="btn-ghost" id="waRegenerar" title="Crea otro texto; habría que pegarlo de nuevo en Meta"><i class="fas fa-rotate"></i> Generar otro</button>
                             </div>
                             <small class="help">Lo creó el sistema: no tienes que inventarlo.</small>
+                        </div>
+                        <?php
+                            $waHook = $waHook ?? ['ultimo' => null, 'pendientes' => 0, 'agotados' => 0, 'mensajes' => 0];
+                            if ($waHook['ultimo'] === null) {
+                                $waHookTxt = 'Meta todavía no ha mandado ningún aviso.';
+                            } else {
+                                $min = max(0, (int)floor((time() - strtotime($waHook['ultimo'])) / 60));
+                                $hace = $min < 1 ? 'hace un momento' : ($min < 60 ? "hace $min min" : ($min < 1440 ? 'hace ' . floor($min / 60) . ' h' : 'hace ' . floor($min / 1440) . ' d'));
+                                $waHookTxt = 'Último aviso de Meta: ' . $hace . ' · ' . (int)$waHook['mensajes'] . ' mensaje(s) guardados';
+                            }
+                        ?>
+                        <p class="wa-cfg__hook-estado <?= $waHook['agotados'] > 0 ? 'wa-cfg__hook-estado--mal' : '' ?>">
+                            <i class="fas fa-satellite-dish" aria-hidden="true"></i> <?= htmlspecialchars($waHookTxt) ?>
+                            <?php if ($waHook['pendientes'] > 0): ?> · <?= (int)$waHook['pendientes'] ?> por procesar<?php endif; ?>
+                            <?php if ($waHook['agotados'] > 0): ?> · <strong><?= (int)$waHook['agotados'] ?> con error que no se pudo procesar</strong><?php endif; ?>
+                        </p>
+                        <div class="wa-cfg__acciones">
+                            <button type="button" class="btn-ghost" id="waSuscribir"><i class="fas fa-link"></i> Suscribir la app a la cuenta</button>
                         </div>
                     </div>
                 </div>
@@ -331,6 +350,19 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => { b.innerHTML = antes; }, 1500);
         });
     });
+
+    const btnWaSus = document.getElementById('waSuscribir');
+    if (btnWaSus) {
+        btnWaSus.addEventListener('click', async () => {
+            btnWaSus.disabled = true;
+            waAviso('Suscribiendo…', '');
+            try {
+                const d = await waPost('whatsappSuscribir');
+                waAviso(d.ok ? 'Listo: la app quedó suscrita a la cuenta.' : (d.error || 'No se pudo suscribir.'), d.ok ? 'ok' : 'error');
+            } catch { waAviso('Error de red.', 'error'); }
+            finally { btnWaSus.disabled = false; }
+        });
+    }
 
     const btnWaReg = document.getElementById('waRegenerar');
     if (btnWaReg) {

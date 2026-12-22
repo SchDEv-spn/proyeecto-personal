@@ -8702,3 +8702,5 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
 .wa-cfg__copiar .form-input { flex: 1 1 260px; min-width: 0; }
 .wa-cfg__hook .form-group { margin-top: var(--sp-4); }
 @media (max-width: 575px) { .wa-cfg__ok { display: block; margin: var(--sp-1) 0 0; } }
+.wa-cfg__hook-estado { margin: var(--sp-3) 0; font-size: var(--text-sm); color: var(--tx-muted); }
+.wa-cfg__hook-estado--mal { color: var(--red); }

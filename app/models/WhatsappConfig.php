@@ -216,15 +216,54 @@ class WhatsappConfig
             }
         }
 
+        // 4) ¿La app está suscrita a la cuenta? Sin esto Meta verifica el webhook pero no manda ningún mensaje.
+        if ($c['waba_id'] === '' || $c['token'] === '') {
+            $r[] = ['estado' => 'aviso', 'titulo' => 'Suscripción de la app a la cuenta',
+                    'detalle' => 'Faltan el ID de la cuenta o el token.'];
+        } else {
+            [$cod, $d, $err] = $this->graph($c['waba_id'], $c['token'], [], 'GET', 'subscribed_apps');
+            if ($cod === 200 && is_array($d) && isset($d['data'])) {
+                $ids = [];
+                foreach ($d['data'] as $x) $ids[] = (string)($x['whatsapp_business_api_data']['id'] ?? '');
+                $ids = array_filter($ids);
+                $suscrita = $c['app_id'] !== '' ? in_array($c['app_id'], $ids, true) : count($ids) > 0;
+                $r[] = $suscrita
+                    ? ['estado' => 'ok', 'titulo' => 'Suscripción de la app a la cuenta',
+                       'detalle' => 'La app recibe los mensajes de esta cuenta.']
+                    : ['estado' => 'aviso', 'titulo' => 'Suscripción de la app a la cuenta',
+                       'detalle' => 'La app todavía NO está suscrita a la cuenta: pulsa «Suscribir la app» (si no, no llegará ningún mensaje).'];
+            } else {
+                $r[] = ['estado' => 'error', 'titulo' => 'Suscripción de la app a la cuenta',
+                        'detalle' => $this->explicarError($cod, $d, $err, 'el ID de la cuenta o los permisos del token')];
+            }
+        }
+
         return $r;
     }
 
-    /** GET a la API Graph con el token en la cabecera (nunca en la dirección). @return array{0:int,1:?array,2:string} */
-    private function graph(string $id, string $token, array $query): array
+    /** Suscribe la app a la cuenta de WhatsApp Business para que Meta le mande los mensajes. @return array{ok:bool, error?:string} */
+    public function suscribirApp(): array
+    {
+        $c = $this->credenciales();
+        if ($c['waba_id'] === '' || $c['token'] === '') {
+            return ['ok' => false, 'error' => 'Guarda primero el ID de la cuenta y el token.'];
+        }
+        [$cod, $d, $err] = $this->graph($c['waba_id'], $c['token'], [], 'POST', 'subscribed_apps');
+        if ($cod === 200 && !empty($d['success'])) return ['ok' => true];
+        return ['ok' => false, 'error' => $this->explicarError($cod, $d, $err, 'el ID de la cuenta o los permisos del token')];
+    }
+
+    /** Llamada a la API Graph con el token en la cabecera (nunca en la dirección). @return array{0:int,1:?array,2:string} */
+    private function graph(string $id, string $token, array $query, string $metodo = 'GET', string $sub = ''): array
     {
         if (!function_exists('curl_init')) return [0, null, 'Este servidor no tiene curl.'];
-        $url = (self::$graphBase ?? self::GRAPH) . self::GRAPH_VERSION . '/' . rawurlencode($id) . '?' . http_build_query($query);
+        $url = (self::$graphBase ?? self::GRAPH) . self::GRAPH_VERSION . '/' . rawurlencode($id)
+             . ($sub !== '' ? '/' . rawurlencode($sub) : '') . ($query ? '?' . http_build_query($query) : '');
         $ch = curl_init($url);
+        if ($metodo === 'POST') {
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, '');
+        }
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $token, 'Accept: application/json'],
