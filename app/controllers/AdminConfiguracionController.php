@@ -21,9 +21,66 @@ class AdminConfiguracionController extends Controller
             $estado[$clave] = $settings->hasKey($clave);
         }
 
+        $wa = new WhatsappConfig();
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+
         $this->view('admin/configuracion/index', [
-            'estado' => $estado,
+            'estado'      => $estado,
+            'waEstado'    => $wa->estado(),
+            'waFaltan'    => $wa->faltan(),
+            'waVerify'    => $wa->verifyToken(),
+            'waWebhook'   => $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'tu-dominio') . BASE_URL . '/WhatsappWebhook',
         ]);
+    }
+
+    // ── WhatsApp (API oficial de Meta): datos de conexión ────────────────
+
+    /** Guarda los datos de WhatsApp. Un campo vacío no borra el que ya estaba (AJAX). */
+    public function whatsappGuardar()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        $r = (new WhatsappConfig())->guardar($_POST);
+        if ($r['errores']) {
+            echo json_encode(['ok' => false, 'error' => implode(' ', $r['errores']), 'guardados' => $r['guardados']]);
+            return;
+        }
+        if (!$r['guardados']) {
+            echo json_encode(['ok' => false, 'error' => 'No escribiste nada nuevo para guardar.']);
+            return;
+        }
+        echo json_encode(['ok' => true, 'guardados' => $r['guardados']]);
+    }
+
+    /** Comprueba con Meta lo guardado, sin enviar ningún mensaje (AJAX). */
+    public function whatsappProbar()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        echo json_encode(['ok' => true, 'resultados' => (new WhatsappConfig())->probar()]);
+    }
+
+    /** Cambia el texto de verificación del webhook (hay que pegarlo de nuevo en Meta). */
+    public function whatsappRegenerar()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        echo json_encode(['ok' => true, 'verify' => (new WhatsappConfig())->regenerarVerifyToken()]);
     }
 
     /** Guarda un token individual en app_settings (AJAX). */

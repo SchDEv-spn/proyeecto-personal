@@ -54,6 +54,24 @@
             'placeholder' => 'Ej: -1001234567890',
         ],
     ];
+
+    // WhatsApp (API oficial de Meta): ids visibles, secretos solo «termina en …».
+    $waEstado = $waEstado ?? [];
+    $waFaltan = $waFaltan ?? [];
+    $waVerify = $waVerify ?? '';
+    $waWebhook = $waWebhook ?? '';
+    $waCampos = [
+        ['wa_phone_number_id', 'ID del número de teléfono', 'Ej: 123456789012345',
+         'En developers.facebook.com → tu app → WhatsApp → Configuración de la API, debajo del número.', false],
+        ['wa_waba_id', 'ID de la cuenta de WhatsApp Business', 'Ej: 109876543210987',
+         'En esa misma pantalla de Configuración de la API.', false],
+        ['wa_app_id', 'ID de la app', 'Ej: 1234567890123456',
+         'Arriba, en tu app → Configuración → Básica. Sirve para comprobar el App Secret.', false],
+        ['wa_token', 'Token permanente', 'EAAxxxxxxxxxxxx…',
+         'El del usuario del sistema (paso 6 de la guía). No sirve el temporal de 24 horas.', true],
+        ['wa_app_secret', 'App Secret (clave secreta de la app)', 'Pega aquí la clave secreta',
+         'Tu app → Configuración → Básica → Clave secreta. Sirve para confirmar que los avisos vienen de Meta.', true],
+    ];
 ?>
 
 <div class="sidebar-overlay" aria-hidden="true"></div>
@@ -72,6 +90,74 @@
         ?>
 
         <section class="material-content">
+
+            <div class="panel wa-cfg" id="waCfg">
+                <div class="panel__head">
+                    <h2><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp (API oficial de Meta)</h2>
+                    <?php if (!$waFaltan): ?>
+                        <span class="chip"><i class="fas fa-circle-check"></i> Datos completos</span>
+                    <?php else: ?>
+                        <span class="chip">Faltan <?= count($waFaltan) ?> de 4 datos</span>
+                    <?php endif; ?>
+                </div>
+                <div class="panel__body">
+                    <p class="help wa-cfg__intro">
+                        Aquí se pegan los datos que te da Meta. Se guardan en tu base de datos, nunca en el código ni en el chat.
+                        Si dejas un campo vacío, se conserva el que ya estaba guardado.
+                    </p>
+
+                    <div class="wa-cfg__grid">
+                    <?php foreach ($waCampos as [$k, $titulo, $ph, $ayuda, $secreto]):
+                        $e = $waEstado[$k] ?? ['puesto' => false]; ?>
+                        <div class="form-group">
+                            <label for="<?= $k ?>"><?= htmlspecialchars($titulo) ?>
+                                <?php if (!empty($e['puesto'])): ?><span class="wa-cfg__ok"><i class="fas fa-circle-check" aria-hidden="true"></i> guardado<?= $secreto ? ' · termina en ' . htmlspecialchars($e['termina']) : '' ?></span><?php endif; ?>
+                            </label>
+                            <?php if ($secreto): ?>
+                                <input type="password" id="<?= $k ?>" class="form-input" autocomplete="new-password"
+                                       placeholder="<?= !empty($e['puesto']) ? 'Déjalo vacío para no cambiarlo' : htmlspecialchars($ph) ?>" data-wa-campo="<?= $k ?>">
+                            <?php else: ?>
+                                <input type="text" id="<?= $k ?>" class="form-input" inputmode="numeric" autocomplete="off"
+                                       value="<?= htmlspecialchars((string)($e['valor'] ?? '')) ?>" placeholder="<?= htmlspecialchars($ph) ?>" data-wa-campo="<?= $k ?>">
+                            <?php endif; ?>
+                            <small class="help"><?= htmlspecialchars($ayuda) ?></small>
+                        </div>
+                    <?php endforeach; ?>
+                    </div>
+
+                    <div class="wa-cfg__acciones">
+                        <button type="button" class="btn-primary" id="waGuardar"><i class="fas fa-save"></i> Guardar</button>
+                        <button type="button" class="btn-ghost" id="waProbar"><i class="fas fa-plug"></i> Probar conexión</button>
+                    </div>
+                    <div class="dropi-token-msg" id="waMsg" role="status"></div>
+                    <ul class="wa-cfg__res" id="waRes" aria-live="polite"></ul>
+                    <p class="help">«Probar conexión» le pregunta a Meta si lo guardado es correcto. No envía ningún mensaje.</p>
+
+                    <div class="wa-cfg__hook">
+                        <h3>Para el paso del webhook en Meta</h3>
+                        <p class="help">
+                            Cuando Meta pida «URL de devolución de llamada» y «Token de verificación», pega estos dos valores.
+                            <strong>Todavía no están activos:</strong> el sistema empieza a recibir mensajes en la fase 2, no los pegues en Meta antes.
+                        </p>
+                        <div class="form-group">
+                            <label for="waUrl">URL de devolución de llamada</label>
+                            <div class="wa-cfg__copiar">
+                                <input type="text" id="waUrl" class="form-input" readonly value="<?= htmlspecialchars($waWebhook) ?>">
+                                <button type="button" class="btn-ghost" data-wa-copiar="waUrl"><i class="fas fa-copy"></i> Copiar</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="waVerify">Token de verificación</label>
+                            <div class="wa-cfg__copiar">
+                                <input type="text" id="waVerify" class="form-input" readonly value="<?= htmlspecialchars($waVerify) ?>">
+                                <button type="button" class="btn-ghost" data-wa-copiar="waVerify"><i class="fas fa-copy"></i> Copiar</button>
+                                <button type="button" class="btn-ghost" id="waRegenerar" title="Crea otro texto; habría que pegarlo de nuevo en Meta"><i class="fas fa-rotate"></i> Generar otro</button>
+                            </div>
+                            <small class="help">Lo creó el sistema: no tienes que inventarlo.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <div class="config-grid">
             <?php foreach ($tarjetas as $t): $configurado = !empty($estado[$t['clave']]); ?>
@@ -167,6 +253,95 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     });
+
+    // ── WhatsApp: guardar, probar y copiar ──
+    const waMsg = document.getElementById('waMsg');
+    const waRes = document.getElementById('waRes');
+    const waPost = async (url, datos) => {
+        const r = await fetch('<?= BASE_URL ?>/AdminConfiguracion/' + url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(Object.assign({ csrf_token: window.__CSRF__ || '' }, datos || {})),
+        });
+        return r.json();
+    };
+    const waAviso = (texto, tipo) => {
+        waMsg.textContent = texto;
+        waMsg.className = 'dropi-token-msg' + (tipo ? ' dropi-token-msg--' + tipo : '');
+    };
+
+    const btnWaGuardar = document.getElementById('waGuardar');
+    if (btnWaGuardar) {
+        btnWaGuardar.addEventListener('click', async () => {
+            const datos = {};
+            document.querySelectorAll('[data-wa-campo]').forEach((i) => { datos[i.getAttribute('data-wa-campo')] = i.value; });
+            btnWaGuardar.disabled = true;
+            waAviso('', '');
+            try {
+                const d = await waPost('whatsappGuardar', datos);
+                if (d.ok) {
+                    waAviso('Guardado: ' + d.guardados.join(', ') + '.', 'ok');
+                    setTimeout(() => window.location.reload(), 900);
+                } else {
+                    waAviso(d.error || 'No se pudo guardar.', 'error');
+                }
+            } catch { waAviso('Error de red al guardar.', 'error'); }
+            finally { btnWaGuardar.disabled = false; }
+        });
+    }
+
+    const btnWaProbar = document.getElementById('waProbar');
+    if (btnWaProbar) {
+        btnWaProbar.addEventListener('click', async () => {
+            btnWaProbar.disabled = true;
+            waRes.textContent = '';
+            waAviso('Preguntándole a Meta…', '');
+            try {
+                const d = await waPost('whatsappProbar');
+                if (!d.ok) { waAviso(d.error || 'No se pudo probar.', 'error'); return; }
+                waAviso('', '');
+                const iconos = { ok: 'fa-circle-check', error: 'fa-circle-xmark', aviso: 'fa-triangle-exclamation' };
+                d.resultados.forEach((x) => {
+                    const li = document.createElement('li');
+                    li.className = 'wa-cfg__res--' + x.estado;
+                    const ic = document.createElement('i');
+                    ic.className = 'fas ' + (iconos[x.estado] || iconos.aviso);
+                    ic.setAttribute('aria-hidden', 'true');
+                    const t = document.createElement('strong');
+                    t.textContent = x.titulo;
+                    const tx = document.createElement('span');
+                    tx.textContent = x.detalle;
+                    li.append(ic, t, tx);
+                    waRes.appendChild(li);
+                });
+            } catch { waAviso('Error de red al probar.', 'error'); }
+            finally { btnWaProbar.disabled = false; }
+        });
+    }
+
+    document.querySelectorAll('[data-wa-copiar]').forEach((b) => {
+        b.addEventListener('click', async () => {
+            const input = document.getElementById(b.getAttribute('data-wa-copiar'));
+            const antes = b.innerHTML;
+            try {
+                if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(input.value); }
+                else { input.select(); document.execCommand('copy'); }
+                b.textContent = 'Copiado';
+            } catch { input.select(); b.textContent = 'Selecciónalo y copia'; }
+            setTimeout(() => { b.innerHTML = antes; }, 1500);
+        });
+    });
+
+    const btnWaReg = document.getElementById('waRegenerar');
+    if (btnWaReg) {
+        btnWaReg.addEventListener('click', async () => {
+            if (!confirm('Se crea otro texto de verificación. Si ya lo pegaste en Meta, tendrás que pegar el nuevo. ¿Continuar?')) return;
+            try {
+                const d = await waPost('whatsappRegenerar');
+                if (d.ok) document.getElementById('waVerify').value = d.verify;
+            } catch { waAviso('Error de red.', 'error'); }
+        });
+    }
 });
 </script>
 
