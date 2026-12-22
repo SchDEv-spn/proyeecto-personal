@@ -288,7 +288,7 @@ class AdminEstadisticasController extends Controller
             $apiKey   = $settings->get('claude_api_key');
 
             if (!$apiKey) {
-                echo json_encode(['ok' => false, 'error' => 'Falta la API key de Claude. Se configura en Marketing IA.']);
+                echo json_encode(['ok' => false, 'error' => 'Falta la API key de Claude. Se configura en el editor de landing.']);
                 return;
             }
 

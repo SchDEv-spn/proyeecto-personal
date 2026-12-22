@@ -10,8 +10,6 @@ if (strpos($currentPath, '/AdminProductos/') !== false) {
     $activeNav = 'pedidos';
 } elseif (strpos($currentPath, '/AdminEstadisticas/') !== false) {
     $activeNav = 'estadisticas';
-} elseif (strpos($currentPath, '/AdminMarketing/') !== false) {
-    $activeNav = 'marketing';
 } elseif (strpos($currentPath, '/AdminPlantillasWa/') !== false) {
     $activeNav = 'plantillas';
 } elseif (strpos($currentPath, '/AdminClientes/') !== false) {
@@ -78,11 +76,6 @@ $bnItem = function (string $clave) use ($barraActiva): string {
         </a>
 
         <span class="sidebar-section-label">Herramientas</span>
-
-        <a href="<?= BASE_URL ?>/AdminMarketing/index" class="<?= $activeNav === 'marketing' ? 'active' : '' ?>">
-            <i class="fas fa-bullhorn"></i>
-            <span>Marketing IA</span>
-        </a>
 
         <a href="<?= BASE_URL ?>/AdminPlantillasWa/index" class="<?= $activeNav === 'plantillas' ? 'active' : '' ?>">
             <i class="fab fa-whatsapp"></i>
@@ -160,9 +153,6 @@ $bnItem = function (string $clave) use ($barraActiva): string {
         <div class="mas-sheet__grid">
             <a href="<?= BASE_URL ?>/AdminEstadisticas/index" class="mas-tile<?= $activeNav === 'estadisticas' ? ' is-active' : '' ?>">
                 <span class="mas-tile__ico mas-tile__ico--sky"><i class="fas fa-chart-simple" aria-hidden="true"></i></span>Estadísticas
-            </a>
-            <a href="<?= BASE_URL ?>/AdminMarketing/index" class="mas-tile<?= $activeNav === 'marketing' ? ' is-active' : '' ?>">
-                <span class="mas-tile__ico mas-tile__ico--lilac"><i class="fas fa-bullhorn" aria-hidden="true"></i></span>Marketing IA
             </a>
             <a href="<?= BASE_URL ?>/AdminVendedoras/index" class="mas-tile<?= $activeNav === 'vendedoras' ? ' is-active' : '' ?>">
                 <span class="mas-tile__ico mas-tile__ico--sun"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></span>Vendedoras

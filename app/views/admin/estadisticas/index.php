@@ -452,7 +452,7 @@
                         <?php if (!$tiene_claude_key): ?>
                             <p class="stats-empty">
                                 Para leer el embudo con IA hace falta la API key de Claude.
-                                Se configura en <a href="<?= BASE_URL ?>/AdminMarketing/index">Marketing IA</a>.
+                                Se configura en el <a href="<?= BASE_URL ?>/AdminLanding/index">editor de landing</a>.
                             </p>
                         <?php else: ?>
                             <div class="ia-barra">
