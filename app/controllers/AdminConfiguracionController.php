@@ -21,11 +21,19 @@ class AdminConfiguracionController extends Controller
             $estado[$clave] = $settings->hasKey($clave);
         }
 
+        // Solo las 4 últimas letras de los tokens, para reconocer cuál está guardado (nunca el valor completo).
+        $fin = [];
+        foreach (['fb_capi_token', 'tiktok_capi_token', 'telegram_bot_token'] as $clave) {
+            $v = (string)$settings->get($clave);
+            if (strlen($v) >= 8) { $fin[$clave] = substr($v, -4); }
+        }
+
         $wa = new WhatsappConfig();
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 
         $this->view('admin/configuracion/index', [
             'estado'      => $estado,
+            'fin'         => $fin,
             'waEstado'    => $wa->estado(),
             'waFaltan'    => $wa->faltan(),
             'waVerify'    => $wa->verifyToken(),

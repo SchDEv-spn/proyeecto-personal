@@ -8,14 +8,6 @@
 <?php include __DIR__ . '/../partials/_head_fonts.php'; ?>
     <link rel="stylesheet" href="<?= asset_url('public/css/admin-unified.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <style>
-        .config-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: var(--sp-5);
-        }
-        @media (min-width: 768px) { .config-grid { grid-template-columns: 1fr 1fr; } }
-    </style>
 </head>
 
 <body>
@@ -24,36 +16,40 @@
     $usuarioNombre = $_SESSION['usuario_nombre'] ?? 'Admin';
     $usuarioEmail  = $_SESSION['usuario_email']  ?? 'admin@tuempresa.com';
 
-    $tarjetas = [
+    $fin = $fin ?? [];
+    // Una tarjeta por conexión. «campos»: [clave en app_settings, etiqueta, ejemplo, tipo].
+    $conexiones = [
         [
-            'clave'       => 'fb_capi_token',
-            'icono'       => 'fab fa-facebook',
-            'titulo'      => 'Facebook Conversions API',
-            'ayuda'       => 'Events Manager → tu pixel → Configuración → Conversions API → Generar token de acceso.',
-            'placeholder' => 'EAAxxxxxxxxxxxxx...',
+            'id' => 'fb', 'icono' => 'fab fa-facebook', 'tono' => 'sky',
+            'titulo' => 'Facebook', 'sub' => 'Conversions API',
+            'desc' => 'Le cuenta a Facebook cada compra de tu landing, para que muestre el anuncio a quien más se parece a tus compradores.',
+            'campos' => [['fb_capi_token', 'Token de acceso', 'EAAxxxxxxxxxxxxx...', 'password']],
+            'pasos' => ['Abre <b>Events Manager</b> y elige tu pixel.', 'Entra a <b>Configuración → Conversions API</b>.', 'Pulsa <b>Generar token de acceso</b> y pégalo aquí.'],
         ],
         [
-            'clave'       => 'tiktok_capi_token',
-            'icono'       => 'fab fa-tiktok',
-            'titulo'      => 'TikTok Events API',
-            'ayuda'       => 'TikTok Events Manager → tu pixel → Configuración → API de eventos → Generar token.',
-            'placeholder' => 'Pega aquí el access token',
+            'id' => 'tiktok', 'icono' => 'fab fa-tiktok', 'tono' => 'lilac',
+            'titulo' => 'TikTok', 'sub' => 'Events API',
+            'desc' => 'Lo mismo para TikTok: cada compra vuelve al anuncio que la trajo.',
+            'campos' => [['tiktok_capi_token', 'Token de acceso', 'Pega aquí el access token', 'password']],
+            'pasos' => ['Abre <b>TikTok Events Manager</b> y elige tu pixel.', 'Entra a <b>Configuración → API de eventos</b>.', 'Pulsa <b>Generar token</b> y pégalo aquí.'],
         ],
         [
-            'clave'       => 'telegram_bot_token',
-            'icono'       => 'fab fa-telegram',
-            'titulo'      => 'Telegram — Bot token',
-            'ayuda'       => 'Lo da @BotFather al crear el bot que manda las notificaciones de pedidos.',
-            'placeholder' => '123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-        ],
-        [
-            'clave'       => 'telegram_chat_id',
-            'icono'       => 'fas fa-comment-dots',
-            'titulo'      => 'Telegram — Chat ID',
-            'ayuda'       => 'El ID del chat o canal donde el bot debe avisar de cada pedido nuevo.',
-            'placeholder' => 'Ej: -1001234567890',
+            'id' => 'telegram', 'icono' => 'fab fa-telegram', 'tono' => 'sun',
+            'titulo' => 'Telegram', 'sub' => 'Avisos de pedidos',
+            'desc' => 'Un bot te escribe en el momento en que entra un pedido, aunque no tengas el panel abierto.',
+            'campos' => [
+                ['telegram_bot_token', 'Token del bot', '123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'password'],
+                ['telegram_chat_id', 'ID del chat', 'Ej: -1001234567890', 'text'],
+            ],
+            'pasos' => ['En Telegram abre <b>@BotFather</b> y crea el bot: ahí te entrega el <b>token</b>.', 'El <b>ID del chat</b> es el del chat o canal donde el bot debe avisar de cada pedido nuevo.'],
         ],
     ];
+    foreach ($conexiones as $i => $c) {
+        $conexiones[$i]['ok'] = true;
+        foreach ($c['campos'] as $campo) {
+            if (empty($estado[$campo[0]])) { $conexiones[$i]['ok'] = false; }
+        }
+    }
 
     // WhatsApp (API oficial de Meta): ids visibles, secretos solo «termina en …».
     $waEstado = $waEstado ?? [];
@@ -91,16 +87,51 @@
 
         <section class="material-content">
 
-            <div class="panel wa-cfg" id="waCfg">
-                <div class="panel__head">
-                    <h2><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp (API oficial de Meta)</h2>
-                    <?php if (!$waFaltan): ?>
-                        <span class="chip"><i class="fas fa-circle-check"></i> Datos completos</span>
-                    <?php else: ?>
-                        <span class="chip">Faltan <?= count($waFaltan) ?> de 4 datos</span>
-                    <?php endif; ?>
+            <?php
+                $waOk = !$waFaltan;
+                $wa4 = max(0, 4 - count($waFaltan));
+            ?>
+            <div class="cfg-grid">
+            <?php foreach ($conexiones as $c):
+                $sufijo = (!empty($c['ok']) && !empty($fin[$c['campos'][0][0]])) ? ' · ••••' . $fin[$c['campos'][0][0]] : ''; ?>
+                <button type="button" class="cfg-tile <?= $c['ok'] ? 'cfg-tile--ok' : 'cfg-tile--falta' ?>" data-cfg-abrir="cfg-<?= $c['id'] ?>" aria-haspopup="dialog">
+                    <span class="cfg-tile__ico" aria-hidden="true"><i class="<?= $c['icono'] ?>"></i></span>
+                    <span class="cfg-tile__ir" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                    <span class="cfg-tile__txt">
+                        <b><?= htmlspecialchars($c['titulo']) ?></b>
+                        <span class="cfg-tile__sub"><?= htmlspecialchars($c['sub'] . $sufijo) ?></span>
+                        <span class="cfg-tile__est"><?php if ($c['ok']): ?><i class="fas fa-check" aria-hidden="true"></i> Conectado<?php else: ?><i class="fas fa-circle" aria-hidden="true"></i> Falta conectar<?php endif; ?></span>
+                    </span>
+                </button>
+            <?php endforeach; ?>
+                <button type="button" class="cfg-tile <?= $waOk ? 'cfg-tile--ok' : 'cfg-tile--falta' ?>" data-cfg-abrir="cfg-wa" aria-haspopup="dialog">
+                    <span class="cfg-tile__ico" aria-hidden="true"><i class="fab fa-whatsapp"></i></span>
+                    <span class="cfg-tile__ir" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                    <span class="cfg-tile__txt">
+                        <b>WhatsApp</b>
+                        <span class="cfg-tile__sub">API oficial de Meta</span>
+                        <span class="cfg-tile__est"><?php if ($waOk): ?><i class="fas fa-check" aria-hidden="true"></i> Datos completos<?php else: ?><i class="fas fa-circle" aria-hidden="true"></i> Faltan <?= count($waFaltan) ?> de 4 datos<?php endif; ?></span>
+                    </span>
+                </button>
+            </div>
+
+            <p class="cfg-nota"><i class="fas fa-lock" aria-hidden="true"></i> Los datos se guardan en tu base de datos, nunca en el código. Por seguridad no se vuelven a mostrar completos.</p>
+
+            <dialog class="cfg-dlg cfg-dlg--ancho" id="cfg-wa" aria-labelledby="cfg-wa-t">
+            <div class="cfg-dlg__in wa-cfg" id="waCfg">
+                <div class="cfg-dlg__head">
+                    <span class="cfg-ico cfg-ico--mint" aria-hidden="true"><i class="fab fa-whatsapp"></i></span>
+                    <div class="cfg-dlg__tit">
+                        <h2 id="cfg-wa-t">WhatsApp · API oficial de Meta</h2>
+                        <?php if ($waOk): ?>
+                            <span class="cfg-est cfg-est--ok"><i class="fas fa-check" aria-hidden="true"></i> Datos completos</span>
+                        <?php else: ?>
+                            <span class="cfg-est cfg-est--falta"><i class="fas fa-circle" aria-hidden="true"></i> Faltan <?= count($waFaltan) ?> de 4 datos</span>
+                        <?php endif; ?>
+                    </div>
+                    <button type="button" class="cfg-dlg__x" data-cfg-cerrar aria-label="Cerrar"><i class="fas fa-xmark" aria-hidden="true"></i></button>
                 </div>
-                <div class="panel__body">
+                <div class="cfg-dlg__cuerpo">
                     <p class="help wa-cfg__intro">
                         Aquí se pegan los datos que te da Meta. Se guardan en tu base de datos, nunca en el código ni en el chat.
                         Si dejas un campo vacío, se conserva el que ya estaba guardado.
@@ -181,38 +212,58 @@
                 </div>
             </div>
 
-            <div class="config-grid">
-            <?php foreach ($tarjetas as $t): $configurado = !empty($estado[$t['clave']]); ?>
-                <div class="panel" data-config-clave="<?= htmlspecialchars($t['clave']) ?>">
-                    <div class="panel__head">
-                        <h2><i class="<?= htmlspecialchars($t['icono']) ?>" aria-hidden="true"></i> <?= htmlspecialchars($t['titulo']) ?></h2>
-                        <?php if ($configurado): ?>
-                            <span class="chip"><i class="fas fa-circle-check"></i> Conectado</span>
-                        <?php endif; ?>
-                    </div>
-                    <div class="panel__body">
-                        <?php if ($configurado): ?>
-                            <div class="dropi-token-saved" data-config-saved>
-                                <i class="fas fa-circle-check" aria-hidden="true"></i> Configurado
-                                <button type="button" class="btn-ghost" data-config-cambiar>Cambiar</button>
-                            </div>
-                        <?php endif; ?>
+            </dialog>
 
-                        <div class="form-group form-group--full" data-config-section
-                             style="<?= $configurado ? 'display:none' : '' ?>">
-                            <label for="<?= htmlspecialchars($t['clave']) ?>"><?= htmlspecialchars($t['titulo']) ?></label>
-                            <input type="password" id="<?= htmlspecialchars($t['clave']) ?>" class="form-input"
-                                   placeholder="<?= htmlspecialchars($t['placeholder']) ?>" data-config-input>
-                            <small class="help"><?= htmlspecialchars($t['ayuda']) ?></small>
-                            <button type="button" class="btn-primary" style="margin-top:var(--sp-3)" data-config-guardar>
-                                <i class="fas fa-save"></i> Guardar
-                            </button>
-                            <div class="dropi-token-msg" data-config-msg></div>
+            <?php foreach ($conexiones as $c): ?>
+            <dialog class="cfg-dlg" id="cfg-<?= $c['id'] ?>" aria-labelledby="cfg-<?= $c['id'] ?>-t" data-cfg-conexion>
+                <div class="cfg-dlg__in">
+                    <div class="cfg-dlg__head">
+                        <span class="cfg-ico cfg-ico--<?= $c['tono'] ?>" aria-hidden="true"><i class="<?= $c['icono'] ?>"></i></span>
+                        <div class="cfg-dlg__tit">
+                            <h2 id="cfg-<?= $c['id'] ?>-t"><?= htmlspecialchars($c['titulo']) ?> · <?= htmlspecialchars($c['sub']) ?></h2>
+                            <?php if ($c['ok']): ?>
+                                <span class="cfg-est cfg-est--ok"><i class="fas fa-check" aria-hidden="true"></i> Conectado</span>
+                            <?php else: ?>
+                                <span class="cfg-est cfg-est--falta"><i class="fas fa-circle" aria-hidden="true"></i> Falta conectar</span>
+                            <?php endif; ?>
                         </div>
+                        <button type="button" class="cfg-dlg__x" data-cfg-cerrar aria-label="Cerrar"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="cfg-dlg__cuerpo">
+                        <p class="cfg-dlg__desc"><?= htmlspecialchars($c['desc']) ?></p>
+
+                        <?php foreach ($c['campos'] as $k => [$clave, $etiqueta, $ph, $tipo]):
+                            $puesto = !empty($estado[$clave]); ?>
+                            <div class="form-group">
+                                <label for="<?= $clave ?>"><?= htmlspecialchars($etiqueta) ?>
+                                    <?php if ($puesto): ?><span class="wa-cfg__ok"><i class="fas fa-circle-check" aria-hidden="true"></i> guardado<?= ($k === 0 && !empty($fin[$clave])) ? ' · termina en ' . htmlspecialchars($fin[$clave]) : '' ?></span><?php endif; ?>
+                                </label>
+                                <div class="cfg-campo">
+                                    <input type="<?= $tipo ?>" id="<?= $clave ?>" class="form-input" autocomplete="off"
+                                           placeholder="<?= $puesto ? 'Déjalo vacío para no cambiarlo' : htmlspecialchars($ph) ?>" data-config-input="<?= $clave ?>">
+                                    <?php if ($tipo === 'password'): ?>
+                                        <button type="button" class="cfg-ojo" data-cfg-ojo aria-label="Mostrar u ocultar <?= htmlspecialchars(mb_strtolower($etiqueta)) ?>"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+
+                        <div class="cfg-pasos">
+                            <h3>Dónde lo consigo</h3>
+                            <ol>
+                                <?php foreach ($c['pasos'] as $paso): ?><li><span><?= $paso ?></span></li><?php endforeach; ?>
+                            </ol>
+                        </div>
+
+                        <div class="cfg-dlg__acciones">
+                            <button type="button" class="btn-primary" data-cfg-guardar><i class="fas fa-save" aria-hidden="true"></i> <?= $c['ok'] ? 'Guardar cambios' : 'Guardar y conectar' ?></button>
+                            <button type="button" class="btn-ghost" data-cfg-cerrar>Cancelar</button>
+                        </div>
+                        <div class="dropi-token-msg" data-config-msg role="status"></div>
                     </div>
                 </div>
+            </dialog>
             <?php endforeach; ?>
-            </div>
 
         </section>
     </main>
@@ -221,59 +272,60 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-config-clave]').forEach((panel) => {
-        const clave    = panel.getAttribute('data-config-clave');
-        const saved    = panel.querySelector('[data-config-saved]');
-        const section  = panel.querySelector('[data-config-section]');
-        const input    = panel.querySelector('[data-config-input]');
-        const btnGuardar = panel.querySelector('[data-config-guardar]');
-        const btnCambiar = panel.querySelector('[data-config-cambiar]');
-        const msg      = panel.querySelector('[data-config-msg]');
+    // ── Conexiones: abrir/cerrar el panel lateral ──
+    document.querySelectorAll('[data-cfg-abrir]').forEach((b) => {
+        b.addEventListener('click', () => {
+            const d = document.getElementById(b.getAttribute('data-cfg-abrir'));
+            if (!d) return;
+            if (typeof d.showModal === 'function') { d.showModal(); } else { d.setAttribute('open', ''); }
+        });
+    });
+    document.querySelectorAll('dialog.cfg-dlg').forEach((d) => {
+        const cerrar = () => { if (typeof d.close === 'function') { d.close(); } else { d.removeAttribute('open'); } };
+        d.querySelectorAll('[data-cfg-cerrar]').forEach((b) => b.addEventListener('click', cerrar));
+        // Tocar fuera del panel (el fondo oscuro) lo cierra.
+        d.addEventListener('click', (e) => { if (e.target === d) cerrar(); });
+    });
 
-        if (btnCambiar) {
-            btnCambiar.addEventListener('click', () => {
-                saved.style.display   = 'none';
-                section.style.display = '';
-                input.focus();
-            });
-        }
+    // ── Ver / ocultar lo que se pega ──
+    document.querySelectorAll('[data-cfg-ojo]').forEach((b) => {
+        b.addEventListener('click', () => {
+            const input = b.parentNode.querySelector('input');
+            const ver = input.type === 'password';
+            input.type = ver ? 'text' : 'password';
+            b.querySelector('i').className = ver ? 'fas fa-eye-slash' : 'fas fa-eye';
+        });
+    });
 
-        if (btnGuardar) {
-            btnGuardar.addEventListener('click', async () => {
-                const valor = input.value.trim();
-                msg.textContent = '';
-                msg.className = 'dropi-token-msg';
-
-                if (!valor) {
-                    msg.textContent = 'Ingresa un valor antes de guardar.';
-                    msg.className = 'dropi-token-msg dropi-token-msg--error';
-                    return;
-                }
-
-                btnGuardar.disabled = true;
-                try {
+    // ── Facebook, TikTok y Telegram: guardar lo que se haya escrito (un campo vacío no borra el guardado) ──
+    document.querySelectorAll('[data-cfg-conexion]').forEach((dlg) => {
+        const btn = dlg.querySelector('[data-cfg-guardar]');
+        const msg = dlg.querySelector('[data-config-msg]');
+        const aviso = (t, tipo) => { msg.textContent = t; msg.className = 'dropi-token-msg' + (tipo ? ' dropi-token-msg--' + tipo : ''); };
+        btn.addEventListener('click', async () => {
+            const campos = Array.from(dlg.querySelectorAll('[data-config-input]'))
+                .map((i) => ({ clave: i.getAttribute('data-config-input'), valor: i.value.trim() }))
+                .filter((c) => c.valor !== '');
+            if (!campos.length) { aviso('Escribe un valor antes de guardar.', 'error'); return; }
+            btn.disabled = true;
+            aviso('', '');
+            try {
+                for (const c of campos) {
                     const r = await fetch('<?= BASE_URL ?>/AdminConfiguracion/guardarToken', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: new URLSearchParams({ clave: clave, valor: valor, csrf_token: window.__CSRF__ || '' }),
+                        body: new URLSearchParams({ clave: c.clave, valor: c.valor, csrf_token: window.__CSRF__ || '' }),
                     });
                     const d = await r.json();
-                    if (d.ok) {
-                        msg.textContent = 'Guardado.';
-                        msg.className = 'dropi-token-msg dropi-token-msg--ok';
-                        setTimeout(() => window.location.reload(), 700);
-                    } else {
-                        msg.textContent = d.error || 'No se pudo guardar.';
-                        msg.className = 'dropi-token-msg dropi-token-msg--error';
-                    }
-                } catch {
-                    msg.textContent = 'Error de red al guardar.';
-                    msg.className = 'dropi-token-msg dropi-token-msg--error';
-                } finally {
-                    btnGuardar.disabled = false;
+                    if (!d.ok) { aviso(d.error || 'No se pudo guardar.', 'error'); btn.disabled = false; return; }
                 }
-            });
-        }
+                aviso('Guardado.', 'ok');
+                setTimeout(() => window.location.reload(), 700);
+            } catch {
+                aviso('Error de red al guardar.', 'error');
+                btn.disabled = false;
+            }
+        });
     });
 
     // ── WhatsApp: guardar, probar y copiar ──
