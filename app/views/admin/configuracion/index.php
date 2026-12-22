@@ -173,6 +173,9 @@
                         </p>
                         <div class="wa-cfg__acciones">
                             <button type="button" class="btn-ghost" id="waSuscribir"><i class="fas fa-link"></i> Suscribir la app a la cuenta</button>
+                            <?php if ($waHook['agotados'] > 0): ?>
+                                <button type="button" class="btn-ghost" id="waReintentar"><i class="fas fa-rotate-right"></i> Volver a intentar los avisos con error</button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -361,6 +364,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 waAviso(d.ok ? 'Listo: la app quedó suscrita a la cuenta.' : (d.error || 'No se pudo suscribir.'), d.ok ? 'ok' : 'error');
             } catch { waAviso('Error de red.', 'error'); }
             finally { btnWaSus.disabled = false; }
+        });
+    }
+
+    const btnWaRe = document.getElementById('waReintentar');
+    if (btnWaRe) {
+        btnWaRe.addEventListener('click', async () => {
+            btnWaRe.disabled = true;
+            waAviso('Reintentando…', '');
+            try {
+                const d = await waPost('whatsappReintentar');
+                if (!d.ok) { waAviso(d.error || 'No se pudo reintentar.', 'error'); return; }
+                waAviso(d.errores ? ('Se reintentaron ' + d.reintentados + '; ' + d.errores + ' siguen con error (se volverán a intentar solos).') : ('Listo: ' + d.procesados + ' aviso(s) procesado(s).'), d.errores ? 'error' : 'ok');
+                if (!d.errores) setTimeout(() => window.location.reload(), 900);
+            } catch { waAviso('Error de red.', 'error'); }
+            finally { btnWaRe.disabled = false; }
         });
     }
 

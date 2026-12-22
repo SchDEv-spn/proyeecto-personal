@@ -14,15 +14,18 @@
  *  - Estados en orden: enviado < entregado < leído; uno atrasado nunca baja el estado.
  *  - Estado que llega antes que el mensaje saliente (carrera normal al enviar): se guarda en
  *    `wa_estados_sueltos` y el envío (fase siguiente) lo aplica con aplicarEstadosSueltos().
- *  - Una fila de la cola la toma un solo proceso a la vez (reclamo atómico) y se reintenta hasta MAX_INTENTOS.
+ *  - Una fila de la cola la toma un solo proceso a la vez (reclamo atómico) y se reintenta hasta MAX_INTENTOS,
+ *    esperando cada vez más (3, 4, 8, 16… min ≈ 4 h en total) para aguantar una caída corta de la base.
+ *  - Un mensaje o estado que no se puede leer se SALTA (queda anotado en `error`) sin perder el resto del aviso;
+ *    solo un fallo de verdad (base de datos) hace reintentar el aviso completo.
  *
  * Todavía NO descarga multimedia ni envía mensajes: eso es lo que sigue en la fase 2.
  */
 class WhatsappInbox extends Model
 {
     public const NEGOCIO = 1;
-    public const MAX_INTENTOS = 5;
-    /** Una fila tomada que no terminó (proceso muerto) se puede volver a tomar pasados estos minutos. */
+    public const MAX_INTENTOS = 8;
+    /** Espera mínima antes de retomar una fila (proceso muerto o fallo); luego crece: 2^intentos minutos. */
     private const RECLAMO_MINUTOS = 3;
     /** Meta manda cuerpos de pocos KB; esto es un tope de cordura, no un límite de negocio. */
     public const MAX_CUERPO = 2097152;
@@ -146,7 +149,7 @@ class WhatsappInbox extends Model
         $st = $this->db->prepare(
             'SELECT id FROM wa_cola
               WHERE procesado_at IS NULL AND intentos < :max
-                AND (reclamado_at IS NULL OR reclamado_at < (NOW() - INTERVAL ' . self::RECLAMO_MINUTOS . ' MINUTE))
+                AND (reclamado_at IS NULL OR reclamado_at < (NOW() - INTERVAL GREATEST(' . self::RECLAMO_MINUTOS . ', POW(2, intentos)) MINUTE))
               ORDER BY id LIMIT ' . max(1, $max)
         );
         $st->bindValue(':max', self::MAX_INTENTOS, PDO::PARAM_INT);
@@ -158,7 +161,7 @@ class WhatsappInbox extends Model
             $c = $this->db->prepare(
                 'UPDATE wa_cola SET reclamado_at = NOW(), intentos = intentos + 1
                   WHERE id = :id AND procesado_at IS NULL
-                    AND (reclamado_at IS NULL OR reclamado_at < (NOW() - INTERVAL ' . self::RECLAMO_MINUTOS . ' MINUTE))'
+                    AND (reclamado_at IS NULL OR reclamado_at < (NOW() - INTERVAL GREATEST(' . self::RECLAMO_MINUTOS . ', POW(2, intentos)) MINUTE))'
             );
             $c->execute([':id' => $id]);
             if ($c->rowCount() !== 1) continue;
@@ -168,19 +171,30 @@ class WhatsappInbox extends Model
                 $f->execute([':id' => $id]);
                 $datos = json_decode((string)$f->fetchColumn(), true);
                 if (!is_array($datos)) throw new RuntimeException('El aviso guardado no es JSON válido.');
-                $this->procesarAviso($datos);
-                $this->db->prepare('UPDATE wa_cola SET procesado_at = NOW(), reclamado_at = NULL, error = NULL WHERE id = :id')
-                    ->execute([':id' => $id]);
+                $saltados = $this->procesarAviso($datos);
+                $nota = $saltados ? mb_substr('Saltado: ' . implode(' | ', $saltados), 0, 250) : null;
+                $this->db->prepare('UPDATE wa_cola SET procesado_at = NOW(), reclamado_at = NULL, error = :n WHERE id = :id')
+                    ->execute([':n' => $nota, ':id' => $id]);
                 $r['procesados']++;
             } catch (\Throwable $e) {
                 if ($this->db->inTransaction()) $this->db->rollBack();
                 error_log('WhatsappInbox cola #' . $id . ': ' . $e->getMessage());
-                $this->db->prepare('UPDATE wa_cola SET reclamado_at = NULL, error = :e WHERE id = :id')
+                // reclamado_at se queda: la fila espera (cada vez más) antes del siguiente intento.
+                $this->db->prepare('UPDATE wa_cola SET reclamado_at = NOW(), error = :e WHERE id = :id')
                     ->execute([':e' => mb_substr($e->getMessage(), 0, 250), ':id' => $id]);
                 $r['errores']++;
             }
         }
         return $r;
+    }
+
+    /** Vuelve a poner en cola los avisos que agotaron sus intentos (botón de Configuración). @return int cuántos */
+    public function reintentarAgotados(): int
+    {
+        $st = $this->db->prepare('UPDATE wa_cola SET intentos = 0, reclamado_at = NULL WHERE procesado_at IS NULL AND intentos >= :max');
+        $st->bindValue(':max', self::MAX_INTENTOS, PDO::PARAM_INT);
+        $st->execute();
+        return $st->rowCount();
     }
 
     /** Limpieza para el cron: avisos ya procesados hace más de 14 días y estados sueltos de más de 3 días. */
@@ -210,8 +224,12 @@ class WhatsappInbox extends Model
 
     // ── Procesar un aviso de Meta ─────────────────────────────────────────
 
-    private function procesarAviso(array $aviso): void
+    /**
+     * @return string[] lo que se saltó por venir ilegible (para anotarlo); los fallos de base de datos se lanzan.
+     */
+    private function procesarAviso(array $aviso): array
     {
+        $saltados = [];
         foreach (($aviso['entry'] ?? []) as $entrada) {
             foreach (($entrada['changes'] ?? []) as $cambio) {
                 if (($cambio['field'] ?? '') !== 'messages') continue; // otros campos: se ignoran
@@ -224,13 +242,20 @@ class WhatsappInbox extends Model
                     if (!empty($c['wa_id'])) $perfiles[(string)$c['wa_id']] = (string)($c['profile']['name'] ?? '');
                 }
                 foreach (($v['messages'] ?? []) as $m) {
-                    if (is_array($m)) $this->procesarMensaje($m, $perfiles);
+                    try {
+                        if (!is_array($m)) throw new InvalidArgumentException('mensaje que no es un objeto');
+                        $this->procesarMensaje($m, $perfiles);
+                    } catch (InvalidArgumentException $e) {
+                        $saltados[] = $e->getMessage();
+                        error_log('WhatsappInbox: mensaje saltado: ' . $e->getMessage());
+                    }
                 }
                 foreach (($v['statuses'] ?? []) as $s) {
-                    if (is_array($s)) $this->procesarEstado($s);
+                    if (is_array($s)) $this->procesarEstado($s); // un estado ilegible ya se ignora dentro
                 }
             }
         }
+        return $saltados;
     }
 
     private function procesarMensaje(array $m, array $perfiles): void
@@ -238,7 +263,8 @@ class WhatsappInbox extends Model
         $wamid = trim((string)($m['id'] ?? ''));
         $waId  = preg_replace('/\D+/', '', (string)($m['from'] ?? ''));
         if ($wamid === '' || $waId === '' || strlen($waId) > 20 || strlen($wamid) > 128) {
-            throw new RuntimeException('Mensaje sin id o sin remitente válido.');
+            // Dato ilegible (no un fallo pasajero): se salta este mensaje sin perder el resto del aviso.
+            throw new InvalidArgumentException('mensaje ' . ($wamid !== '' ? mb_substr($wamid, 0, 60) : 'sin id') . ' sin id o sin número de remitente');
         }
         $ts   = (int)($m['timestamp'] ?? 0);
         if ($ts <= 0) $ts = time();
@@ -322,7 +348,9 @@ class WhatsappInbox extends Model
         $err = null;
         if ($estado === 'failed') {
             $e = $s['errors'][0] ?? [];
-            $err = mb_substr(trim(($e['code'] ?? '') . ': ' . ($e['title'] ?? $e['message'] ?? 'falló el envío')), 0, 250);
+            $txt = trim((string)($e['title'] ?? $e['message'] ?? '')) ?: 'falló el envío';
+            $cod = trim((string)($e['code'] ?? ''));
+            $err = mb_substr($cod !== '' ? $cod . ': ' . $txt : $txt, 0, 250);
         }
 
         if ($estado === 'failed') {
@@ -344,13 +372,17 @@ class WhatsappInbox extends Model
         if ($ex->fetchColumn()) return;
 
         // Aún no existe: se guarda el mejor estado visto, para aplicarlo cuando el envío registre el mensaje.
+        // Mismas reglas que la tabla principal: nada reemplaza a 'failed'; 'failed' solo reemplaza a 'sent'.
+        // (MySQL aplica el SET en orden: error y ocurrio_at van antes que estado, con la condición sobre el estado viejo.)
+        $cambia = "(estado <> 'failed' AND ((VALUES(estado) = 'failed' AND estado = 'sent')"
+                . " OR (VALUES(estado) <> 'failed' AND FIELD(VALUES(estado),'sent','delivered','read') > FIELD(estado,'sent','delivered','read'))))";
         $this->db->prepare(
             "INSERT INTO wa_estados_sueltos (wamid, estado, error, ocurrio_at)
              VALUES (:w, :e, :err, FROM_UNIXTIME(:ts))
              ON DUPLICATE KEY UPDATE
-                estado = IF(FIELD(VALUES(estado),'sent','delivered','read') > FIELD(estado,'sent','delivered','read') OR VALUES(estado) = 'failed', VALUES(estado), estado),
-                error = IF(VALUES(estado) = 'failed', VALUES(error), error),
-                ocurrio_at = VALUES(ocurrio_at)"
+                error      = IF($cambia, VALUES(error), error),
+                ocurrio_at = IF($cambia, VALUES(ocurrio_at), ocurrio_at),
+                estado     = IF($cambia, VALUES(estado), estado)"
         )->execute([':w' => $wamid, ':e' => $estado, ':err' => $err, ':ts' => $ts]);
     }
 

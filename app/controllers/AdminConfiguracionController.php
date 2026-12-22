@@ -84,6 +84,22 @@ class AdminConfiguracionController extends Controller
         echo json_encode((new WhatsappConfig())->suscribirApp());
     }
 
+    /** Vuelve a intentar los avisos del webhook que agotaron sus intentos (AJAX). */
+    public function whatsappReintentar()
+    {
+        $this->requireLogin();
+        $this->requireCsrf();
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            return;
+        }
+        $inbox = new WhatsappInbox();
+        $n = $inbox->reintentarAgotados();
+        $r = $inbox->procesarPendientes(50);
+        echo json_encode(['ok' => true, 'reintentados' => $n, 'procesados' => $r['procesados'], 'errores' => $r['errores']]);
+    }
+
     /** Cambia el texto de verificación del webhook (hay que pegarlo de nuevo en Meta). */
     public function whatsappRegenerar()
     {
