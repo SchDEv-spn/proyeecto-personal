@@ -9,7 +9,8 @@
 class AdminConfiguracionController extends Controller
 {
     /** Únicas claves que este panel puede leer/escribir en app_settings. */
-    private const CLAVES = ['fb_capi_token', 'tiktok_capi_token', 'telegram_bot_token', 'telegram_chat_id'];
+    private const CLAVES = ['fb_capi_token', 'tiktok_capi_token', 'telegram_bot_token', 'telegram_chat_id',
+                            'claude_api_key', 'replicate_api_key', 'dropi_api_token'];
 
     public function index()
     {
@@ -32,10 +33,19 @@ class AdminConfiguracionController extends Controller
 
         // Solo las 4 últimas letras de los tokens, para reconocer cuál está guardado (nunca el valor completo).
         $fin = [];
-        foreach (['fb_capi_token', 'tiktok_capi_token', 'telegram_bot_token'] as $clave) {
+        foreach (['fb_capi_token', 'tiktok_capi_token', 'telegram_bot_token', 'claude_api_key', 'replicate_api_key', 'dropi_api_token'] as $clave) {
             $v = (string)$settings->get($clave);
             if (strlen($v) >= 8) { $fin[$clave] = substr($v, -4); }
         }
+
+        // Cuándo se guardó cada dato (la base ya lo anota en updated_at).
+        $fechas = [];
+        foreach (self::CLAVES as $clave) { $fechas[$clave] = $settings->fecha($clave); }
+        $fechas['wa'] = $settings->fecha('wa_token') ?: $settings->fecha('wa_phone_number_id');
+        $fechas['dropi'] = $settings->fecha('dropi_mcp_client_id') ?: $fechas['dropi_api_token'];
+
+        $dropiMcp = false;
+        try { $dropiMcp = (new DropiMcpAuth())->conectado(); } catch (\Throwable $e) {}
 
         $wa = new WhatsappConfig();
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -44,12 +54,81 @@ class AdminConfiguracionController extends Controller
             'estado'      => $estado,
             'fin'         => $fin,
             'servidor'    => $servidor,
+            'fechas'      => $fechas,
+            'dropiMcp'    => $dropiMcp,
+            'salud'       => $this->salud($settings, $dropiMcp),
+            'respaldoUltimo' => $settings->get('respaldo_ultimo'),
             'waEstado'    => $wa->estado(),
             'waFaltan'    => $wa->faltan(),
             'waVerify'    => $wa->verifyToken(),
             'waHook'      => (new WhatsappInbox())->resumen(),
             'waWebhook'   => $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'tu-dominio') . BASE_URL . '/WhatsappWebhook',
         ]);
+    }
+
+    /** «hace 5 min», «hace 3 h», «hace 2 d». */
+    private static function hace(int $segundos): string
+    {
+        $m = (int)floor(max(0, $segundos) / 60);
+        if ($m < 1)    return 'hace un momento';
+        if ($m < 60)   return "hace $m min";
+        if ($m < 1440) return 'hace ' . floor($m / 60) . ' h';
+        return 'hace ' . floor($m / 1440) . ' d';
+    }
+
+    /**
+     * Franja de «salud del sistema». Cada elemento: icono, título, texto y ok (true = bien, false = pide atención).
+     * @return array<int, array{icono:string, titulo:string, texto:string, ok:bool}>
+     */
+    private function salud(AppSettings $settings, bool $dropiMcp): array
+    {
+        $out = [];
+
+        $baseOk = $settings->responde();
+        $out[] = ['icono' => 'fas fa-database', 'titulo' => 'Base de datos', 'texto' => $baseOk ? 'Responde bien' : 'No responde', 'ok' => $baseOk];
+
+        // Dropi: conexión en vivo y cuándo se actualizó por última vez.
+        if (!$dropiMcp) {
+            $out[] = ['icono' => 'fas fa-truck-fast', 'titulo' => 'Dropi', 'texto' => 'Las guías en vivo no están conectadas', 'ok' => false];
+        } else {
+            $seg = null;
+            try { $seg = (new DropiOrden(false))->segundosDesdeMcp(); } catch (\Throwable $e) {}
+            if ($seg === null) {
+                $out[] = ['icono' => 'fas fa-truck-fast', 'titulo' => 'Dropi', 'texto' => 'Conectado, sin actualizaciones todavía', 'ok' => true];
+            } else {
+                $out[] = ['icono' => 'fas fa-truck-fast', 'titulo' => 'Dropi', 'texto' => 'Última actualización ' . self::hace($seg), 'ok' => $seg < 36 * 3600];
+            }
+        }
+
+        // Cron de Dropi: lo anota cada vez que corre solo (desde la consola).
+        $cron = (string)$settings->get('dropi_cron_ultima', '');
+        if ($cron === '') {
+            $out[] = ['icono' => 'fas fa-clock', 'titulo' => 'Actualización automática', 'texto' => 'Todavía no ha corrido sola: falta programarla en Hostinger', 'ok' => false];
+        } else {
+            $seg = time() - (int)strtotime($cron);
+            $out[] = ['icono' => 'fas fa-clock', 'titulo' => 'Actualización automática', 'texto' => 'Corrió ' . self::hace($seg), 'ok' => $seg < 36 * 3600];
+        }
+
+        $resp = (string)$settings->get('respaldo_ultimo', '');
+        if ($resp === '') {
+            $out[] = ['icono' => 'fas fa-download', 'titulo' => 'Copia de seguridad', 'texto' => 'Todavía no has descargado ninguna', 'ok' => false];
+        } else {
+            $seg = time() - (int)strtotime($resp);
+            $out[] = ['icono' => 'fas fa-download', 'titulo' => 'Copia de seguridad', 'texto' => 'Última descargada ' . self::hace($seg), 'ok' => $seg < 14 * 86400];
+        }
+        return $out;
+    }
+
+    /** Descarga la copia de seguridad de la base (POST con el token de seguridad: no se puede pedir desde otra página). */
+    public function respaldo()
+    {
+        $this->requireLogin();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . BASE_URL . '/AdminConfiguracion/index');
+            exit;
+        }
+        $this->requireCsrf();
+        (new Respaldo())->descargar();
     }
 
     // ── WhatsApp (API oficial de Meta): datos de conexión ────────────────
@@ -152,6 +231,14 @@ class AdminConfiguracionController extends Controller
         }
         if ($valor === '') {
             echo json_encode(['ok' => false, 'error' => 'Ingresa un valor válido.']);
+            return;
+        }
+        if ($clave === 'claude_api_key' && !str_starts_with($valor, 'sk-ant-')) {
+            echo json_encode(['ok' => false, 'error' => 'La clave de Claude debe empezar con sk-ant-']);
+            return;
+        }
+        if ($clave === 'replicate_api_key' && !str_starts_with($valor, 'r8_')) {
+            echo json_encode(['ok' => false, 'error' => 'La clave de Replicate debe empezar con r8_']);
             return;
         }
 

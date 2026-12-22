@@ -129,7 +129,10 @@ class DropiMcpSync
                 $hace = $turno->segundosDesdeMcp();
                 if ($hace !== null && $hace < $siPasaronSegundos) return ['ok' => true, 'reciente' => true];
             }
-            return $this->sincronizar($cliente);
+            $r = $this->sincronizar($cliente);
+            // Desde la consola solo corre el cron: se anota para que Configuración avise si dejó de correr.
+            if (PHP_SAPI === 'cli') { (new AppSettings())->set('dropi_cron_ultima', date('Y-m-d H:i:s')); }
+            return $r;
         } finally {
             $turno->soltarTurnoMcp();
         }

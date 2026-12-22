@@ -18,6 +18,15 @@
 
     $fin = $fin ?? [];
     $servidor = $servidor ?? [];
+    $fechas = $fechas ?? [];
+    $salud = $salud ?? [];
+    $dropiMcp = $dropiMcp ?? false;
+    $respaldoUltimo = $respaldoUltimo ?? null;
+    $meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    $fmtFecha = function ($f) use ($meses) {
+        $t = $f ? strtotime((string)$f) : false;
+        return $t ? (int)date('j', $t) . ' ' . $meses[(int)date('n', $t) - 1] . ' ' . date('Y', $t) : '';
+    };
     // Una tarjeta por conexión. «campos»: [clave en app_settings, etiqueta, ejemplo, tipo].
     $conexiones = [
         [
@@ -44,6 +53,30 @@
             ],
             'pasos' => ['En Telegram abre <b>@BotFather</b> y crea el bot: ahí te entrega el <b>token</b>.', 'El <b>ID del chat</b> es el del chat o canal donde el bot debe avisar de cada pedido nuevo.'],
         ],
+        [
+            'id' => 'dropi', 'icono' => 'fas fa-truck-fast', 'tono' => 'mint', 'fecha_clave' => 'dropi',
+            'titulo' => 'Dropi', 'sub' => 'Pedidos y guías',
+            'desc' => 'Manda tus pedidos confirmados a Dropi y trae el estado de las guías a tu panel.',
+            'extra' => '<p class="cfg-dlg__desc cfg-dlg__desc--aviso"><i class="fas ' . ($dropiMcp ? 'fa-circle-check' : 'fa-circle-info') . '" aria-hidden="true"></i> '
+                     . ($dropiMcp ? 'Las guías en vivo están conectadas.' : 'Las guías en vivo todavía no están conectadas.') . '</p>'
+                     . '<p><a class="btn-ghost" href="' . BASE_URL . '/AdminDropiMcp/conectar"><i class="fas fa-plug" aria-hidden="true"></i> ' . ($dropiMcp ? 'Volver a conectar Dropi' : 'Conectar Dropi') . '</a></p>',
+            'campos' => [['dropi_api_token', 'Token de la API de integración (opcional)', 'Pega aquí el token', 'password']],
+            'pasos' => ['Para las guías en vivo usa el botón <b>Conectar Dropi</b>: no necesita ningún token.', 'El token de la API de integración es el método anterior: solo hace falta si ya tenías uno. Está en <b>app.dropi.co → Integraciones</b>.'],
+        ],
+        [
+            'id' => 'claude', 'icono' => 'fas fa-wand-magic-sparkles', 'tono' => 'lilac',
+            'titulo' => 'Claude', 'sub' => 'Textos e IA',
+            'desc' => 'Escribe los textos de tus landings y lee tus estadísticas con inteligencia artificial.',
+            'campos' => [['claude_api_key', 'Clave de la API', 'sk-ant-…', 'password']],
+            'pasos' => ['Entra a <b>console.anthropic.com</b> → <b>API Keys</b>.', 'Pulsa <b>Create Key</b> y copia la clave (empieza por sk-ant-).', 'Pégala aquí: solo se muestra una vez.'],
+        ],
+        [
+            'id' => 'replicate', 'icono' => 'fas fa-image', 'tono' => 'sky',
+            'titulo' => 'Replicate', 'sub' => 'Imágenes',
+            'desc' => 'Genera y retoca imágenes en el editor de landing.',
+            'campos' => [['replicate_api_key', 'Clave de la API', 'r8_…', 'password']],
+            'pasos' => ['Entra a <b>replicate.com</b> → tu cuenta → <b>API tokens</b>.', 'Crea un token y cópialo (empieza por r8_).', 'Pégalo aquí: solo se muestra una vez.'],
+        ],
     ];
     foreach ($conexiones as $i => $c) {
         $conexiones[$i]['ok'] = true;
@@ -53,6 +86,10 @@
             if (empty($estado[$campo[0]]) && empty($servidor[$campo[0]])) { $conexiones[$i]['ok'] = false; }
         }
         $conexiones[$i]['servidor'] = $conexiones[$i]['ok'] && $conexiones[$i]['servidor'];
+        if ($c['id'] === 'dropi') {   // Dropi cuenta como conectado por las guías en vivo o por el token antiguo
+            $conexiones[$i]['ok'] = $dropiMcp || !empty($estado['dropi_api_token']);
+            $conexiones[$i]['servidor'] = false;
+        }
     }
 
     // WhatsApp (API oficial de Meta): ids visibles, secretos solo «termina en …».
@@ -83,7 +120,7 @@
     <main class="material-main">
         <?php
             $pageTitle    = 'Configuración';
-            $pageSubtitle = 'Tokens de integraciones — se guardan en tu base de datos, no en el código';
+            $pageSubtitle = 'Conexiones y estado del sistema — los datos se guardan en tu base de datos, no en el código';
             $showRangeFilter = false;
             $showSearch      = false;
             require __DIR__ . '/../partials/_header.php';
@@ -95,6 +132,21 @@
                 $waOk = !$waFaltan;
                 $wa4 = max(0, 4 - count($waFaltan));
             ?>
+            <?php if ($salud): ?>
+            <div class="cfg-salud" role="list" aria-label="Estado del sistema">
+                <?php foreach ($salud as $sl): ?>
+                <div class="cfg-salud__item<?= $sl['ok'] ? '' : ' cfg-salud__item--atencion' ?>" role="listitem">
+                    <span class="cfg-ico cfg-ico--<?= $sl['ok'] ? 'mint' : 'sun' ?>" aria-hidden="true"><i class="<?= htmlspecialchars($sl['icono']) ?>"></i></span>
+                    <div>
+                        <b><?= htmlspecialchars($sl['titulo']) ?></b>
+                        <span class="cfg-salud__txt"><?= $sl['ok'] ? '' : '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ' ?><?= htmlspecialchars($sl['texto']) ?></span>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+
+            <h2 class="cfg-sec">Conexiones</h2>
             <div class="cfg-grid">
             <?php foreach ($conexiones as $c):
                 $sufijo = (!empty($c['ok']) && !empty($fin[$c['campos'][0][0]])) ? ' · ••••' . $fin[$c['campos'][0][0]] : ''; ?>
@@ -104,6 +156,9 @@
                     <span class="cfg-tile__txt">
                         <b><?= htmlspecialchars($c['titulo']) ?></b>
                         <span class="cfg-tile__sub"><?= htmlspecialchars($c['sub'] . $sufijo) ?></span>
+                        <?php $fq = $fechas[$c['fecha_clave'] ?? $c['campos'][0][0]] ?? null;
+                              $fTxt = $c['servidor'] ? 'desde el servidor' : (($c['ok'] && $fq) ? 'guardado ' . $fmtFecha($fq) : ''); ?>
+                        <?php if ($fTxt !== ''): ?><span class="cfg-tile__fecha"><?= htmlspecialchars($fTxt) ?></span><?php endif; ?>
                         <span class="cfg-tile__est"><?php if ($c['ok']): ?><i class="fas fa-check" aria-hidden="true"></i> <?= $c['servidor'] ? 'Funcionando desde el servidor' : 'Conectado' ?><?php else: ?><i class="fas fa-circle" aria-hidden="true"></i> Falta conectar<?php endif; ?></span>
                     </span>
                 </button>
@@ -114,12 +169,27 @@
                     <span class="cfg-tile__txt">
                         <b>WhatsApp</b>
                         <span class="cfg-tile__sub">API oficial de Meta</span>
+                        <?php if (!empty($fechas['wa'])): ?><span class="cfg-tile__fecha">guardado <?= htmlspecialchars($fmtFecha($fechas['wa'])) ?></span><?php endif; ?>
                         <span class="cfg-tile__est"><?php if ($waOk): ?><i class="fas fa-check" aria-hidden="true"></i> Datos completos<?php else: ?><i class="fas fa-circle" aria-hidden="true"></i> Faltan <?= count($waFaltan) ?> de 4 datos<?php endif; ?></span>
                     </span>
                 </button>
             </div>
 
             <p class="cfg-nota"><i class="fas fa-lock" aria-hidden="true"></i> Los datos se guardan en tu base de datos, nunca en el código. Por seguridad no se vuelven a mostrar completos.</p>
+
+            <section class="panel cfg-respaldo" aria-labelledby="cfg-resp-t">
+                <div class="panel__head"><h2 id="cfg-resp-t"><i class="fas fa-download" aria-hidden="true"></i> Copia de seguridad</h2></div>
+                <div class="panel__body">
+                    <p class="cfg-dlg__desc">Descarga toda la información de la tienda (pedidos, clientes, productos y ajustes) en un solo archivo, para guardarla en tu computador.</p>
+                    <p class="cfg-respaldo__aviso"><i class="fas fa-lock" aria-hidden="true"></i> El archivo incluye tus claves y tokens: guárdalo en un lugar privado y no lo envíes por chat.</p>
+                    <form method="post" action="<?= BASE_URL ?>/AdminConfiguracion/respaldo">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES) ?>">
+                        <button type="submit" class="btn-primary"><i class="fas fa-download" aria-hidden="true"></i> Descargar copia ahora</button>
+                    </form>
+                    <p class="help cfg-respaldo__ult"><?= $respaldoUltimo ? 'Última descarga: ' . htmlspecialchars($fmtFecha($respaldoUltimo)) . ' a las ' . date('g:i a', strtotime((string)$respaldoUltimo)) : 'Todavía no has descargado ninguna.' ?></p>
+                    <p class="help">Para restaurarla: en phpMyAdmin descomprime el archivo (.gz) e impórtalo en la base de la tienda. Si el archivo no termina con la línea «-- Fin del respaldo», la descarga se cortó y no sirve.</p>
+                </div>
+            </section>
 
             <dialog class="cfg-dlg cfg-dlg--ancho" id="cfg-wa" aria-labelledby="cfg-wa-t">
             <div class="cfg-dlg__in wa-cfg" id="waCfg">
@@ -235,6 +305,7 @@
                     </div>
                     <div class="cfg-dlg__cuerpo">
                         <p class="cfg-dlg__desc"><?= htmlspecialchars($c['desc']) ?></p>
+                        <?php if (!empty($c['extra'])) { echo $c['extra']; } ?>
                         <?php if ($c['servidor']): ?>
                             <p class="cfg-dlg__desc cfg-dlg__desc--aviso"><i class="fas fa-circle-info" aria-hidden="true"></i> Ya funciona con el dato que está en el archivo de configuración del servidor. No tienes que hacer nada. Si pegas uno aquí, la tienda usará este en su lugar.</p>
                         <?php endif; ?>
@@ -245,7 +316,7 @@
                             $puesto = $enBase || $enServidor; ?>
                             <div class="form-group">
                                 <label for="<?= $clave ?>"><?= htmlspecialchars($etiqueta) ?>
-                                    <?php if ($puesto): ?><span class="wa-cfg__ok"><i class="fas fa-circle-check" aria-hidden="true"></i> <?= $enServidor ? 'en el servidor' : 'guardado' ?><?= ($k === 0 && !empty($fin[$clave])) ? ' · termina en ' . htmlspecialchars($fin[$clave]) : '' ?></span><?php endif; ?>
+                                    <?php if ($puesto): ?><span class="wa-cfg__ok"><i class="fas fa-circle-check" aria-hidden="true"></i> <?= $enServidor ? 'en el servidor' : 'guardado' . (!empty($fechas[$clave]) ? ' el ' . htmlspecialchars($fmtFecha($fechas[$clave])) : '') ?><?= ($k === 0 && !empty($fin[$clave])) ? ' · termina en ' . htmlspecialchars($fin[$clave]) : '' ?></span><?php endif; ?>
                                 </label>
                                 <div class="cfg-campo">
                                     <input type="<?= $tipo ?>" id="<?= $clave ?>" class="form-input" autocomplete="off"

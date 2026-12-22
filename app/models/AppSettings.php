@@ -29,6 +29,29 @@ class AppSettings extends Model
         }
     }
 
+    /** Cuándo se guardó por última vez (updated_at), o null si no hay dato. */
+    public function fecha(string $key): ?string
+    {
+        try {
+            $stmt = $this->db->prepare('SELECT updated_at FROM app_settings WHERE `key` = ? AND value IS NOT NULL AND value != "" LIMIT 1');
+            $stmt->execute([$key]);
+            $f = $stmt->fetchColumn();
+            return $f ? (string)$f : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** ¿La base contesta? */
+    public function responde(): bool
+    {
+        try {
+            return (bool)$this->db->query('SELECT 1')->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     public function hasKey(string $key): bool
     {
         try {
