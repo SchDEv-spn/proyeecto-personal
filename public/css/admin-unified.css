@@ -8673,3 +8673,11 @@ button.hoy-card { border: 0; font: inherit; text-align: left; cursor: pointer; }
   .cli-filtros::-webkit-scrollbar { display: none; }
   .cli-filtro, .cli-filtros__sep { flex: none; scroll-snap-align: start; }
 }
+
+/* «Ver cliente»: enlace a la ficha del CRM desde el pedido y desde Seguimiento */
+.pd-vercliente { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0 -4px; color: var(--green-dark); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
+.pd-vercliente:hover { text-decoration: underline; }
+#tablaOrdenesDropi a.seg-vercli { color: var(--green-mid); font-weight: 600; text-decoration: none; }
+#tablaOrdenesDropi a.seg-vercli:hover { text-decoration: underline; }
+.seg-ronda__ver { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 2px; color: var(--green-dark); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
+.seg-ronda__ver[hidden] { display: none; }

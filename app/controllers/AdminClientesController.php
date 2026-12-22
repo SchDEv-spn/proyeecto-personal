@@ -52,6 +52,31 @@ class AdminClientesController extends Controller
         ]);
     }
 
+    /**
+     * «Ver cliente» desde un pedido o desde Seguimiento: /AdminClientes/telefono/3101234567 abre la ficha de ese teléfono.
+     * Si el cliente es tan nuevo que todavía no está en el resumen, se rehace y se vuelve a buscar. Solo lee y redirige.
+     */
+    public function telefono($tel = '')
+    {
+        $this->requireLogin();
+        $cli = new Cliente();
+        $t = Cliente::normalizar((string)$tel);
+        $id = $t !== null ? $cli->idPorTelefono($t) : null;
+        if ($t !== null && $id === null) {
+            try {
+                $cli->reconstruir();
+                $id = $cli->idPorTelefono($t);
+            } catch (\Throwable $e) {
+                error_log('[AdminClientes] telefono: ' . $e->getMessage());
+            }
+        }
+        if ($id === null) {
+            $_SESSION['cli_error'] = 'No encontré a ese cliente.';
+            $this->ir('/AdminClientes/index');
+        }
+        $this->ir('/AdminClientes/index?id=' . $id);
+    }
+
     /** Rehace el resumen ahora mismo (el botón «Actualizar»). */
     public function reconstruir()
     {

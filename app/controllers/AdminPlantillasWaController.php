@@ -362,7 +362,7 @@ class AdminPlantillasWaController extends Controller
         $accion .= '<button type="button" class="seg-wa-red" data-act="avisar" data-id="' . (int)$o['id'] . '" aria-label="Avisar a ' . $e($nombre !== '' ? $nombre : 'este cliente') . ' por WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i> Mensaje</button>';
 
         // Primer nombre y primer apellido para ahorrar espacio; el completo queda al pasar el mouse.
-        $clienteHtml = $movilHtml . '<strong title="' . $e($nombre) . '">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>'
+        $clienteHtml = $movilHtml . '<strong title="' . $e($nombre) . '">' . $e($corto !== '' ? $corto : 'Sin nombre') . '</strong><small class="seg-sub">' . $e($o['telefono']) . '</small>' . self::verClienteHtml((string)$o['telefono'])
             . riesgo_cliente_chip($o['riesgo'] ?? null)
             . '<span class="seg-m"><small class="seg-sub">' . $e($o['producto']) . ' · ' . $e($o['municipio']) . '</small>'
             . $estadoHtml . '<small class="seg-sub"><b>' . $e($tiempo) . '</b></small>' . $avisoHtml . $insignias . '</span>';
@@ -472,6 +472,13 @@ class AdminPlantillasWaController extends Controller
      * Primer nombre y primer apellido: "María Fernanda" + "Rodríguez Pérez" → "María Rodríguez". Si todo vino en el
      * nombre, con cuatro palabras o más se toma la penúltima (el primer apellido); con menos, la última.
      */
+    /** «Ver cliente»: enlace a la ficha del CRM (solo en el PC; en el celular la ficha se toca entera). Vacío si el teléfono no sirve. */
+    private static function verClienteHtml(string $telefono): string
+    {
+        $t = ConsultaPedidos::normalizarTelefono($telefono);
+        return $t === null ? '' : '<small class="seg-sub"><a class="seg-vercli" href="' . BASE_URL . '/AdminClientes/telefono/' . $t . '">Ver cliente</a></small>';
+    }
+
     private static function nombreCorto(string $nombre, string $apellidos): string
     {
         $part = ['de', 'del', 'la', 'las', 'los', 'y', 'da'];

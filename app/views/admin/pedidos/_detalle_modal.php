@@ -63,6 +63,9 @@ $_entrega = [
   <div class="pd-head">
     <p class="pd-meta">#<?= htmlspecialchars($pedido['id'] ?? '') ?><?= $_fechaFmt ? ' · ' . htmlspecialchars($_fechaFmt) : '' ?></p>
     <h2 id="pedidoModalTitle" class="pd-nombre"><?= htmlspecialchars($nombreCompleto ?: 'Pedido #' . ($pedido['id'] ?? '')) ?></h2>
+    <?php $_telCli = ConsultaPedidos::normalizarTelefono((string)$telRaw); if ($_telCli !== null): ?>
+    <a class="pd-vercliente" href="<?= BASE_URL ?>/AdminClientes/telefono/<?= $_telCli ?>"><i class="fas fa-address-book" aria-hidden="true"></i> Ver cliente</a>
+    <?php endif; ?>
     <div class="pd-resumen">
       <span class="status-tag status-<?= htmlspecialchars($estadoSafe) ?> js-modal-status"><?= ucfirst(str_replace('_',' ', htmlspecialchars($estadoSafe))) ?></span>
       <?= pedido_club_html($pedido) ?>

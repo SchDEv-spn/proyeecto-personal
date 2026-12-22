@@ -371,6 +371,7 @@ $usuarioEmail  = $_SESSION['usuario_email']  ?? '';
                                         <p class="seg-ronda__cuando" id="segRondaCuando"></p>
                                         <h3 class="seg-ronda__nombre" id="segRondaNombre"></h3>
                                         <p class="seg-ronda__lugar" id="segRondaLugar"></p>
+                                        <a class="seg-ronda__ver" id="segRondaVer" href="#" hidden><i class="fas fa-address-book" aria-hidden="true"></i> Ver cliente</a>
                                     </div>
                                     <span class="seg-est" id="segRondaEst"><span class="seg-est__p" aria-hidden="true"></span><span id="segRondaEstTxt"></span></span>
                                 </div>
@@ -884,6 +885,10 @@ window.__PLANTILLAS__ = <?= json_encode($plantillas, JSON_UNESCAPED_UNICODE | JS
             $('segRondaCuando').classList.toggle('is-tarde', c.tarde);
             $('segRondaNombre').textContent = (d.nombre + ' ' + (d.apellidos || '')).trim() || 'Sin nombre';
             $('segRondaLugar').textContent = [d.municipio, d.producto].filter(Boolean).join(' · ');
+            // «Ver cliente»: la ficha del CRM, por los últimos 10 dígitos del teléfono (sirve con +57, espacios o 0 delante).
+            const tel10 = String(d.telefono || '').replace(/\D+/g, '').slice(-10);
+            $('segRondaVer').hidden = !/^3\d{9}$/.test(tel10);
+            $('segRondaVer').href = window.BASE_URL + '/AdminClientes/telefono/' + tel10;
             ponerEstado($('segRondaEst'), $('segRondaEstTxt'), d);
 
             // Novedad: se elige qué pasó (cambia el mensaje). Las órdenes del MCP no traen el motivo.

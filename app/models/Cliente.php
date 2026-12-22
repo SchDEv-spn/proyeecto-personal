@@ -479,6 +479,15 @@ class Cliente extends Model
         return $c;
     }
 
+    /** El cliente de un teléfono de 10 dígitos (id y poco más), o null si todavía no existe. */
+    public function idPorTelefono(string $telefono10): ?int
+    {
+        $stmt = $this->db->prepare('SELECT id FROM clientes WHERE negocio_id = :neg AND telefono = :t');
+        $stmt->execute([':neg' => self::NEGOCIO, ':t' => $telefono10]);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : (int)$id;
+    }
+
     /** @return array<int, array{etiqueta:string, origen:string}> */
     public function etiquetasDe(int $id): array
     {
