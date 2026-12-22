@@ -43,3 +43,6 @@ Desktop.ini
 *.sqlite
 *.db
 
+
+# Archivos de los chats de WhatsApp en local (en Hostinger viven en ~/wa_media, fuera del sitio)
+storage/

@@ -253,20 +253,43 @@ class WhatsappConfig
         return ['ok' => false, 'error' => $this->explicarError($cod, $d, $err, 'el ID de la cuenta o los permisos del token')];
     }
 
+    /**
+     * Llamada a la API con el token guardado, para el envío y la multimedia (fases 2 en adelante).
+     * @return array{0:int,1:?array,2:string} [código HTTP, respuesta, error de red]
+     */
+    public function api(string $metodo, string $id, string $sub = '', ?array $json = null, array $query = []): array
+    {
+        $token = (string)$this->s->get('wa_token', '');
+        if ($token === '') return [0, null, 'Falta el token de WhatsApp en Configuración.'];
+        return $this->graph($id, $token, $query, $metodo, $sub, $json);
+    }
+
+    /** Mensaje entendible de un error de la API (nunca incluye el token). */
+    public function textoError(int $cod, ?array $d, string $curlErr, string $causa = 'los datos de WhatsApp en Configuración'): string
+    {
+        return $this->explicarError($cod, $d, $curlErr, $causa);
+    }
+
     /** Llamada a la API Graph con el token en la cabecera (nunca en la dirección). @return array{0:int,1:?array,2:string} */
-    private function graph(string $id, string $token, array $query, string $metodo = 'GET', string $sub = ''): array
+    private function graph(string $id, string $token, array $query, string $metodo = 'GET', string $sub = '', ?array $json = null): array
     {
         if (!function_exists('curl_init')) return [0, null, 'Este servidor no tiene curl.'];
         $url = (self::$graphBase ?? self::GRAPH) . self::GRAPH_VERSION . '/' . rawurlencode($id)
              . ($sub !== '' ? '/' . rawurlencode($sub) : '') . ($query ? '?' . http_build_query($query) : '');
         $ch = curl_init($url);
+        $cab = ['Authorization: Bearer ' . $token, 'Accept: application/json'];
         if ($metodo === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, '');
+            if ($json !== null) {
+                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                $cab[] = 'Content-Type: application/json';
+            } else {
+                curl_setopt($ch, CURLOPT_POSTFIELDS, '');
+            }
         }
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $token, 'Accept: application/json'],
+            CURLOPT_HTTPHEADER     => $cab,
             CURLOPT_TIMEOUT        => 15,
             CURLOPT_CONNECTTIMEOUT => 8,
         ]);

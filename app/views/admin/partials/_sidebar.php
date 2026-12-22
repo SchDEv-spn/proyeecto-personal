@@ -14,6 +14,8 @@ if (strpos($currentPath, '/AdminProductos/') !== false) {
     $activeNav = 'plantillas';
 } elseif (strpos($currentPath, '/AdminClientes/') !== false) {
     $activeNav = 'clientes';
+} elseif (strpos($currentPath, '/AdminBandeja/') !== false) {
+    $activeNav = 'bandeja';
 } elseif (strpos($currentPath, '/AdminVendedoras/') !== false) {
     $activeNav = 'vendedoras';
 } elseif (strpos($currentPath, '/AdminClub/') !== false) {
@@ -29,6 +31,8 @@ if (strpos($currentPath, '/AdminProductos/') !== false) {
 // Globito de "Seguimiento": cuántos clientes faltan por avisar (si la consulta falla, simplemente no sale).
 $porAvisarMenu = 0;
 try { $porAvisarMenu = (new DropiOrden(false))->contarPorAvisar(); } catch (\Throwable $e) {}
+// Globito de "Bandeja": chats de WhatsApp con mensajes sin leer (una consulta; si falla, no sale).
+$chatsSinLeerMenu = WhatsappBandeja::chatsSinLeer();
 
 // Barra de abajo (celular y tableta, < 992 px): la app. El editor de landing tiene su propia barra
 // fija abajo (Anterior · Guardar · Siguiente), así que ahí no se pinta y sigue el menú ☰.
@@ -81,6 +85,12 @@ $bnItem = function (string $clave) use ($barraActiva): string {
             <i class="fab fa-whatsapp"></i>
             <span>Seguimiento</span>
             <span class="sidebar-badge" data-seg-badge title="Clientes que faltan por avisar"<?= $porAvisarMenu > 0 ? '' : ' hidden' ?>><?= (int)$porAvisarMenu ?></span>
+        </a>
+
+        <a href="<?= BASE_URL ?>/AdminBandeja/index" class="<?= $activeNav === 'bandeja' ? 'active' : '' ?>">
+            <i class="fas fa-comments"></i>
+            <span>Bandeja</span>
+            <span class="sidebar-badge" data-bdj-badge title="Chats con mensajes sin leer"<?= $chatsSinLeerMenu > 0 ? '' : ' hidden' ?>><?= (int)$chatsSinLeerMenu ?></span>
         </a>
 
         <a href="<?= BASE_URL ?>/AdminClientes/index" class="<?= $activeNav === 'clientes' ? 'active' : '' ?>">
@@ -159,6 +169,12 @@ $bnItem = function (string $clave) use ($barraActiva): string {
             </a>
             <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="mas-tile">
                 <span class="mas-tile__ico mas-tile__ico--mint"><i class="fas fa-file-import" aria-hidden="true"></i></span>Importar Excel de Dropi
+            </a>
+            <a href="<?= BASE_URL ?>/AdminBandeja/index" class="mas-tile mas-tile--ancha<?= $activeNav === 'bandeja' ? ' is-active' : '' ?>">
+                <span class="mas-tile__ico mas-tile__ico--sky"><i class="fas fa-comments" aria-hidden="true"></i></span>
+                <span class="mas-tile__txt">Bandeja<small>Los chats de WhatsApp</small></span>
+                <span class="bn-globo bdj-mas-globo" data-bdj-badge title="Chats con mensajes sin leer"<?= $chatsSinLeerMenu > 0 ? '' : ' hidden' ?>><?= (int)$chatsSinLeerMenu ?></span>
+                <i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i>
             </a>
             <a href="<?= BASE_URL ?>/AdminClientes/index" class="mas-tile mas-tile--ancha<?= $activeNav === 'clientes' ? ' is-active' : '' ?>">
                 <span class="mas-tile__ico mas-tile__ico--mint"><i class="fas fa-address-book" aria-hidden="true"></i></span>
