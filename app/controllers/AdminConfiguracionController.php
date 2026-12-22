@@ -21,6 +21,15 @@ class AdminConfiguracionController extends Controller
             $estado[$clave] = $settings->hasKey($clave);
         }
 
+        // Datos que no están en la base pero sí en el archivo de configuración del servidor
+        // (tienda_config.php → variables de entorno): la tienda los usa igual cuando la base no tiene el dato.
+        $envDe = ['fb_capi_token' => 'FB_CAPI_TOKEN', 'tiktok_capi_token' => 'TIKTOK_CAPI_TOKEN',
+                  'telegram_bot_token' => 'TELEGRAM_BOT_TOKEN', 'telegram_chat_id' => 'TELEGRAM_CHAT_ID'];
+        $servidor = [];
+        foreach ($envDe as $clave => $var) {
+            $servidor[$clave] = empty($estado[$clave]) && trim((string)getenv($var)) !== '';
+        }
+
         // Solo las 4 últimas letras de los tokens, para reconocer cuál está guardado (nunca el valor completo).
         $fin = [];
         foreach (['fb_capi_token', 'tiktok_capi_token', 'telegram_bot_token'] as $clave) {
@@ -34,6 +43,7 @@ class AdminConfiguracionController extends Controller
         $this->view('admin/configuracion/index', [
             'estado'      => $estado,
             'fin'         => $fin,
+            'servidor'    => $servidor,
             'waEstado'    => $wa->estado(),
             'waFaltan'    => $wa->faltan(),
             'waVerify'    => $wa->verifyToken(),

@@ -8897,3 +8897,5 @@ html:has(dialog.cfg-dlg[open]) { overflow: hidden; }
   .bdj-ventana { font-size: 0; gap: 0; padding: 6px; }
   .bdj-ventana i { font-size: 12px; }
 }
+.cfg-dlg__desc--aviso { background: var(--surface-2); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); font-size: var(--text-sm); color: var(--tx); }
+.cfg-dlg__desc--aviso i { margin-right: var(--sp-1); color: var(--green-mid); }

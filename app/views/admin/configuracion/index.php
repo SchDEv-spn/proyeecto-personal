@@ -17,6 +17,7 @@
     $usuarioEmail  = $_SESSION['usuario_email']  ?? 'admin@tuempresa.com';
 
     $fin = $fin ?? [];
+    $servidor = $servidor ?? [];
     // Una tarjeta por conexión. «campos»: [clave en app_settings, etiqueta, ejemplo, tipo].
     $conexiones = [
         [
@@ -46,9 +47,12 @@
     ];
     foreach ($conexiones as $i => $c) {
         $conexiones[$i]['ok'] = true;
+        $conexiones[$i]['servidor'] = false;   // conectada solo por el archivo del servidor, no por el panel
         foreach ($c['campos'] as $campo) {
-            if (empty($estado[$campo[0]])) { $conexiones[$i]['ok'] = false; }
+            if (!empty($servidor[$campo[0]])) { $conexiones[$i]['servidor'] = true; }
+            if (empty($estado[$campo[0]]) && empty($servidor[$campo[0]])) { $conexiones[$i]['ok'] = false; }
         }
+        $conexiones[$i]['servidor'] = $conexiones[$i]['ok'] && $conexiones[$i]['servidor'];
     }
 
     // WhatsApp (API oficial de Meta): ids visibles, secretos solo «termina en …».
@@ -100,7 +104,7 @@
                     <span class="cfg-tile__txt">
                         <b><?= htmlspecialchars($c['titulo']) ?></b>
                         <span class="cfg-tile__sub"><?= htmlspecialchars($c['sub'] . $sufijo) ?></span>
-                        <span class="cfg-tile__est"><?php if ($c['ok']): ?><i class="fas fa-check" aria-hidden="true"></i> Conectado<?php else: ?><i class="fas fa-circle" aria-hidden="true"></i> Falta conectar<?php endif; ?></span>
+                        <span class="cfg-tile__est"><?php if ($c['ok']): ?><i class="fas fa-check" aria-hidden="true"></i> <?= $c['servidor'] ? 'Funcionando desde el servidor' : 'Conectado' ?><?php else: ?><i class="fas fa-circle" aria-hidden="true"></i> Falta conectar<?php endif; ?></span>
                     </span>
                 </button>
             <?php endforeach; ?>
@@ -222,7 +226,7 @@
                         <div class="cfg-dlg__tit">
                             <h2 id="cfg-<?= $c['id'] ?>-t"><?= htmlspecialchars($c['titulo']) ?> · <?= htmlspecialchars($c['sub']) ?></h2>
                             <?php if ($c['ok']): ?>
-                                <span class="cfg-est cfg-est--ok"><i class="fas fa-check" aria-hidden="true"></i> Conectado</span>
+                                <span class="cfg-est cfg-est--ok"><i class="fas fa-check" aria-hidden="true"></i> <?= $c['servidor'] ? 'Funcionando desde el servidor' : 'Conectado' ?></span>
                             <?php else: ?>
                                 <span class="cfg-est cfg-est--falta"><i class="fas fa-circle" aria-hidden="true"></i> Falta conectar</span>
                             <?php endif; ?>
@@ -231,16 +235,21 @@
                     </div>
                     <div class="cfg-dlg__cuerpo">
                         <p class="cfg-dlg__desc"><?= htmlspecialchars($c['desc']) ?></p>
+                        <?php if ($c['servidor']): ?>
+                            <p class="cfg-dlg__desc cfg-dlg__desc--aviso"><i class="fas fa-circle-info" aria-hidden="true"></i> Ya funciona con el dato que está en el archivo de configuración del servidor. No tienes que hacer nada. Si pegas uno aquí, la tienda usará este en su lugar.</p>
+                        <?php endif; ?>
 
                         <?php foreach ($c['campos'] as $k => [$clave, $etiqueta, $ph, $tipo]):
-                            $puesto = !empty($estado[$clave]); ?>
+                            $enBase = !empty($estado[$clave]);
+                            $enServidor = !empty($servidor[$clave]);
+                            $puesto = $enBase || $enServidor; ?>
                             <div class="form-group">
                                 <label for="<?= $clave ?>"><?= htmlspecialchars($etiqueta) ?>
-                                    <?php if ($puesto): ?><span class="wa-cfg__ok"><i class="fas fa-circle-check" aria-hidden="true"></i> guardado<?= ($k === 0 && !empty($fin[$clave])) ? ' · termina en ' . htmlspecialchars($fin[$clave]) : '' ?></span><?php endif; ?>
+                                    <?php if ($puesto): ?><span class="wa-cfg__ok"><i class="fas fa-circle-check" aria-hidden="true"></i> <?= $enServidor ? 'en el servidor' : 'guardado' ?><?= ($k === 0 && !empty($fin[$clave])) ? ' · termina en ' . htmlspecialchars($fin[$clave]) : '' ?></span><?php endif; ?>
                                 </label>
                                 <div class="cfg-campo">
                                     <input type="<?= $tipo ?>" id="<?= $clave ?>" class="form-input" autocomplete="off"
-                                           placeholder="<?= $puesto ? 'Déjalo vacío para no cambiarlo' : htmlspecialchars($ph) ?>" data-config-input="<?= $clave ?>">
+                                           placeholder="<?= $puesto ? ($enServidor ? 'Déjalo vacío para seguir usando el del servidor' : 'Déjalo vacío para no cambiarlo') : htmlspecialchars($ph) ?>" data-config-input="<?= $clave ?>">
                                     <?php if ($tipo === 'password'): ?>
                                         <button type="button" class="cfg-ojo" data-cfg-ojo aria-label="Mostrar u ocultar <?= htmlspecialchars(mb_strtolower($etiqueta)) ?>"><i class="fas fa-eye" aria-hidden="true"></i></button>
                                     <?php endif; ?>
@@ -256,7 +265,7 @@
                         </div>
 
                         <div class="cfg-dlg__acciones">
-                            <button type="button" class="btn-primary" data-cfg-guardar><i class="fas fa-save" aria-hidden="true"></i> <?= $c['ok'] ? 'Guardar cambios' : 'Guardar y conectar' ?></button>
+                            <button type="button" class="btn-primary" data-cfg-guardar><i class="fas fa-save" aria-hidden="true"></i> <?= ($c['ok'] && !$c['servidor']) ? 'Guardar cambios' : ($c['servidor'] ? 'Guardar aquí' : 'Guardar y conectar') ?></button>
                             <button type="button" class="btn-ghost" data-cfg-cerrar>Cancelar</button>
                         </div>
                         <div class="dropi-token-msg" data-config-msg role="status"></div>
