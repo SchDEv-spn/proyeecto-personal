@@ -296,5 +296,53 @@ CREATE TABLE IF NOT EXISTS club_accesos (
     KEY idx_orden (dropi_orden_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ── CRM (fase 1): ficha por cliente, notas privadas y etiquetas ──
+-- Un cliente es un teléfono de 10 dígitos. Se llena con Cliente::reconstruir() (idempotente).
+-- negocio_id existe por si algún día esto se vende a otros negocios; hoy todo es el negocio 1.
+CREATE TABLE IF NOT EXISTS clientes (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    negocio_id       INT          NOT NULL DEFAULT 1,
+    telefono         CHAR(10)     NOT NULL,
+    nombre           VARCHAR(150) NOT NULL DEFAULT '',
+    departamento     VARCHAR(100) NOT NULL DEFAULT '',
+    municipio        VARCHAR(100) NOT NULL DEFAULT '',
+    direccion        VARCHAR(255) NOT NULL DEFAULT '',
+    vendedora_id     INT NULL,
+    riesgo           VARCHAR(10)  NOT NULL DEFAULT 'nuevo',
+    riesgo_manual    TINYINT(1)   NOT NULL DEFAULT 0,
+    entregados       INT          NOT NULL DEFAULT 0,
+    devueltos        INT          NOT NULL DEFAULT 0,
+    en_curso         INT          NOT NULL DEFAULT 0,
+    pedidos_total    INT          NOT NULL DEFAULT 0,
+    ultimo_pedido_at DATETIME NULL,
+    wa_permiso       TINYINT(1)   NOT NULL DEFAULT 0,
+    wa_permiso_at    DATETIME NULL,
+    creado_at        DATETIME     NOT NULL,
+    actualizado_at   DATETIME     NOT NULL,
+    UNIQUE KEY uq_negocio_telefono (negocio_id, telefono),
+    KEY idx_riesgo (riesgo),
+    KEY idx_vendedora (vendedora_id),
+    KEY idx_ultimo (ultimo_pedido_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS clientes_notas (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    negocio_id     INT          NOT NULL DEFAULT 1,
+    cliente_id     INT          NOT NULL,
+    texto          TEXT         NOT NULL,
+    usuario_nombre VARCHAR(150) NOT NULL DEFAULT '',
+    creado_at      DATETIME     NOT NULL,
+    KEY idx_cliente (cliente_id, creado_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- origen: 'auto' = la pone el sistema (se recalcula), 'manual' = la puso una persona (no se toca).
+CREATE TABLE IF NOT EXISTS clientes_etiquetas (
+    cliente_id INT         NOT NULL,
+    etiqueta   VARCHAR(40) NOT NULL,
+    origen     VARCHAR(6)  NOT NULL DEFAULT 'manual',
+    PRIMARY KEY (cliente_id, etiqueta),
+    KEY idx_etiqueta (etiqueta)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ── Fin de migración ──
 SELECT 'Migración completada OK' AS resultado;

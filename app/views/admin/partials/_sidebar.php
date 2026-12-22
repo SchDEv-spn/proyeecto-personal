@@ -14,6 +14,8 @@ if (strpos($currentPath, '/AdminProductos/') !== false) {
     $activeNav = 'marketing';
 } elseif (strpos($currentPath, '/AdminPlantillasWa/') !== false) {
     $activeNav = 'plantillas';
+} elseif (strpos($currentPath, '/AdminClientes/') !== false) {
+    $activeNav = 'clientes';
 } elseif (strpos($currentPath, '/AdminVendedoras/') !== false) {
     $activeNav = 'vendedoras';
 } elseif (strpos($currentPath, '/AdminClub/') !== false) {
@@ -86,6 +88,11 @@ $bnItem = function (string $clave) use ($barraActiva): string {
             <i class="fab fa-whatsapp"></i>
             <span>Seguimiento</span>
             <span class="sidebar-badge" data-seg-badge title="Clientes que faltan por avisar"<?= $porAvisarMenu > 0 ? '' : ' hidden' ?>><?= (int)$porAvisarMenu ?></span>
+        </a>
+
+        <a href="<?= BASE_URL ?>/AdminClientes/index" class="<?= $activeNav === 'clientes' ? 'active' : '' ?>">
+            <i class="fas fa-address-book"></i>
+            <span>Clientes</span>
         </a>
 
         <a href="<?= BASE_URL ?>/AdminVendedoras/index" class="<?= $activeNav === 'vendedoras' ? 'active' : '' ?>">
@@ -162,6 +169,11 @@ $bnItem = function (string $clave) use ($barraActiva): string {
             </a>
             <a href="<?= BASE_URL ?>/AdminPlantillasWa/importarDropi" class="mas-tile">
                 <span class="mas-tile__ico mas-tile__ico--mint"><i class="fas fa-file-import" aria-hidden="true"></i></span>Importar Excel de Dropi
+            </a>
+            <a href="<?= BASE_URL ?>/AdminClientes/index" class="mas-tile mas-tile--ancha<?= $activeNav === 'clientes' ? ' is-active' : '' ?>">
+                <span class="mas-tile__ico mas-tile__ico--mint"><i class="fas fa-address-book" aria-hidden="true"></i></span>
+                <span class="mas-tile__txt">Clientes<small>Su historial, notas y etiquetas</small></span>
+                <i class="fas fa-chevron-right mas-sheet__flecha" aria-hidden="true"></i>
             </a>
             <a href="<?= BASE_URL ?>/AdminClub/index" class="mas-tile mas-tile--ancha<?= $activeNav === 'club' ? ' is-active' : '' ?>">
                 <span class="mas-tile__ico mas-tile__ico--peach"><i class="fas fa-gift" aria-hidden="true"></i></span>
