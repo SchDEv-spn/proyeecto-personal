@@ -53,10 +53,28 @@ class AuthController extends Controller
             exit;
         }
 
+        // Freno a los intentos de adivinar la contraseña (si la tabla falla, el acceso sigue funcionando)
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        $sesiones = null;
+        try {
+            $sesiones = new SesionRecordada();
+            $espera = $sesiones->minutosDeBloqueo($ip, $email);
+            if ($espera > 0) {
+                $_SESSION['login_errores'] = ["Demasiados intentos fallidos. Espera $espera " . ($espera === 1 ? 'minuto' : 'minutos') . " e inténtalo de nuevo."];
+                $_SESSION['login_old'] = ['email' => $email];
+                header("Location: " . BASE_URL . "/Auth/login");
+                exit;
+            }
+        } catch (Throwable $e) {
+            error_log('login intentos: ' . $e->getMessage());
+            $sesiones = null;
+        }
+
         $usuarioModel = new Usuario();
         $usuario = $usuarioModel->obtenerPorEmail($email);
 
         if (!$usuario || !password_verify($password, $usuario['password_hash'])) {
+            if ($sesiones) { try { $sesiones->registrarFallo($ip, $email); } catch (Throwable $e) {} }
             $_SESSION['login_errores'] = ["Correo o contraseña incorrectos."];
             $_SESSION['login_old'] = [
                 'email' => $email,
@@ -71,6 +89,14 @@ class AuthController extends Controller
         $_SESSION['usuario_id']     = $usuario['id'];
         $_SESSION['usuario_nombre'] = $usuario['nombre'];
         $_SESSION['usuario_email']  = $usuario['email'];
+
+        if ($sesiones) {
+            try {
+                $sesiones->limpiarFallos($ip, $email);
+                $sesiones->olvidarEste(); // si este dispositivo ya tenía un token, no se deja huérfano
+                if (!empty($_POST['recordar'])) $sesiones->recordar((int)$usuario['id']);
+            } catch (Throwable $e) { error_log('sesion recordada: ' . $e->getMessage()); }
+        }
 
         // Si venía de un aviso de pedido (AdminPedidosController::requireLogin), se le lleva a ese pedido
         $destino = "/AdminPedidos/index";
@@ -87,6 +113,9 @@ class AuthController extends Controller
 
     public function logout()
     {
+        // Este dispositivo deja de estar recordado
+        try { if (!empty($_COOKIE[SesionRecordada::COOKIE])) (new SesionRecordada())->olvidarEste(); } catch (Throwable $e) {}
+
         // Cerramos sesión actual
         $_SESSION = [];
         if (session_id() !== '' || isset($_COOKIE[session_name()])) {

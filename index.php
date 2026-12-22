@@ -52,6 +52,12 @@ spl_autoload_register(function ($class) {
     }
 });
 
+// «Mantener sesión iniciada»: si la sesión de PHP caducó pero este dispositivo tiene su cookie, se reabre sola.
+if (empty($_SESSION['usuario_id']) && !empty($_COOKIE['tm_recordar'])) {
+    try { (new SesionRecordada())->restaurar(); } catch (Throwable $_e) { error_log('sesion recordada: ' . $_e->getMessage()); }
+    unset($_e);
+}
+
 $url = isset($_GET['url']) ? rtrim($_GET['url'], '/') : '';
 $url = filter_var($url, FILTER_SANITIZE_URL);
 $urlParts = explode('/', $url);

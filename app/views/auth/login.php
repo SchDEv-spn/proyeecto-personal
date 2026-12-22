@@ -69,6 +69,14 @@ $old     = $old     ?? [];
         </div>
       </div>
 
+      <label class="login-recordar">
+        <input type="checkbox" name="recordar" value="1" checked>
+        <span>
+          <b>Mantener sesión iniciada en este dispositivo</b>
+          <small>Por 90 días. Desmárcalo si este no es tu equipo.</small>
+        </span>
+      </label>
+
       <div class="admin-form-actions">
         <button type="submit" class="btn-estado btn-estado--full">
           Entrar
