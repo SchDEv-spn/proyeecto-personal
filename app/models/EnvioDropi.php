@@ -38,6 +38,9 @@ class EnvioDropi
     private const CLAVE_OFICINAS = 'dropi_oficinas';
     private const CLAVE_TRANSPORTADORAS = 'dropi_transportadoras_cache';
 
+    /** Municipios que Dropi llama distinto que la lista de la tienda (ambos ya pasados por norm()). */
+    private const ALIAS_CIUDAD = ['cartagena de indias' => 'cartagena'];
+
     private DropiMcpCliente $mcp;
     private string $errorConexion = 'Dropi no está conectado: conéctalo en Seguimiento.';
     private int $limite;
@@ -284,11 +287,13 @@ class EnvioDropi
         if ($municipio === '') return ['ok' => false, 'error' => 'El pedido no tiene municipio.'];
 
         // Dropi guarda los nombres sin tilde (MEDELLIN) y su búsqueda es literal:
-        // se busca con el nombre tal cual y sin tildes, y se juntan los resultados.
+        // se busca con el nombre tal cual, sin tildes y con el que le da Dropi si es
+        // otro («Cartagena de Indias» allá es «CARTAGENA»), y se juntan los resultados.
+        $alias = self::ALIAS_CIUDAD[self::norm($municipio)] ?? '';
         $candidatos = [];
         $vistos = [];
         $errorBusqueda = '';
-        foreach (array_unique([$municipio, self::sinTildes($municipio)]) as $q) {
+        foreach (array_unique(array_filter([$municipio, self::sinTildes($municipio), $alias])) as $q) {
             $r = $this->mcp->llamar('search_cities', ['name' => $q]);
             if (!$r['ok']) { $errorBusqueda = (string)$r['error']; continue; }
             foreach (self::lista((array)($r['datos'] ?? [])) as $c) {
@@ -306,6 +311,11 @@ class EnvioDropi
         $iguales = [];
         foreach ($candidatos as $c) {
             if (self::norm($c['name']) === $buscado) $iguales[] = $c;
+        }
+        if (!$iguales && $alias !== '') {
+            foreach ($candidatos as $c) {
+                if (self::norm($c['name']) === $alias) $iguales[] = $c;
+            }
         }
         // Sin coincidencia exacta: «Medellín» vs «MEDELLIN (ANT)» y parecidos.
         if (!$iguales) {
