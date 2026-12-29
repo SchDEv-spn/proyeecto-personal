@@ -38,8 +38,20 @@ class EnvioDropi
     private const CLAVE_OFICINAS = 'dropi_oficinas';
     private const CLAVE_TRANSPORTADORAS = 'dropi_transportadoras_cache';
 
-    /** Municipios que Dropi llama distinto que la lista de la tienda (ambos ya pasados por norm()). */
-    private const ALIAS_CIUDAD = ['cartagena de indias' => 'cartagena'];
+    /** Municipios que Dropi llama distinto: nombre en la tienda (pasado por norm()) → como lo escribe Dropi. */
+    private const ALIAS_CIUDAD = [
+        'agustin codazzi'       => 'codazzi',
+        'ansermanuevo'          => 'anserma nuevo',
+        'cartagena de indias'   => 'cartagena',
+        'chibolo'               => 'chivolo',
+        'donmatias'             => 'don matias',
+        'el penol'              => 'peñol',
+        'el socorro'            => 'socorro',
+        'isnos'                 => 'san jose de isnos',
+        'patia'                 => 'el bordo',
+        'santa fe de antioquia' => 'santafe de antioquia',
+        'valle del guamuez'     => 'la hormiga',
+    ];
 
     private DropiMcpCliente $mcp;
     private string $errorConexion = 'Dropi no está conectado: conéctalo en Seguimiento.';
@@ -293,7 +305,7 @@ class EnvioDropi
         $candidatos = [];
         $vistos = [];
         $errorBusqueda = '';
-        foreach (array_unique(array_filter([$municipio, self::sinTildes($municipio), $alias])) as $q) {
+        foreach (array_unique(array_filter([$municipio, self::sinTildes($municipio), $alias, str_replace('ñ', 'n', $alias)])) as $q) {
             $r = $this->mcp->llamar('search_cities', ['name' => $q]);
             if (!$r['ok']) { $errorBusqueda = (string)$r['error']; continue; }
             foreach (self::lista((array)($r['datos'] ?? [])) as $c) {
@@ -312,10 +324,12 @@ class EnvioDropi
         foreach ($candidatos as $c) {
             if (self::norm($c['name']) === $buscado) $iguales[] = $c;
         }
+        $porAlias = false;
         if (!$iguales && $alias !== '') {
             foreach ($candidatos as $c) {
-                if (self::norm($c['name']) === $alias) $iguales[] = $c;
+                if (self::norm($c['name']) === self::norm($alias)) $iguales[] = $c;
             }
+            $porAlias = (bool)$iguales;
         }
         // Sin coincidencia exacta: «Medellín» vs «MEDELLIN (ANT)» y parecidos.
         if (!$iguales) {
@@ -341,7 +355,8 @@ class EnvioDropi
         }
 
         $elegida = null;
-        if (count($iguales) === 1) {
+        // Con otro nombre, aunque haya uno solo, tiene que ser del mismo departamento.
+        if (count($iguales) === 1 && (!$porAlias || !$deps)) {
             $elegida = $iguales[0];
         } else {
             foreach ($iguales as $c) {
